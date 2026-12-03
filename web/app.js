@@ -2440,7 +2440,11 @@ $("btn-sort").addEventListener("click", (e) => {
   $("settings").classList.add("hidden");
   $("filters").classList.add("collapsed");
   const applySort = (hidden) => { menu.classList.toggle("hidden", hidden); syncSortUI(); syncViewPanelOffset(); };
-  if (menu.classList.contains("hidden")) applySort(false);
+  if (menu.classList.contains("hidden")) {
+    menu.classList.remove("panel-out");
+    menu.style.height = "";
+    applySort(false);
+  }
   else panelOut(menu, () => applySort(true));
 });
 document.querySelectorAll(".sort-option").forEach((option) => option.addEventListener("click", (e) => {
@@ -2561,13 +2565,23 @@ function panelOut(el, applyHide) {
     return;
   }
   el.classList.remove("panel-out");
-  void el.offsetWidth;            // restart the transition if it is mid-flight
+  // Pin the current height first: `height: auto` cannot transition, so the
+  // collapse from 92px to 0 needs a real number to start from. Without this the
+  // panel faded in place and everything below it snapped up when it vanished.
+  el.style.height = el.getBoundingClientRect().height + "px";
+  void el.offsetWidth;            // commit the pinned height, restart any mid-flight transition
   el.classList.add("panel-out");
+  el.style.height = "0px";
+  // Pull the list up in the same window: the drawer is not in the view's flow
+  // (the view is fixed), so the list follows on --panel-push, and both run on
+  // one 150-180ms curve so nothing jumps.
+  document.documentElement.style.setProperty("--panel-push", "0px");
   let done = false;
   const finish = () => {
     if (done) return;
     done = true;
     el.classList.remove("panel-out");
+    el.style.height = "";
     applyHide();
   };
   el.addEventListener("transitionend", (e) => { if (e.propertyName === "opacity") finish(); }, { once: true });
@@ -2595,7 +2609,10 @@ $("btn-filters").addEventListener("click", (e) => {
     syncViewPanelOffset();
   };
   if (willOpen) {
-    f.classList.remove("collapsed");
+    // A close interrupted mid-collapse leaves an inline height behind; clearing
+    // it here keeps the reopened drawer from staying pinned at 0px.
+    f.classList.remove("collapsed", "panel-out");
+    f.style.height = "";
     settle(true);
   } else {
     panelOut(f, () => { f.classList.add("collapsed"); settle(false); });

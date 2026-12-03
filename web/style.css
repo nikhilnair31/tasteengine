@@ -2786,6 +2786,12 @@ body.rail-hover #detail {
      without allow-discrete the element is gone before any frame runs, which is
      exactly why the old version only ever animated the open. */
   transition:
+    /* 180ms to match the list's transform: the drawer collapses and the content
+       below travels up on the same curve, so they land together */
+    height 180ms cubic-bezier(.2, .7, .2, 1),
+    padding-top 180ms cubic-bezier(.2, .7, .2, 1),
+    padding-bottom 180ms cubic-bezier(.2, .7, .2, 1),
+    border-bottom-width 180ms cubic-bezier(.2, .7, .2, 1),
     opacity 150ms cubic-bezier(.2, .7, .2, 1),
     translate 150ms cubic-bezier(.2, .7, .2, 1),
     transform 180ms cubic-bezier(.2, .7, .2, 1),
@@ -2819,10 +2825,16 @@ body.rail-hover #detail {
 #detail { transition: transform 180ms cubic-bezier(.2, .7, .2, 1); }
 
 /* Exit state for the drawers. The panel is still displayed here (the hidden
-   class lands after the transition), so opacity and translate really animate
-   and the close mirrors the open. */
+   class lands after the transition), so height, padding and opacity all
+   animate and the close mirrors the open: the drawer collapses vertically and
+   everything below it travels up with it, instead of fading in place and
+   snapping at the end. */
 .panel-out {
+  height: 0 !important;
   opacity: 0 !important;
-  translate: 0 -8px !important;
+  overflow: hidden;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-bottom-width: 0 !important;
   pointer-events: none;
 }
