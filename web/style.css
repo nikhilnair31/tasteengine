@@ -443,7 +443,7 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   background: transparent; border-bottom: 0;
   padding: 8px 20px;
 }
-.topbar-panel.hidden { display: none !important; }
+.topbar-panel.hidden { display: none; }
 .sort-panel { display: block; }
 .sort-options { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .profile-panel { display: flex; flex-direction: column; gap: 2px; }
@@ -2598,7 +2598,9 @@ a.fu-title:hover { color: var(--accent-strong); }
     box-shadow: 0 8px 10px rgba(0, 0, 0, .25);
     padding: 4px 20px;
   }
-  #filters.collapsed { display: none !important; }  /* closed: no block, no gap */
+  /* closed: no block, no gap. No !important — display is transitioned, and an
+     !important flip would cut the close animation dead. */
+  #filters.collapsed { display: none; }
   #filters {
     position: sticky; top: var(--topbar-h, 61px); z-index: 43;
     background: var(--surface2);
@@ -2692,11 +2694,7 @@ a.fu-title:hover { color: var(--accent-strong); }
   animation: cardIn 260ms cubic-bezier(.2, .7, .2, 1) backwards;
   animation-delay: calc(var(--stagger, 0) * 18ms);
 }
-#filters:not(.collapsed),
-#sort-menu:not(.hidden),
-.cleanup-panel:not(.hidden) {
-  animation: panelIn 170ms cubic-bezier(.2, .7, .2, 1) backwards;
-}
+
 .settings-view:not(.hidden),
 .cleanup-view:not(.hidden),
 .followups-view:not(.hidden),
@@ -2771,3 +2769,60 @@ body.rail-hover #detail {
   .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view,
   #detail { transform: none !important; transition: none; }
 }
+
+/* ---------- panels: symmetric open and close ----------
+   The old rule animated only the open (a keyframe paired with display:none cut
+   the close dead), so filter/sort spanw in but vanished. Transitioning `display`
+   with allow-discrete + @starting-style gives one 150ms curve in both
+   directions, and the closed state keeps display:none so it costs no layout. */
+#filters,
+#sort-menu,
+.cleanup-panel {
+  /* `translate` is a separate property from `transform`: the panel's 8px drop
+     rides on translate, the rail push rides on transform, so one never cancels
+     the other. `display` is transitioned, which is what animates the close —
+     without allow-discrete the element is gone before any frame runs, which is
+     exactly why the old version only ever animated the open. */
+  transition:
+    opacity 150ms cubic-bezier(.2, .7, .2, 1),
+    translate 150ms cubic-bezier(.2, .7, .2, 1),
+    transform 180ms cubic-bezier(.2, .7, .2, 1),
+    display 150ms allow-discrete;
+}
+#filters:not(.collapsed),
+#sort-menu:not(.hidden),
+.cleanup-panel:not(.hidden) { opacity: 1; translate: 0 0; }
+@starting-style {
+  #filters:not(.collapsed),
+  #sort-menu:not(.hidden),
+  .cleanup-panel:not(.hidden) { opacity: 0; translate: 0 -8px; }
+}
+#filters.collapsed,
+#sort-menu.hidden,
+.cleanup-panel.hidden { opacity: 0; translate: 0 -8px; }
+
+/* ---------- one seam, not two ----------
+   .followups-tools / .trash-tools draw a 1px border-bottom at the row's edge and
+   the panel starts 1px below it, so the page background showed through as a
+   second line. Overlap the panel by that pixel: the row's border is the line. */
+#main.followup-open #filters,
+#main.followup-open #sort-menu,
+#main.trash-open #filters,
+#main.trash-open #sort-menu,
+#main.cleanup-open #filters,
+#main.cleanup-open #sort-menu { margin-top: -1px; }
+
+/* ---------- the sidebar animates too ----------
+   It used to be the only surface that snapped, so the rail and the panels read
+   as two different apps. Same 150ms curve as the panels, on the rail width and
+   on the content shift, so both ends move together and nothing tears. */
+.topbar { transition: width 180ms cubic-bezier(.2, .7, .2, 1); }
+#grid,
+#toolbar,
+#loadmore-wrap,
+.settings-view,
+.cleanup-view,
+.followups-view,
+.inspire-view,
+.trash-view,
+#detail { transition: transform 180ms cubic-bezier(.2, .7, .2, 1); }
