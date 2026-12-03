@@ -2864,3 +2864,18 @@ body.rail-hover #detail {
   /* the card already clips; contain keeps its contents out of the outer paint */
   contain: paint;
 }
+
+/* Build-in-place state for the detail overlay: laid out and painted at zero
+   opacity, so the fetch, the hero decode and the 12 similar cards all finish
+   before the 220ms curve begins. No animation, no transition — just invisible. */
+#detail.no-motion {
+  opacity: 0 !important;
+  pointer-events: none;
+  animation: none !important;
+}
+
+/* The card's 48px shadow is a large blurred surface. During the scale it was
+   re-rasterized every frame; drop it for the animation window only (it is
+   invisible at that scale anyway) and keep the composited layer. */
+#detail.is-opening .detail-card,
+#detail.is-closing .detail-card { box-shadow: none; }

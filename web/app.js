@@ -3994,21 +3994,31 @@ async function openDetail(id, options = {}) {
   overlay.dataset.itemId = id;
   overlay.dataset.trash = options.trash ? "1" : "";
   const wasHidden = overlay.classList.contains("hidden");
-  overlay.classList.remove("hidden", "is-closing");
-  if (wasHidden && motionAllowed()) {
-    overlay.classList.remove("is-opening");
-    void overlay.offsetWidth;
-    overlay.classList.add("is-opening");
-    setTimeout(() => overlay.classList.remove("is-opening"), DETAIL_MOTION_MS);
-  } else {
-    overlay.classList.remove("is-opening");
-  }
+  const animate = wasHidden && motionAllowed();
+  overlay.classList.remove("is-closing", "is-opening");
+  // The animation used to start BEFORE the content existed, so the fetch, the
+  // hero image decode and the 12 similar cards all landed in the middle of the
+  // 220ms curve. That swap is the hitch, not the transform. Build first, paint
+  // once, then move: `no-motion` keeps the overlay laid out but invisible.
+  if (animate) overlay.classList.add("no-motion");
+  overlay.classList.remove("hidden");
   $("detail-body").innerHTML = '<p class="detail-text loading-copy"><span class="spin ui-mark-wrap">' + BRAND_MARK + '</span> loading…</p>';
   try {
     const it = await api("/api/items/" + id);
     renderDetail(it, options);
   } catch (e) {
     $("detail-body").innerHTML = '<p class="error">' + esc(e.message) + "</p>";
+  }
+  // Decode the hero image before the first frame so it never pops in mid-flight.
+  const hero = overlay.querySelector(".detail-media");
+  if (hero && !hero.complete && hero.decode) {
+    try { await hero.decode(); } catch (e) {}
+  }
+  if (animate) {
+    overlay.classList.remove("no-motion");
+    void overlay.offsetWidth;   // commit the built layout, then animate from it
+    overlay.classList.add("is-opening");
+    setTimeout(() => overlay.classList.remove("is-opening"), DETAIL_MOTION_MS);
   }
 }
 
