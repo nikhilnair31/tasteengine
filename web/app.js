@@ -362,7 +362,13 @@ function closeFollowupsView() {
   fuOpen = false;
   $("main").classList.remove("followup-open");
   $("followups").classList.add("hidden");
-  $("followups-list").innerHTML = "";
+  // Empty on the next frame: this view can hold 300 cards, and doing the
+  // teardown in the same frame as the hide made the rail close feel stuck.
+  requestAnimationFrame(() => {
+    // Re-check: a fast tab switch can re-open this view before the frame runs,
+    // and an unconditional clear would wipe the list that just rendered.
+    if (!fuOpen && $("followups").classList.contains("hidden")) $("followups-list").innerHTML = "";
+  });
   fuQuery = "";
   fuFilterKind = "";
   $("filters").classList.remove("fu-mode");

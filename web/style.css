@@ -2465,7 +2465,7 @@ a.fu-title:hover { color: var(--accent-strong); }
      mouseenter/mouseleave in JS) expands it to the full rail width.
      --rail-pad is the CONTENT offset: always the collapsed 60px. The rail
      slides OVER the content when expanded (opaque overlay, no reflow). */
-  :root { --rail: 60px; --rail-pad: 60px; }
+  :root { --rail: 60px; --rail-pad: 60px; --rail-wide: 236px; }
   body.rail-hover { --rail: 236px; }
 
   /* the bottom-right FAB + command drawer are mobile chrome on desktop */
@@ -2497,14 +2497,14 @@ a.fu-title:hover { color: var(--accent-strong); }
   /* full-page views sit right of the collapsed rail; the expanded rail
      overlays their left edge */
   .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view {
-    /* --rail (not --rail-pad): these pages hold text, so the open rail must
-       push them, never cover them. The grid keeps --rail-pad and is overlaid.
-       The offset rides on transform: animating `left` re-laid out the entire
-       page subtree every frame, which is what made the rail feel janky. */
+    /* ONE rule for the whole app: every page starts on the --rail-pad spine,
+       exactly like the toolbar, and the rail always overlays. Text pages then
+       reserve the wide gutter with their own padding-left, so the open rail
+       lands on empty margin and no text is ever covered — but nothing moves,
+       because a per-hover shift repainted a 300-card, 15,000px layer every
+       frame. That repaint was the stutter on follow-ups and trash. */
     top: var(--topbar-h, 61px); bottom: 0; left: var(--rail-pad, 60px);
-    transform: translateX(calc(var(--rail) - var(--rail-pad, 60px)));
-    will-change: transform;
-    transition: transform 220ms cubic-bezier(.2, .7, .2, 1);
+    padding-left: 176px; box-sizing: border-box;
   }
   /* The detail overlay must cover the WHOLE viewport (including the rail
      strip) so the sidebar cannot be hovered/clicked while a post is open.
@@ -2715,11 +2715,6 @@ a.fu-title:hover { color: var(--accent-strong); }
   .inspire-view,
   .trash-view,
   #detail { animation: none !important; }
-  .settings-view,
-  .cleanup-view,
-  .followups-view,
-  .inspire-view,
-  .trash-view,
   .followups-list,
   .trash-list,
   .cleanup-groups { transition: none !important; }
