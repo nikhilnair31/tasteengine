@@ -952,7 +952,15 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 #detail::before {
   content: ""; position: absolute; inset: 0; z-index: 0;
   pointer-events: none;
-  background-color: rgba(10, 8, 9, .66);
+  /* OPAQUE. It was rgba(10, 8, 9, .66) — 34% see-through — so the feed stayed
+     visible behind the modal and every frame of the open/close fade had to blend
+     a full-viewport translucent layer against 1280x720 of feed tiles. That kills
+     occlusion culling: the browser can not skip the feed, so on software
+     compositing each frame pays for the blend plus the feed's own raster. Solid
+     lets the modal be composited as one opaque layer over nothing. */
+  /* opaque form of the old 66% scrim: same near-black, no see-through.
+     NOT var(--bg) — in the dark theme that token is the crimson accent. */
+  background-color: #0a0809;
   background-image:
     linear-gradient(45deg, rgba(0,0,0,.62) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.62) 75%),
     linear-gradient(45deg, rgba(0,0,0,.62) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.62) 75%);
@@ -2701,10 +2709,13 @@ a.fu-title:hover { color: var(--accent-strong); }
 .cleanup-view:not(.hidden),
 .followups-view:not(.hidden),
 .inspire-view:not(.hidden),
-.trash-view:not(.hidden),
-#detail:not(.hidden) {
+.trash-view:not(.hidden) {
   animation: viewIn 180ms ease backwards;
 }
+/* #detail is deliberately NOT here. It owns detail-fade-in / detail-fade-out on
+   .is-opening / .is-closing. A matching viewIn rule double-booked `animation` on
+   the same element, so the fade the user saw depended on which rule won at
+   cascade time — and closing ran two animations on a full-screen layer. */
 
 @media (prefers-reduced-motion: reduce) {
   .card,
