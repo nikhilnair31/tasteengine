@@ -2006,14 +2006,17 @@ function groupsMasonry() {
   const maxCols = width <= 600 ? 2 : 6;
   const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
   const colW = (width - gap * (cols - 1)) / cols;
+  for (let i = 0; i < cards.length; i++) cards[i].style.width = colW + "px";
+  for (let i = 0; i < cards.length; i++) heights[i] = cards[i].offsetHeight;
   const tops = new Array(cols).fill(0);
-  for (const card of cards) {
-    card.style.width = colW + "px";
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i];
+    card.style.setProperty("--stagger", Math.min(i, 14));
     let best = 0;
-    for (let i = 1; i < cols; i++) if (tops[i] < tops[best]) best = i;
+    for (let c = 1; c < cols; c++) if (tops[c] < tops[best]) best = c;
     card.style.left = (padL + best * (colW + gap)) + "px";
     card.style.top = (padT + tops[best]) + "px";
-    tops[best] += card.offsetHeight + gap;
+    tops[best] += heights[i] + gap;
   }
   grid.style.height = (padT + Math.max(...tops, 0)) + "px";
 }
@@ -3444,26 +3447,39 @@ function masonry() {
   const maxCols = width <= 600 ? 2 : 6;
   const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
   const colW = (width - gap * (cols - 1)) / cols;
-  const tops = new Array(cols).fill(0);
-  for (const card of cards) {
+  // Three passes, not one loop. The old loop wrote style.width and then read
+  // offsetHeight on the SAME card, so the browser flushed layout once per card:
+  // 300 cards meant 300 reflows. Write all widths, read all heights in one
+  // flush, then write positions.
+  const spans = new Array(cards.length);
+  for (let i = 0; i < cards.length; i++) {
     // The quick-note composer spans two columns so typing has room.
-    const span = card.classList.contains("card-note") ? Math.min(2, cols) : 1;
-    card.style.width = (colW * span + gap * (span - 1)) + "px";
+    const span = cards[i].classList.contains("card-note") ? Math.min(2, cols) : 1;
+    spans[i] = span;
+    cards[i].style.width = (colW * span + gap * (span - 1)) + "px";
+  }
+  const heights = new Array(cards.length);
+  for (let i = 0; i < cards.length; i++) heights[i] = cards[i].offsetHeight;
+  const tops = new Array(cols).fill(0);
+  for (let i = 0; i < cards.length; i++) {
+    const span = spans[i];
+    const card = cards[i];
+    card.style.setProperty("--stagger", Math.min(i, 14)); // entrance order, capped
     let best = 0;
     if (span === 1) {
-      for (let i = 1; i < cols; i++) if (tops[i] < tops[best]) best = i;
+      for (let c = 1; c < cols; c++) if (tops[c] < tops[best]) best = c;
     } else {
       // leftmost adjacent pair whose tallest column is shortest
       let bestV = Infinity;
-      for (let i = 0; i + span <= cols; i++) {
-        const h = Math.max(...tops.slice(i, i + span));
-        if (h < bestV - 0.5) { bestV = h; best = i; }
+      for (let c = 0; c + span <= cols; c++) {
+        const h = Math.max(...tops.slice(c, c + span));
+        if (h < bestV - 0.5) { bestV = h; best = c; }
       }
     }
     card.style.left = (padL + best * (colW + gap)) + "px";
     const baseTop = Math.max(...tops.slice(best, best + span));
     card.style.top = (padT + baseTop) + "px";
-    for (let i = best; i < best + span; i++) tops[i] = baseTop + card.offsetHeight + gap;
+    for (let c = best; c < best + span; c++) tops[c] = baseTop + heights[i] + gap;
   }
   grid.style.height = (padT + Math.max(...tops, 0)) - gap + "px";
 }
@@ -3484,14 +3500,19 @@ function trashMasonry() {
   const maxCols = width <= 600 ? 2 : 6;
   const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
   const colW = (width - gap * (cols - 1)) / cols;
+  const heights = new Array(cards.length);
+  // Batched like masonry(): write widths, read heights once, write positions.
+  for (let i = 0; i < cards.length; i++) cards[i].style.width = colW + "px";
+  for (let i = 0; i < cards.length; i++) heights[i] = cards[i].offsetHeight;
   const tops = new Array(cols).fill(0);
-  for (const card of cards) {
-    card.style.width = colW + "px";
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i];
+    card.style.setProperty("--stagger", Math.min(i, 14));
     let best = 0;
-    for (let i = 1; i < cols; i++) if (tops[i] < tops[best]) best = i;
+    for (let c = 1; c < cols; c++) if (tops[c] < tops[best]) best = c;
     card.style.left = (padL + best * (colW + gap)) + "px";
     card.style.top = (padT + tops[best]) + "px";
-    tops[best] += card.offsetHeight + gap;
+    tops[best] += heights[i] + gap;
   }
   grid.style.height = (padT + Math.max(...tops, 0)) + "px";
   _trashTops = tops; // chunked append continues from here
@@ -3519,6 +3540,7 @@ function cleanupMasonry() {
   const maxCols = width <= 600 ? 2 : 6;
   const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
   const colW = (width - gap * (cols - 1)) / cols;
+  const heights = new Array(cards.length);
   const tops = new Array(cols).fill(0);
   for (const card of cards) {
     card.style.width = colW + "px";

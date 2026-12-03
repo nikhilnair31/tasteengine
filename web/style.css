@@ -721,12 +721,15 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 }
 .card {
   position: absolute;
+  /* every card is an island: its own layout, paint and style scope. A hover or
+     a re-pack then invalidates one card, not the 300-card grid layer. */
+  contain: layout paint style;
   background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--radius-lg); overflow: hidden; cursor: pointer;
   transition: border-color var(--motion), transform var(--motion);
   display: flex; flex-direction: column;
 }
-.card:hover { border-color: var(--accent-dim); transform: none; }
+.card:hover { border-color: var(--accent-dim); transform: translateY(-2px); }
 .card-hover-actions {
   position: absolute; top: 8px; right: 8px; z-index: 2;
   display: flex; gap: 6px;
@@ -2482,20 +2485,26 @@ a.fu-title:hover { color: var(--accent-strong); }
     background: var(--surface);
     border-right: 1px solid var(--line-strong);
     overflow: hidden;
+    contain: layout paint style;
     padding: 14px 12px; gap: 8px;
     transition: width 220ms ease;
   }
 
   /* Content keeps the collapsed 60px offset always — the rail overlays it
      when expanded (see --rail-pad note above). */
-  #main { padding-left: var(--rail-pad, 60px); padding-top: 0; transition: padding-left 220ms ease; }
+  #main { padding-left: var(--rail-pad, 60px); padding-top: 0; }
 
   /* full-page views sit right of the collapsed rail; the expanded rail
      overlays their left edge */
   .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view {
     /* --rail (not --rail-pad): these pages hold text, so the open rail must
-       push them, never cover them. The grid keeps --rail-pad and is overlaid. */
-    top: var(--topbar-h, 61px); bottom: 0; left: var(--rail); transition: left 220ms ease;
+       push them, never cover them. The grid keeps --rail-pad and is overlaid.
+       The offset rides on transform: animating `left` re-laid out the entire
+       page subtree every frame, which is what made the rail feel janky. */
+    top: var(--topbar-h, 61px); bottom: 0; left: var(--rail-pad, 60px);
+    transform: translateX(calc(var(--rail) - var(--rail-pad, 60px)));
+    will-change: transform;
+    transition: transform 220ms cubic-bezier(.2, .7, .2, 1);
   }
   /* The detail overlay must cover the WHOLE viewport (including the rail
      strip) so the sidebar cannot be hovered/clicked while a post is open.
@@ -2622,8 +2631,10 @@ a.fu-title:hover { color: var(--accent-strong); }
     /* --panel-push is written by syncViewPanelOffset() from the open drawer's
        measured height. Do not hardcode a number here: a fixed 57px left a
        37px slice of the first card row under a 93px drawer. */
-    margin-top: var(--panel-push, 0px);
-    transition: margin-top 160ms ease;
+    /* translateY, not margin-top: a margin change re-lays out the whole list
+       on every frame of the open/close. */
+    transform: translateY(var(--panel-push, 0px));
+    transition: transform 160ms cubic-bezier(.2, .7, .2, 1);
   }
   #filters .flabel { color: var(--field-muted); width: 60px; min-width: 60px; }
   #filters .chips { gap: 0; }
@@ -2654,4 +2665,62 @@ a.fu-title:hover { color: var(--accent-strong); }
 
   /* hue popup flows down in place instead of popping sideways */
   .hue-popup { position: relative; width: 100%; left: 0; top: auto; margin-top: 6px; }
+}
+
+/* ---------- motion ----------
+   Flat, short, no bounce: 160-260ms, one property each. Composited properties
+   only (opacity, transform) so nothing here triggers layout. --stagger is
+   written by the masonry pass (capped at 14) to fan the first rows in without
+   queuing 300 timers. */
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes viewIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.card {
+  /* backwards, not both: an animation that fills forwards keeps overriding
+     transform and would kill the hover lift */
+  animation: cardIn 260ms cubic-bezier(.2, .7, .2, 1) backwards;
+  animation-delay: calc(var(--stagger, 0) * 18ms);
+}
+#filters:not(.collapsed),
+#sort-menu:not(.hidden),
+.cleanup-panel:not(.hidden) {
+  animation: panelIn 170ms cubic-bezier(.2, .7, .2, 1) backwards;
+}
+.settings-view:not(.hidden),
+.cleanup-view:not(.hidden),
+.followups-view:not(.hidden),
+.inspire-view:not(.hidden),
+.trash-view:not(.hidden),
+#detail:not(.hidden) {
+  animation: viewIn 180ms ease backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  #filters,
+  #sort-menu,
+  .cleanup-panel,
+  .settings-view,
+  .cleanup-view,
+  .followups-view,
+  .inspire-view,
+  .trash-view,
+  #detail { animation: none !important; }
+  .settings-view,
+  .cleanup-view,
+  .followups-view,
+  .inspire-view,
+  .trash-view,
+  .followups-list,
+  .trash-list,
+  .cleanup-groups { transition: none !important; }
 }
