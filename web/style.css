@@ -2504,7 +2504,6 @@ a.fu-title:hover { color: var(--accent-strong); }
        because a per-hover shift repainted a 300-card, 15,000px layer every
        frame. That repaint was the stutter on follow-ups and trash. */
     top: var(--topbar-h, 61px); bottom: 0; left: var(--rail-pad, 60px);
-    padding-left: 176px; box-sizing: border-box;
   }
   /* The detail overlay must cover the WHOLE viewport (including the rail
      strip) so the sidebar cannot be hovered/clicked while a post is open.
@@ -2720,53 +2719,44 @@ a.fu-title:hover { color: var(--accent-strong); }
   .cleanup-groups { transition: none !important; }
 }
 
-/* ---------- rail: fixed 60px track, floating labels ----------
-   The rail used to widen 60 -> 236px on hover. Every fix for that had a cost:
-   moving the page repainted a 300-card, 15,000px layer each frame (the stutter
-   on follow-ups and trash), and reserving a 176px gutter instead left a hole
-   the moment the rail closed. So the track never changes size. The icon stays
-   put, and the label flies out over the page while the pointer is on the rail.
-   Content sits on one spine (--rail-pad) in every view and never moves. */
-@media (min-width: 561px) {
-  :root { --rail: 60px; --rail-pad: 60px; }
-  body.rail-hover { --rail: 60px; }
-
-  .topbar {
-    width: 60px !important;
-    overflow: visible !important;
-    contain: none;
-    transition: none;
-    z-index: 61;
-  }
-  .topbar .side-brand { padding: 0 !important; justify-content: center !important; gap: 0; position: relative; }
-  .topbar .side-brand .brand-mark { width: 18px !important; height: 18px !important; }
-  .topbar .side-brand span { display: none !important; }
-  .topbar .side-group .side-row {
-    justify-content: center !important; padding: 0 !important; gap: 0 !important;
-    position: relative; overflow: visible;
-  }
-  .topbar .side-group .sl { display: none !important; }
-  .topbar .avatar { justify-content: center !important; }
-
-  body.rail-hover .topbar .side-group .side-row .sl,
-  body.rail-hover .topbar .side-brand span {
-    display: block !important;
-    position: absolute; left: 50px; top: 50%; transform: translateY(-50%);
-    padding: 5px 10px;
-    background: var(--surface2);
-    border: 1px solid var(--line-strong);
-    color: var(--text);
-    font-size: .72rem; letter-spacing: .12em; text-transform: uppercase;
-    white-space: nowrap;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
-    animation: panelIn 120ms ease backwards;
-    pointer-events: none;
-  }
-  body.rail-hover .topbar .side-brand span { left: 40px; }
-
-  /* text pages: one spine with the toolbar, no reserved gutter */
-  .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view {
-    left: var(--rail-pad, 60px) !important;
-    padding-left: 0 !important;
-  }
+/* ---------- rail push: one rule for every view ----------
+   The rail opens 60 -> 236px. Whatever is underneath moves with it, in every
+   view: the posts grid and the text pages take the same 176px shift, so nothing
+   is ever covered and no gutter is ever left behind when the rail closes.
+   The shift is a composited transform on the content roots — not `left` or
+   `padding`, which would re-lay out a 300-card layer every frame. */
+/* The rail itself lives inside #main, so #main can not be the transformed
+   root — that drags the rail sideways too. Push the content roots instead. */
+#grid,
+#toolbar,
+#filters,
+#sort-menu,
+#loadmore-wrap,
+.settings-view,
+.cleanup-view,
+.followups-view,
+.inspire-view,
+.trash-view,
+#detail {
+  transform: translateX(0);
+  transition: transform 220ms cubic-bezier(.2, .7, .2, 1);
+  will-change: transform;
+}
+body.rail-hover #grid,
+body.rail-hover #toolbar,
+body.rail-hover #filters,
+body.rail-hover #sort-menu,
+body.rail-hover #loadmore-wrap,
+body.rail-hover .settings-view,
+body.rail-hover .cleanup-view,
+body.rail-hover .followups-view,
+body.rail-hover .inspire-view,
+body.rail-hover .trash-view,
+body.rail-hover #detail {
+  transform: translateX(calc(var(--rail) - var(--rail-pad, 60px)));
+}
+@media (max-width: 560px) {
+  #grid, #toolbar, #filters, #sort-menu, #loadmore-wrap,
+  .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view,
+  #detail { transform: none !important; transition: none; }
 }
