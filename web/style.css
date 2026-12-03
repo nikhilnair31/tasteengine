@@ -2739,8 +2739,11 @@ a.fu-title:hover { color: var(--accent-strong); }
 .trash-view,
 #detail {
   transform: translateX(0);
-  transition: transform 220ms cubic-bezier(.2, .7, .2, 1);
-  will-change: transform;
+  /* NO will-change here. It promoted the grid into one layer the size of the
+     whole feed — 1280x15000 is ~76 MB of texture, over the GPU limit, so Chrome
+     dropped to software raster and the push stuttered. Un-promoted, the browser
+     re-rasters only the visible 1280x720 tiles, which is cheap. */
+  transition: transform 180ms cubic-bezier(.2, .7, .2, 1);
 }
 body.rail-hover #grid,
 body.rail-hover #toolbar,
@@ -2760,3 +2763,8 @@ body.rail-hover #detail {
   .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view,
   #detail { transform: none !important; transition: none; }
 }
+
+/* While the rail is open the pointer is on the rail, not on a card — so drop
+   per-card transition bookkeeping for that window. 300 cards re-checking
+   border-color/transform each frame is wasted style recalc during the push. */
+body.rail-hover .card { transition: none; }
