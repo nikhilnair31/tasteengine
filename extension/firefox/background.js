@@ -558,6 +558,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     autoSyncRun("manual").then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, error: String(e) }));
     return true;
   }
+  if (msg && msg.type === "tv-debug-get") {
+    chrome.storage.local.get({ "tv-debug-log": [] }).then((st) => {
+      sendResponse({ ok: true, log: Array.isArray(st[DEBUG_KEY]) ? st[DEBUG_KEY] : [] });
+    }).catch((e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg && msg.type === "tv-debug-clear") {
+    chrome.storage.local.set({ "tv-debug-log": [] })
+      .then(() => sendResponse({ ok: true }))
+      .catch((e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -687,6 +699,8 @@ function importStatus() {
     errors: j.errors.slice(0, 8),
     startedAt: j.startedAt,
     stopReason: j.stopReason || "",
+    stopPlatform: j.stopPlatform || "",
+    surface: j.surface || null,
   };
 }
 
@@ -779,12 +793,52 @@ function impPayloadFor(platform, item) {
   }
 }
 
+// Convert a WebExtension match pattern to a regex. "*.host" also matches the
+// bare host, as the real matcher does, so x.com/home counts as an X tab.
+function patternToRegex(pattern) {
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const [scheme, rest] = String(pattern).split("://");
+  const slash = rest.indexOf("/");
+  const host = slash === -1 ? rest : rest.slice(0, slash);
+  const pathPart = slash === -1 ? "/*" : rest.slice(slash);
+  const schemeRx = scheme === "*" ? "https?" : esc(scheme);
+  const hostRx = host.startsWith("*.")
+    ? "(?:[^/]+\\.)?" + esc(host.slice(2))
+    : esc(host).replace(/\\\*/g, "[^/]*");
+  const pathRx = pathPart.split("*").map(esc).join(".*");
+  return new RegExp("^" + schemeRx + "://" + hostRx + pathRx + "$");
+}
+
+function urlOnPlatform(url, platform) {
+  return tabPatterns(platform).some((p) => patternToRegex(p).test(url));
+}
+
+// A pull must not fight the page the user is reading. When he has that site in
+// the active tab, wait for him to leave it (5 minutes at most).
+async function waitWhileBrowsing(platform, controller) {
+  for (let i = 0; i < 20; i++) {
+    if (controller.signal.aborted) return;
+    let active = null;
+    try {
+      [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+    } catch (e) {
+      return;
+    }
+    if (!active || !urlOnPlatform(active.url || "", platform)) return;
+    await sleep(15000);
+  }
+}
+
 async function impRunTask(task, cfg, controller) {
   // Scrape inside a platform tab via the content-script scraper (same-origin,
   // uses the user's logged-in session). Returns normalized items.
-  let items;
+  let items, surface = null;
   try {
-    items = await scrapeTask(task, controller);
+    await waitWhileBrowsing(task.platform, controller);
+    const scraped = await scrapeTask(task, controller);
+    items = scraped.items;
+    surface = scraped.stats;
+    if (surface) importJob.surface = surface;
   } catch (e) {
     throw new Error((e && e.message) || String(e));
   }
@@ -792,6 +846,9 @@ async function impRunTask(task, cfg, controller) {
   const CONCURRENCY = 4;
   const queue = (items || []).slice();
   let stop = false;
+  // Stop decisions are per platform. Shared job counters made one platform's
+  // dupe streak stop the next one, and reported the wrong platform's name.
+  const own = { pulled: 0, created: 0, consecutiveDupes: 0 };
 
   async function saveOne(item) {
     if (controller.signal.aborted || stop) return;
@@ -799,8 +856,8 @@ async function impRunTask(task, cfg, controller) {
     if (!payload.url && !payload.text) return;
     if (payload.url && await impExists(payload.url, cfg)) {
       importJob.dupes += 1;
-      importJob.consecutiveDupes = (importJob.consecutiveDupes || 0) + 1;
       importJob.pulled += 1;
+      own.consecutiveDupes += 1;
       return;
     }
     const r = await impSave(payload, cfg);
@@ -808,10 +865,11 @@ async function impRunTask(task, cfg, controller) {
     if (r.ok) {
       if (r.created) {
         importJob.created += 1;
-        importJob.consecutiveDupes = 0;
+        own.created += 1;
+        own.consecutiveDupes = 0;
       } else {
         importJob.dupes += 1;
-        importJob.consecutiveDupes = (importJob.consecutiveDupes || 0) + 1;
+        own.consecutiveDupes += 1;
       }
     } else {
       importJob.failed += 1;
@@ -825,19 +883,28 @@ async function impRunTask(task, cfg, controller) {
       }
     }
     importJob.pulled += 1;
+    own.pulled += 1;
   }
 
   async function worker() {
     while (queue.length && !controller.signal.aborted && !stop) {
       const item = queue.shift();
       await saveOne(item);
-      if (importJob.consecutiveDupes >= 5) {
+      // A run of already-saved pins at the top of a feed is normal (Pinterest
+      // does not return strictly newest-first). Stopping after 5 with no
+      // minimum meant a pull died at 8 items and never reached the new pins:
+      // "8 pulled · 0 new · 8 already saved — stopped: hit already-saved posts".
+      // Require real distance into the feed, a much longer run, and count only
+      // this platform's items.
+      if (task.platform !== "pinterest" && own.pulled >= MIN_PULLED && own.consecutiveDupes >= 25) {
         importJob.stopReason = "dupes";
+        importJob.stopPlatform = task.platform;
         stop = true;
         break;
       }
-      if (importJob.pulled >= MIN_PULLED && importJob.created / importJob.pulled < cfg.stopRatio) {
+      if (task.platform !== "pinterest" && own.pulled >= MIN_PULLED && own.created / own.pulled < cfg.stopRatio) {
         importJob.stopReason = "ratio";
+        importJob.stopPlatform = task.platform;
         stop = true;
         break;
       }
@@ -898,7 +965,7 @@ async function startImport(platforms, redditUser, pinUrl, opts = {}) {
 
   importJob = {
     platforms: [...platforms], running: true, aborted: false,
-    pulled: 0, created: 0, dupes: 0, failed: 0, errors: [],
+    pulled: 0, created: 0, dupes: 0, failed: 0, errors: [], surface: null,
     startedAt: new Date().toISOString(),
     auto: !!(opts && opts.auto),
   };
@@ -981,95 +1048,175 @@ function waitForTabComplete(tabId, timeoutMs = 30000) {
   });
 }
 
+// Tabs this extension opened. Nothing outside this set is ever activated,
+// reloaded, or closed. Pinned tabs and Zen essential tabs both report
+// pinned:true, and they never enter the set, so neither is ever touched.
+const OWN_TABS = new Set();
+// Tabs this extension has asked the browser to remove. Kept apart from
+// OWN_TABS so the removal listener can still tell our own close from a
+// foreign death.
+const CLOSING_TABS = new Set();
+
+// ---------------------------------------------------------------------------
+// Incident log. Every tab the browser destroys is recorded with its last known
+// URL and whether this extension owned it. A death with ours:false clears the
+// extension and points at a content-process crash instead.
+// ---------------------------------------------------------------------------
+const DEBUG_KEY = "tv-debug-log";
+const DEBUG_MAX = 60;
+const TAB_INFO = new Map(); // tabId -> {url, title, active, windowId, pinned}
+
+function hostOf(url) {
+  try { return new URL(url).host; } catch (e) { return ""; }
+}
+
+function debugPush(kind, data) {
+  const entry = Object.assign({ t: new Date().toISOString(), kind: kind }, data || {});
+  try { console.log("[te-debug]", JSON.stringify(entry)); } catch (e) {}
+  chrome.storage.local.get({ "tv-debug-log": [] }).then((st) => {
+    const list = Array.isArray(st[DEBUG_KEY]) ? st[DEBUG_KEY] : [];
+    list.unshift(entry);
+    if (list.length > DEBUG_MAX) list.length = DEBUG_MAX;
+    return chrome.storage.local.set({ "tv-debug-log": list });
+  }).catch(() => {});
+}
+
+function rememberTab(t) {
+  if (!t || t.id == null) return;
+  const prev = TAB_INFO.get(t.id) || {};
+  TAB_INFO.set(t.id, {
+    url: t.url || prev.url || "",
+    title: t.title || prev.title || "",
+    active: t.active === undefined ? !!prev.active : !!t.active,
+    windowId: t.windowId === undefined ? prev.windowId : t.windowId,
+    pinned: t.pinned === undefined ? !!prev.pinned : !!t.pinned,
+  });
+}
+
+chrome.tabs.onCreated.addListener((t) => {
+  rememberTab(t);
+  debugPush("tab-created", { tabId: t.id, url: t.url || "", ours: OWN_TABS.has(t.id) });
+});
+chrome.tabs.onUpdated.addListener((id, info, t) => { rememberTab(t); });
+chrome.tabs.onActivated.addListener((info) => {
+  for (const [id, rec] of TAB_INFO) rec.active = (id === info.tabId);
+});
+chrome.tabs.onRemoved.addListener((id, info) => {
+  const rec = TAB_INFO.get(id) || {};
+  TAB_INFO.delete(id);
+  const ours = OWN_TABS.has(id) || CLOSING_TABS.has(id);
+  CLOSING_TABS.delete(id);
+  OWN_TABS.delete(id);
+  debugPush("tab-removed", {
+    tabId: id,
+    url: rec.url || "",
+    host: hostOf(rec.url || ""),
+    title: (rec.title || "").slice(0, 80),
+    ours: ours,
+    wasActive: !!rec.active,
+    windowClosing: !!(info && info.isWindowClosing),
+  });
+});
+
+async function openScrapeTab(url) {
+  const tab = await chrome.tabs.create({ url, active: false, pinned: false });
+  OWN_TABS.add(tab.id);
+  rememberTab(tab);
+  return tab.id;
+}
+
 // A background (active:false) tab can still be settling after "complete":
 // layout, redirects, and lazy embeds. sleep() below gives it a beat.
-// Returns {tabId, fresh} — fresh tabs get closed once the task settles.
 async function tabForTask(task) {
-  const existing = await chrome.tabs.query({ url: tabPatterns(task.platform) });
-  if (existing && existing.length) {
-    const t = await chrome.tabs.get(existing[0].id).catch(() => null);
-    if (t) {
-      if (t.discarded) {
-        // A discarded tab still has its URL but its page is gone (browser
-        // slept it, pinned tabs included). Reload it so the content script
-        // can attach; then it behaves like a normal existing tab.
-        await chrome.tabs.reload(t.id).catch(() => {});
-        await waitForTabComplete(t.id);
-        await sleep(800);
-      }
-      return { tabId: t.id, fresh: false };
-    }
-    // Tab entry gone (window closed): open fresh below.
-  }
+  // Never borrow a tab the user already has open. A reused tab can be the page
+  // he is reading or a pinned/essential tab, so every pull gets its own.
   // A real target page (the configured board/saved/profile URL) attaches far
   // more reliably than the bare home feed, which can sit on a login/wall.
   let url = task.url || PLATFORM_HOME[task.platform];
   if (task.platform === "reddit" && task.username) {
     url = `https://www.reddit.com/user/${encodeURIComponent(task.username)}/saved/`;
   }
-  const tab = await chrome.tabs.create({ url, active: false });
-  await waitForTabComplete(tab.id);
+  const tabId = await openScrapeTab(url);
+  debugPush("scrape-open", { tabId: tabId, platform: task.platform, url: url });
+  await waitForTabComplete(tabId);
   await sleep(1500);
-  return { tabId: tab.id, fresh: true };
+  return { tabId };
 }
 
-async function closeTabSoon(tabId) {
+function closeScrapeTab(tabId) {
+  // Never close a tab this extension did not open. A pinned tab stays put.
+  if (!OWN_TABS.has(tabId)) {
+    debugPush("close-refused", { tabId: tabId, reason: "not owned by this extension" });
+    return;
+  }
   // Give the tab a beat (stray fetches settle), then remove it. Best effort.
   setTimeout(() => {
-    chrome.tabs.remove(tabId).catch(() => {});
+    chrome.tabs.get(tabId)
+      .then((t) => {
+        if (!t) return;
+        debugPush("close-request", {
+          tabId: tabId,
+          url: t.url || "",
+          host: hostOf(t.url || ""),
+          pinned: !!t.pinned,
+          active: !!t.active,
+          windowId: t.windowId,
+        });
+        if (t.pinned) {
+          debugPush("close-skipped", { tabId: tabId, reason: "pinned" });
+          return;
+        }
+        CLOSING_TABS.add(tabId);
+        return chrome.tabs.remove(tabId);
+      })
+      .catch(() => {});
   }, 1500);
 }
 
-async function scrapeTask(task, controller) {
-  const { tabId, fresh } = await tabForTask(task);
-  try {
-    // The scraper content script must be attached before the tv-scrape message
-    // fires. A fresh background tab may still be loading, and Zen/Firefox can
-    // silently skip executeScript for ~seconds after "complete" — retry the
-    // injection+ping loop instead of one fire-and-forget attempt. Late
-    // attempts briefly ACTIVATE the tab: suspended background tabs skip
-    // script injection until they are foregrounded once.
-    let attached = false;
-    let lastErr = "";
-    for (let attempt = 0; attempt < 8 && !attached; attempt++) {
-      if (controller.signal.aborted) throw new Error("aborted before scrape");
-      if (attempt >= 5) {
-        // Suspended background tabs (fresh OR existing/pinned) skip script
-        // injection until they are foregrounded once. Activating is what
-        // unsticks them, so do it for every stuck tab, not only fresh ones.
-        await chrome.tabs.update(tabId, { active: true }).catch(() => {});
-        await sleep(800);
-      }
-      if (attempt === 6) {
-        // Second-to-last resort: a hung page never attaches in place. Reload
-        // it in the background (keeps pinned state), then ping the reloaded
-        // page on the final attempt.
-        await chrome.tabs.reload(tabId).catch(() => {});
-        await waitForTabComplete(tabId);
-        await sleep(1000);
-      }
-      try {
-        await chrome.scripting.executeScript({ target: { tabId }, files: ["scraper.js"] });
-      } catch (e) {
-        lastErr = (e && e.message) || String(e);
-      }
-      try {
-        await chrome.tabs.sendMessage(tabId, { action: "tv-ping" });
-        attached = true;
-      } catch (e) {
-        lastErr = (e && e.message) || String(e);
-        await sleep(1500 * (attempt + 1));
-      }
+// The scraper content script must be attached before the tv-scrape message
+// fires. A fresh background tab may still be loading, and Zen/Firefox can
+// silently skip executeScript for ~seconds after "complete", so retry the
+// injection+ping loop. Returns "" when attached, else the last error.
+// No tab is ever activated or reloaded to force an attach.
+async function attachScraper(tabId, controller) {
+  let lastErr = "";
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (controller.signal.aborted) throw new Error("aborted before scrape");
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ["scraper.js"] });
+    } catch (e) {
+      lastErr = (e && e.message) || String(e);
     }
-    if (!attached) {
-      throw new Error("could not attach to a " + task.platform + " tab" + (fresh ? " (fresh open)" : "") + " — last error: " + lastErr);
+    try {
+      await chrome.tabs.sendMessage(tabId, { action: "tv-ping" });
+      return "";
+    } catch (e) {
+      lastErr = (e && e.message) || String(e);
+      await sleep(1200 * (attempt + 1));
     }
-    const res = await chrome.tabs.sendMessage(tabId, { action: "tv-scrape", task });
-    if (!res) throw new Error("no response from page scraper — did the tab load?");
-    if (!res.ok) throw new Error(res.error || "scrape failed");
-    return res.items || [];
-  } finally {
-    // Opened it for this task? Close it once the task settles — synced or failed.
-    if (fresh) closeTabSoon(tabId);
   }
+  return lastErr || "scraper did not attach";
+}
+
+async function scrapeTask(task, controller) {
+  // Two passes at most. Each pass uses a tab this extension opened, and that
+  // tab is closed afterwards. The user's own tabs, pinned or not, are untouched.
+  let lastErr = "";
+  for (let pass = 0; pass < 2; pass++) {
+    if (controller.signal.aborted) throw new Error("aborted before scrape");
+    const { tabId } = await tabForTask(task);
+    try {
+      lastErr = await attachScraper(tabId, controller);
+      if (!lastErr) {
+        const res = await chrome.tabs.sendMessage(tabId, { action: "tv-scrape", task });
+        if (!res) throw new Error("no response from page scraper, did the tab load?");
+        if (!res.ok) throw new Error(res.error || "scrape failed");
+        return { items: res.items || [], stats: res.stats || null };
+      }
+    } finally {
+      closeScrapeTab(tabId);
+    }
+  }
+  debugPush("scrape-fail", { platform: task.platform, error: lastErr || "unknown" });
+  throw new Error("could not attach a fresh " + task.platform + " tab, last error: " + lastErr);
 }

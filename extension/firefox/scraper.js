@@ -181,13 +181,18 @@ if (window.__tvScraperInstalled) {
     };
   }
 
+  // X meters requests per account, and the export spends the same quota as
+  // normal browsing. One page at a time, with a pause, plus a hard page cap.
+  const X_MAX_PAGES = 40;
+
   async function xExportBookmarks() {
     const results = [];
     const seen = new Set();
     let cursor;
-    while (true) {
+    for (let page = 0; page < X_MAX_PAGES; page++) {
       const variables = { includePromotedContent: true, count: 100 };
       if (cursor) variables.cursor = cursor;
+      if (cursor) await sleep(1500 + Math.random() * 700);
       const json = await xGraphql("Bookmarks", variables);
       const timeline = json && json.data && json.data.bookmark_timeline_v2 && json.data.bookmark_timeline_v2.timeline;
       if (!timeline) {
@@ -462,6 +467,10 @@ if (window.__tvScraperInstalled) {
     return null;
   }
 
+  // Which Pinterest surface produced how much. A pull that reports 0 new must
+  // say whether activity, user pins, the page, or the boards answered.
+  let lastStats = null;
+
   async function pinterestExport(task) {
     const results = [];
     const seen = new Set();
@@ -473,6 +482,14 @@ if (window.__tvScraperInstalled) {
       }
     };
 
+    // Pin ids are the CREATION time of the pin, not of the save. A pin saved
+    // today can carry an id years older than one saved last week, so an id sort
+    // delivers the newest CONTENT first and the newest SAVES last. Keep the
+    // order Pinterest gives us instead: freshest board (last_pinned_to) first,
+    // then the board feed, which lists the most recently saved pin first.
+    // The pull still examines every item for Pinterest rather than stopping on
+    // a run of duplicates.
+
     async function paginate(resourceName, buildOptions) {
       let bookmark = null;
       while (true) {
@@ -481,6 +498,68 @@ if (window.__tvScraperInstalled) {
         pushPins(pins);
         if (!nextBm || pins.length === 0) break;
         bookmark = nextBm;
+      }
+    }
+
+    // The profile grid renders pins that the UserPins feed can omit, and pins
+    // saved from other people live on boards rather than in that feed. Read the
+    // rendered page and walk every board, else new saves never arrive.
+    async function collectDom() {
+      let stagnant = 0;
+      for (let i = 0; i < 14; i++) {
+        const batch = [];
+        for (const a of document.querySelectorAll('a[href*="/pin/"]')) {
+          const m = (a.getAttribute("href") || "").match(/\/pin\/(\d+)/);
+          if (!m) continue;
+          const pinUrl = `https://www.pinterest.com/pin/${m[1]}/`;
+          if (seen.has(pinUrl)) continue;
+          const img = a.querySelector("img");
+          let thumb = img ? (img.getAttribute("src") || img.getAttribute("data-src") || "") : "";
+          thumb = thumb.replace(/\/(\d+x\d*)\//, "/originals/");
+          const alt = ((img && img.getAttribute("alt")) || a.getAttribute("aria-label") || "").trim();
+          seen.add(pinUrl);
+          batch.push({
+            url: pinUrl,
+            title: alt.slice(0, 200) || `Pinterest pin ${m[1]}`,
+            description: alt,
+            tags: "pinterest",
+            image_url: thumb,
+            image_urls: thumb ? [thumb] : [],
+            platform: "pinterest",
+            pin_url: pinUrl,
+          });
+        }
+        for (const it of batch) results.push(it);
+        if (!batch.length) { if (++stagnant >= 3) break; } else stagnant = 0;
+        window.scrollTo(0, document.documentElement.scrollHeight || 0);
+        await new Promise((r) => setTimeout(r, 900));
+      }
+    }
+
+    async function walkBoards(username) {
+      if (!username) return;
+      let bookmark = null;
+      for (let page = 0; page < 20; page++) {
+        let resp;
+        try {
+          const o = { username, page_size: 50, sort: "last_pinned_to" };
+          if (bookmark) o.bookmarks = [bookmark];
+          resp = await pinterestFetch("Boards", o);
+        } catch (e) {
+          return;
+        }
+        const boards = (resp.data || []).filter((b) => b && b.id);
+        for (const b of boards) {
+          try {
+            await paginate("BoardFeed", (bm) => {
+              const bo = { board_id: b.id, page_size: 50, field_set_key: "react_grid_pin", source_url: b.url || "/" };
+              if (bm) bo.bookmarks = [bm];
+              return bo;
+            });
+          } catch (e) {}
+        }
+        if (!resp.bookmark || boards.length === 0) break;
+        bookmark = resp.bookmark;
       }
     }
 
@@ -494,7 +573,7 @@ if (window.__tvScraperInstalled) {
         const boardId = task.boardId || await pinterestResolveBoardId(task.username, task.boardSlug);
         if (!boardId) throw new Error(`Could not resolve board: ${task.username}/${task.boardSlug}`);
         await paginate("BoardFeed", (bm) => {
-          const o = { board_id: boardId, page_size: 25, source_url: `/${task.username}/${task.boardSlug}/` };
+          const o = { board_id: boardId, page_size: 50, source_url: `/${task.username}/${task.boardSlug}/` };
           if (bm) o.bookmarks = [bm];
           return o;
         });
@@ -503,17 +582,35 @@ if (window.__tvScraperInstalled) {
       case "profile":
       case "user_created":
         await paginate("UserActivityPins", (bm) => {
-          const o = { username: task.username, page_size: 25, source_url: `/${task.username}/_created/` };
+          const o = { username: task.username, page_size: 50, source_url: `/${task.username}/_created/` };
           if (bm) o.bookmarks = [bm];
           return o;
         });
         return results;
       case "user_pins":
-        await paginate("UserPins", (bm) => {
-          const o = { username: task.username, page_size: 25, source_url: `/${task.username}/_pins/` };
+        // Pinterest splits a profile into "pins I created", "my activity", and
+        // the boards where saves from other people live. UserPins alone missed
+        // new saves: 53 pulled came back 53 already saved. Read every surface,
+        // then let the id-desc sort put the newest first.
+        const feedOpts = (bm) => {
+          const o = { username: task.username, page_size: 50, source_url: `/${task.username}/_pins/` };
           if (bm) o.bookmarks = [bm];
           return o;
-        });
+        };
+        const stats = { activity: 0, userpins: 0, dom: 0, boards: 0 };
+        try {
+          await paginate("UserActivityPins", feedOpts);
+        } catch (e) {}
+        stats.activity = results.length;
+        try {
+          await paginate("UserPins", feedOpts);
+        } catch (e) {}
+        stats.userpins = results.length - stats.activity;
+        await collectDom();
+        stats.dom = results.length - stats.activity - stats.userpins;
+        await walkBoards(task.username);
+        stats.boards = results.length - stats.activity - stats.userpins - stats.dom;
+        lastStats = stats;
         return results;
       default:
         throw new Error("Unsupported Pinterest task type: " + task.type);
@@ -522,6 +619,7 @@ if (window.__tvScraperInstalled) {
 
   // ---------------------------------------------------------------- entry
   async function runScrape(task) {
+    lastStats = null;
     const hostPlatform = platformOfHost();
     if (hostPlatform && task.platform !== hostPlatform) {
       // tolerate: task platform must match the page we're injected on
@@ -545,7 +643,7 @@ if (window.__tvScraperInstalled) {
     }
     if (msg && msg.action === "tv-scrape") {
       runScrape(msg.task || {})
-        .then((items) => sendResponse({ ok: true, items: items || [] }))
+        .then((items) => sendResponse({ ok: true, items: items || [], stats: lastStats }))
         .catch((e) => sendResponse({ ok: false, error: (e && e.message) || String(e) }));
       return true; // async
     }

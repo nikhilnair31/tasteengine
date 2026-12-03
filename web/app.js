@@ -116,6 +116,7 @@ $("login-form").addEventListener("submit", async (e) => {
     syncSortUI();
     await refresh({ replace: true });
     if (!new URLSearchParams(location.search).get("saved")) restoreView();
+    clearBootPending();
   } catch (err) {
     state.creds = null;
     $("login-error").textContent = "wrong credentials: " + err.message;
@@ -409,12 +410,18 @@ function isFollowupsOpen() { return fuOpen; }
    fallback for file:// or sandboxed contexts where history may fail. */
 const VIEW_KEY = "te_view_v1";
 const VIEW_PATHS = ["posts", "followups", "cleanup", "groups", "trash", "settings", "inspire"];
-function currentViewPath() {
+function explicitViewPath() {
+  // "" when the URL names no view (root "/"). currentViewPath() collapses that
+  // case onto "posts", which made an explicit /posts look unset, so the saved
+  // view (often "settings") overwrote it on every load.
   try {
     const seg = location.pathname.split("/").filter(Boolean)[0];
     if (VIEW_PATHS.includes(seg)) return seg;
   } catch (e) {}
-  return "posts";
+  return "";
+}
+function currentViewPath() {
+  return explicitViewPath() || "posts";
 }
 /* openers push ONE history entry; closers only REPLACE the URL so nested
    close-inside-open calls never create junk intermediate entries.
@@ -462,10 +469,13 @@ function viewFromSaved() {
 }
 function restoreView() {
   // URL wins over localStorage — the URL is what the user navigated to.
-  let v = INITIAL_VIEW;
-  if (v === "posts") {
+  // Only the bare "/" falls back to the last view; /posts is a real target and
+  // must not be rewritten to whatever was open last.
+  let v = explicitViewPath();
+  if (v === "") {
     const stored = viewFromSaved();
     if (VIEW_PATHS.includes(stored)) v = stored;
+    else v = "posts";
   }
   if (v === "followups") openFollowupsView();
   else if (v === "trash") openTrashView();
@@ -503,7 +513,7 @@ window.addEventListener("popstate", () => {
     else if (v === "groups") openGroupsView();
     else if (v === "cleanup") openCleanupView();
     else if (v === "inspire") openInspireView();
-    else if (v === "settings") { $("settings").classList.remove("hidden"); syncSettingsUI(); }
+    else if (v === "settings") { $("settings").classList.remove("hidden"); syncTopbarVar(); syncSettingsUI(); }
   }
 });
 
@@ -829,6 +839,11 @@ let trashDays = 7;
    narrows the field and the view lays out denser than intended. Collapse it
    deliberately at open; the rail re-expands on hover afterwards. */
 function collapseHoverRail() {
+  // A tab click comes from the rail, so the pointer is still over it. Collapsing
+  // now narrows the rail out from under the cursor: the next click misses and
+  // the user must hover again. Skip it; the mouseleave handler collapses later.
+  const rail = document.querySelector(".topbar");
+  if (rail && rail.matches(":hover")) return;
   document.body.classList.remove("rail-hover");
   try { syncTopbarVar(); } catch (e) {}
 }
@@ -1160,24 +1175,6 @@ const CLEANUP_SORTS = [
   { value: "oldest", label: "oldest first" },
 ];
 
-function cleanupGroupSortKey(g, sort) {
-  switch (sort) {
-    case "size_desc": return -(g.full_size || 0);
-    case "size_asc": return (g.full_size || 0);
-    case "score_desc": return -(g.score || 0);
-    case "recent": {
-      let newest = "";
-      for (const m of g.members || []) if (m.saved_at > newest) newest = m.saved_at;
-      return newest;
-    }
-    case "oldest": {
-      let oldest = "\uffff";
-      for (const m of g.members || []) if (m.saved_at && m.saved_at < oldest) oldest = m.saved_at;
-      return oldest === "\uffff" ? "" : oldest;
-    }
-    default: return 0;
-  }
-}
 
 function applyCleanupSort(value) {
   cleanupSort = value;
@@ -1297,39 +1294,27 @@ function syncViewPanelOffset() {
   main.classList.toggle("view-filter-open", fOpen && (isTrashOpen() || isFollowupsOpen()));
   main.classList.toggle("view-sort-open", sOpen && (isTrashOpen() || isFollowupsOpen()));
   main.classList.toggle("cleanup-panel-open", (cfOpen || csOpen) && $("main").classList.contains("cleanup-open"));
+  // Publish the open drawer's real height. The CSS push used to be hardcoded
+  // (57/44/50px) and went stale the moment a drawer grew — in follow-ups a
+  // 93px drawer pushed the list only 57px, so the first card row sat 37px
+  // under the drawer. Measure the box instead of guessing its size.
+  const panel = fOpen ? $("filters")
+    : sOpen ? $("sort-menu")
+    : cfOpen ? $("cleanup-filter-menu")
+    : csOpen ? $("cleanup-sort-menu")
+    : null;
+  const push = panel ? Math.ceil(panel.getBoundingClientRect().height) + 1 : 0;
+  document.documentElement.style.setProperty("--panel-push", push + "px");
 }
 
 const CLEANUP_EVIDENCE = [
   { value: "source", label: "same link" },
   { value: "media", label: "same image" },
+  { value: "image", label: "same picture" },
   { value: "empty", label: "empty link" },
 ];
 
-function cleanupGroupMatches(g) {
-  const q = cleanupQuery.trim().toLowerCase();
-  if (!q) return true;
-  const hay = [
-    g.leader || "",
-    evidenceLabel(g),
-    ...(g.members || []).flatMap((m) => [m.title, m.url, m.source, m.kind]),
-  ].filter(Boolean).join(" ").toLowerCase();
-  return hay.includes(q);
-}
 
-function cleanupStatusText(matchedCount, visibleCount, totalCount, scanned) {
-  const scannedTxt = Number(scanned || 0).toLocaleString();
-  let cluster = "";
-  if (cleanupFilter) {
-    const label = CLEANUP_EVIDENCE.find((e) => e.value === cleanupFilter)?.label || cleanupFilter;
-    cluster = `${visibleCount} of ${totalCount} ${label} groups`;
-  } else {
-    cluster = `${totalCount} groups of similar posts`;
-  }
-  if (cleanupQuery.trim()) {
-    cluster = `${matchedCount} of ${visibleCount} matching “${cleanupQuery.trim()}”`;
-  }
-  return `${cluster} · ${scannedTxt} scanned · click opens · ctrl+click marks keep/delete`;
-}
 
 function applyCleanupFilter(value) {
   cleanupFilter = value;
@@ -1500,127 +1485,108 @@ async function runCleanupScan() {
   }
 }
 
-let cleanupRangeAnchor = null; // {group, card} for shift-click range select
+// One word for what makes these two the same: link, picture, or empty.
+function evidenceWord(group) {
+  const ev = group.evidence || [];
+  if (ev.includes("source")) return "link";
+  if (ev.includes("media") || ev.includes("image")) return "picture";
+  if (ev.includes("empty")) return "empty";
+  return "similar";
+}
 
-function applyCleanupCardState(card, keep) {
-  const id = card.dataset.id;
-  cleanupSel[id] = keep;
-  card.classList.toggle("is-delete", !keep);
-  card.querySelector(".cleanup-kbd").textContent = keep ? "keep" : "delete";
+// Cleanup icons.
+const CLEANUP_ICON_KEEP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+const CLEANUP_ICON_DEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const CLEANUP_ICON_TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/></svg>';
+
+// Cleanup is a flat list: one card per copy that should go. No groups, no
+// sections, no keeper cards. Rescuing a card leaves it in the vault and the id
+// is remembered so the next scan does not offer it again.
+function cleanupDupeRows(groups) {
+  const rows = [];
+  for (const g of groups) {
+    const keeper = (g.members || []).find((m) => m.id === g.leader) || null;
+    const ev = evidenceWord(g);
+    for (const m of g.members || []) {
+      if (keeper && m.id === keeper.id) continue;
+      const keeperTitle = keeper ? (keeper.title || keeper.url || "") : "";
+      rows.push({
+        id: m.id,
+        title: m.title || m.url || "",
+        cover: m.cover,
+        url: m.url,
+        saved_at: m.saved_at || "",
+        ev,
+        gev: g.evidence || [],
+        why: keeper ? `${ev} duplicate of “${keeperTitle.slice(0, 60)}”` : "saved with no url",
+      });
+    }
+  }
+  return rows;
+}
+
+function cleanupRescuedList() {
+  const raw = settings && settings.cleanupRescued;
+  return Array.isArray(raw) ? raw : [];
+}
+
+function rescueCleanupItem(id) {
+  const list = cleanupRescuedList().filter((x) => x !== id);
+  list.push(id);
+  settings.cleanupRescued = list.slice(-500);
+  saveSettings();
+}
+
+function cleanupDupeHtml(row) {
+  const ar = coverAR(row);
+  const inner = row.cover && row.cover.thumb
+    ? `<div class="cleanup-ph" data-ph="${esc(row.cover.thumb)}" data-id="${esc(row.id)}" style="aspect-ratio:${ar}"><span class="thumb-skeleton" aria-hidden="true"></span></div>`
+    : `<div class="cleanup-ph" style="aspect-ratio:${ar}"></div>`;
+  return `<article class="cleanup-dupe" data-id="${esc(row.id)}" data-ar="${ar}" title="${esc(row.why)}">
+    ${inner}
+    <button class="cleanup-badge" type="button" title="${esc(row.why)} — click to keep this copy">${CLEANUP_ICON_DEL}</button>
+  </article>`;
 }
 
 function renderCleanupGroups(groups) {
   cleanupGroups = groups;
-  cleanupRangeAnchor = null;
-  const visible = cleanupFilter
-    ? groups.filter((g) => (g.evidence || []).includes(cleanupFilter))
-    : groups;
-  const matched = cleanupQuery.trim() ? visible.filter(cleanupGroupMatches) : visible;
+  const rescued = new Set(cleanupRescuedList());
+  let rows = cleanupDupeRows(groups).filter((r) => {
+    if (rescued.has(r.id)) return false;
+    return !cleanupFilter || r.gev.includes(cleanupFilter);
+  });
+  const q = cleanupQuery.trim().toLowerCase();
+  if (q) rows = rows.filter((r) => (r.title + " " + r.why).toLowerCase().includes(q));
+  const ascending = cleanupSort === "oldest";
+  rows.sort((a, b) => ascending
+    ? String(a.saved_at).localeCompare(String(b.saved_at))
+    : String(b.saved_at).localeCompare(String(a.saved_at)));
   const status = $("cleanup-status");
   status.className = "import-status";
-  status.textContent = cleanupStatusText(matched.length, visible.length, groups.length, cleanupScanned);
-  const sorted = [...matched].sort((a, b) => {
-    const ka = cleanupGroupSortKey(a, cleanupSort);
-    const kb = cleanupGroupSortKey(b, cleanupSort);
-    if (typeof ka === "number" && typeof kb === "number") return ka - kb;
-    return String(ka).localeCompare(String(kb));
-  });
-  // Default: every member is KEEP. The suggested keeper (leader) gets a
-  // hint dot; nothing is pre-checked for deletion — the user taps the
-  // redundant copies themselves. `delete N` only counts what they mark.
+  const n = rows.length;
+  status.textContent = `${n} cop${n === 1 ? "y" : "ies"} to review · ${Number(cleanupScanned || 0).toLocaleString()} scanned · click keep moves it out of this list`;
   const wrap = $("cleanup-groups");
-  wrap.innerHTML = sorted.map((group, gi) => {
-    const ev = evidenceLabel(group);
-    const extra = group.full_size > group.members.length ? ` · +${group.full_size - group.members.length} more` : "";
-    // Empty-link groups are junk saves, not similar posts.
-    const headLabel = (group.evidence || []).includes("empty")
-      ? `${group.members.length} empty links${extra}`
-      : `${group.members.length} similar${extra}`;
-    const members = group.members.map((m) => {
-      cleanupSel[m.id] = true;
-      return cleanupCardHtml(m, gi, m.id === group.leader, group.members.length, ev + extra);
-    }).join("");
-    return `<section class="cleanup-group" data-group="${gi}" data-gsize="${group.members.length}">
-      <div class="cleanup-group-head">
-        <span class="cleanup-group-title">${headLabel}</span>
-        <span class="cleanup-evidence">${ev}${group.score ? ` · ${Math.round(group.score * 100)}%` : ""}</span>
-      </div>
-      <div class="cleanup-cards" data-gsize="${group.members.length}">${members}</div>
-    </section>`;
-  }).join("");
-  wrap.querySelectorAll(".cleanup-card").forEach((card) => {
-    card.addEventListener("click", (e) => {
-      const id = card.dataset.id;
-      // Ctrl/Cmd+click toggles one card and sets it as the range anchor.
-      if (e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-        applyCleanupCardState(card, !cleanupSel[id]);
-        cleanupRangeAnchor = { group: card.closest(".cleanup-cards"), card };
-        syncCleanupDeleteBar();
-        return;
-      }
-      // Shift+click selects every card between the anchor and this card in
-      // the same group (all marked keep if the anchor was kept, else delete).
-      if (e.shiftKey && cleanupRangeAnchor) {
-        e.preventDefault();
-        const group = card.closest(".cleanup-cards");
-        if (group && group === cleanupRangeAnchor.group) {
-          const cards = [...group.querySelectorAll(".cleanup-card")];
-          const a = cards.indexOf(cleanupRangeAnchor.card);
-          const b = cards.indexOf(card);
-          if (a !== -1 && b !== -1) {
-            const [lo, hi] = a < b ? [a, b] : [b, a];
-            // The range takes the anchor's keep/deleted state.
-            const keep = !!cleanupSel[cleanupRangeAnchor.card.dataset.id];
-            for (let i = lo; i <= hi; i++) applyCleanupCardState(cards[i], keep);
-            cleanupRangeAnchor = { group, card };
-            syncCleanupDeleteBar();
-            return;
-          }
-        }
-      }
-      cleanupRangeAnchor = null;
-      openDetail(id);
+  wrap.innerHTML = rows.map(cleanupDupeHtml).join("");
+  cleanupSel = {};
+  for (const r of rows) cleanupSel[r.id] = false;
+  wrap.querySelectorAll(".cleanup-dupe").forEach((card) => {
+    const id = card.dataset.id;
+    const badge = card.querySelector(".cleanup-badge");
+    if (badge) badge.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      rescueCleanupItem(id);
+      delete cleanupSel[id];
+      card.remove();
+      syncCleanupDeleteBar();
+      cleanupMasonry();
     });
+    card.addEventListener("click", () => openDetail(id));
   });
   hydrateCleanupMedia(wrap);
   syncCleanupDeleteBar();
-  syncCleanupTypeDeleteBtn();
   applyCleanupGridSize();
   cleanupMasonry();
-}
-
-function evidenceLabel(group) {
-  const map = { source: "same link", media: "same image", empty: "empty link" };
-  const labels = (group.evidence || []).map((e) => map[e] || e);
-  return labels.length ? labels.join(" + ") : "similar";
-}
-
-function cleanupCardHtml(m, gi, isLeader, groupSize, evLabel) {
-  const title = displayTitle(m) || m.source || "saved post";
-  const keep = cleanupSel[m.id];
-  const ar = coverAR(m);
-  let inner;
-  if (m.cover && m.cover.thumb) {
-    inner = `<div class="cleanup-ph" data-ph="${esc(m.cover.thumb)}" data-id="${esc(m.id)}" style="aspect-ratio:${ar}"><span class="thumb-skeleton" aria-hidden="true"></span></div>`;
-  } else {
-    inner = `<div class="cleanup-ph cleanup-ph-text" style="aspect-ratio:${ar};background:${coverColor(m)}22;color:${coverColor(m)}">${esc(title.slice(0, 90))}</div>`;
-  }
-  // Leader marker: a small accent dot (the accent border already signals the
-  // suggested keeper). No extra "keep" text — the foot pill says it once.
-  const dot = isLeader ? `<span class="cleanup-leader" title="suggested keeper">suggested</span>` : "";
-  const verifyBadge = isLeader
-    ? `<span class="cleanup-suggested" title="the keeper this set was built around">suggested</span>`
-    : "";
-  return `<article class="cleanup-card${keep ? "" : " is-delete"}${isLeader ? " is-leader" : ""}" data-id="${esc(m.id)}" data-group="${gi}" data-ar="${ar}" title="${esc(m.url || title)}">
-    ${inner}
-    ${dot}
-    ${verifyBadge}
-    <div class="cleanup-card-foot">
-      <span class="cleanup-kbd">${keep ? "keep" : "delete"}</span>
-      <span class="cleanup-card-title">${esc(title.slice(0, 44))}</span>
-    </div>
-  </article>`;
 }
 
 let cleanupCardObserver = null;
@@ -1686,6 +1652,23 @@ function disconnectCleanupObserver() {
   }
 }
 
+// Per-group delete: only the copies marked delete in THIS group go; every card
+// marked keep stays. The top bar still works for a whole-page sweep.
+
+
+// Dismissed groups: "nothing to do here" must survive a reload, so the
+// signature (sorted member ids) goes into the server-backed settings blob and
+// the group never renders again.
+// Hashed on purpose: the settings blob is capped at 20 KB server-side, and raw
+// id lists would blow past that after a few hundred dismissals.
+
+function cleanupDismissedList() {
+  const raw = settings && settings.cleanupDismissed;
+  return Array.isArray(raw) ? raw : [];
+}
+
+
+
 function syncCleanupDeleteBar() {
   const delIds = Object.entries(cleanupSel).filter(([, keep]) => !keep).map(([id]) => id);
   const bar = $("cleanup-bulk-bar");
@@ -1744,13 +1727,16 @@ $("cleanup-delete").addEventListener("click", async (e) => {
 // Count = non-leader members. With an evidence filter active, only groups of
 // that evidence count; with no filter ("all"), every group counts — the same
 // set the backend /api/cleanup/delete-type resolves for channel "all".
+function cleanupMarkedDeleteIds() {
+  // Only what is visible and still marked delete. Dismissed groups are gone
+  // from the DOM, so their copies can never be swept by accident.
+  return [...document.querySelectorAll("#cleanup-groups .cleanup-dupe")]
+    .filter((c) => cleanupSel[c.dataset.id] === false)
+    .map((c) => c.dataset.id);
+}
+
 function cleanupTypeDeleteCount() {
-  let n = 0;
-  for (const g of cleanupGroups) {
-    if (cleanupFilter && !(g.evidence || []).includes(cleanupFilter)) continue;
-    for (const m of g.members || []) if (m.id !== g.leader) n++;
-  }
-  return n;
+  return cleanupMarkedDeleteIds().length;
 }
 
 function cleanupTypeDeleteLabel() {
@@ -1772,7 +1758,7 @@ function syncCleanupTypeDeleteBtn() {
     ? `delete ${n} empty link posts (no URL saved)`
     : label
       ? `keep the suggested keeper, delete ${n} other ${label} posts`
-      : `keep the suggested keeper, delete ${n} other posts`;
+      : `keep the suggested keeper, delete ${n} copies across all groups`;
   btn.title = title;
   btn.setAttribute("aria-label", title);
 }
@@ -1793,12 +1779,14 @@ $("cleanup-type-delete").addEventListener("click", async (e) => {
     msg = `delete ${n} non-suggested posts? The suggested keeper in each group stays.`;
   }
   if (!window.confirm(msg)) return;
+  const ids = cleanupMarkedDeleteIds();
+  if (!ids.length) return;
   btn.disabled = true;
   const status = $("cleanup-status");
   status.className = "import-status";
   status.textContent = `deleting ${n} ${scope}posts…`;
   try {
-    const result = await api("/api/cleanup/delete-type", { method: "POST", body: { channel: cleanupFilter || "all" } });
+    const result = await api("/api/cleanup/delete", { method: "POST", body: { ids } });
     status.className = "import-status success";
     status.textContent = `deleted ${Number(result.deleted || 0).toLocaleString()} · ${Number(result.missing || 0).toLocaleString()} missing`;
     cleanupSel = {};
@@ -1840,6 +1828,12 @@ let groupsFilter = { kind: "", source: "", hue: "", tag: "" };
 function isGroupsOpen() { return groupsOpen; }
 
 function closeGroupsView() {
+  // The groups view was removed from the page. Every other view calls this on
+  // open, so a missing element here used to throw and kill the tab switch.
+  if (!$("groups")) {
+    $("main").classList.remove("groups-open");
+    return;
+  }
   replaceViewFor("groups");
   $("main").classList.remove("groups-open");
   $("groups").classList.add("hidden");
@@ -1862,6 +1856,8 @@ function closeGroupsView() {
 }
 
 function openGroupsView() {
+  // The groups view is gone; the clustering API is no longer served either.
+  if (!$("groups")) return;
   $("sort-menu").classList.add("hidden");
   $("filters").classList.add("collapsed");
   closeDetail();
@@ -1881,10 +1877,11 @@ function openGroupsView() {
   loadGroupRandom();
   pushView("groups");
 }
-$("btn-groups").addEventListener("click", (e) => {
+const groupsNavBtn = $("btn-groups");
+if (groupsNavBtn) groupsNavBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   const view = $("groups");
-  if (view.classList.contains("hidden")) openGroupsView();
+  if (view && view.classList.contains("hidden")) openGroupsView();
 });
 
 /* One cluster at a time. No tile list, no cluster names. */
@@ -2022,11 +2019,11 @@ function groupsMasonry() {
 }
 
 /* Delegated, bound once — re-renders must not stack listeners. */
-$("groups-shuffle").addEventListener("click", (e) => {
+if ($("groups-shuffle")) $("groups-shuffle").addEventListener("click", (e) => {
   e.stopPropagation();
   loadGroupRandom();
 });
-$("groups-items").addEventListener("click", async (e) => {
+if ($("groups-items")) $("groups-items").addEventListener("click", async (e) => {
   const hoverBtn = e.target.closest(".card-hover-btn");
   const card = e.target.closest(".card");
   if (hoverBtn) {
@@ -2083,6 +2080,7 @@ $("avatar").addEventListener("click", (e) => {
   closeGroupsView();
   $("filters").classList.add("collapsed");
   $("settings").classList.remove("hidden");
+  syncTopbarVar(); // the toolbar just went display:none; do not keep its height
   syncSettingsUI();
   pushView("settings");
 });
@@ -3505,7 +3503,9 @@ let _trashTops = null;
 function cleanupMasonry() {
   const grid = $("cleanup-groups");
   if (!grid) return;
-  const cards = [...grid.querySelectorAll(".cleanup-group")];
+  const cards = [...grid.children].filter(
+    (el) => el.classList && (el.classList.contains("cleanup-group") || el.classList.contains("cleanup-dupe"))
+  );
   if (!cards.length) { grid.style.height = ""; return; }
   const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--grid-gap")) || 12;
   const padL = parseFloat(getComputedStyle(grid).paddingLeft) || 0;
@@ -3542,6 +3542,9 @@ function applyCleanupGridSize() {
   });
 }
 
+function clearBootPending() {
+  document.documentElement.removeAttribute("data-boot-pending");
+}
 function syncTopbarVar() {
   const t = document.getElementById("toolbar") || document.querySelector(".topbar");
   if (t) document.documentElement.style.setProperty("--topbar-h", t.offsetHeight + "px");
@@ -5280,11 +5283,11 @@ function openExternalUrl(url) {
     });
 
     // Groups: close overlay, open groups view
-    $("cmd-groups").addEventListener("click", (e) => {
+    if ($("cmd-groups")) $("cmd-groups").addEventListener("click", (e) => {
       e.stopPropagation();
       closeOverlay();
       const view = $("groups");
-      if (view.classList.contains("hidden")) openGroupsView();
+      if (view && view.classList.contains("hidden")) openGroupsView();
     });
 
     // Settings: close overlay, open settings (never hide the FAB — the page
@@ -5316,6 +5319,7 @@ function openExternalUrl(url) {
       await refresh({ replace: true });
       if (!saved) restoreView();
       if (saved) openDetail(saved);
+      clearBootPending();
       return;
     } catch (e) {
       localStorage.removeItem(AUTH_KEY);

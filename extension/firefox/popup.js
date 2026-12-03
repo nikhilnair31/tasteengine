@@ -240,6 +240,10 @@ let impPoll = null;
 function impSummary(st) {
   if (!st) return "";
   let out = `${st.pulled} pulled · ${st.created} new · ${st.dupes} already saved`;
+  if (st.surface) {
+    const s = st.surface;
+    out += ` [act ${s.activity} · pins ${s.userpins} · page ${s.dom} · boards ${s.boards}]`;
+  }
   if (st.failed) out += ` · ${st.failed} failed`;
   if (st.errors && st.errors.length) out += ` — ${st.errors[0]}`;
   return out;
@@ -270,10 +274,11 @@ async function pollImp() {
     return;
   }
   stopPolling();
+  const where = st.stopPlatform ? " on " + st.stopPlatform : "";
   const why = st.stopReason === "dupes"
-    ? " — stopped: hit already-saved posts (newest-first)"
+    ? ` — stopped${where}: hit already-saved posts`
     : st.stopReason === "ratio"
-      ? " — stopped: new items fell below 20% of the pull"
+      ? ` — stopped${where}: new items fell below 20% of the pull`
       : (st.aborted ? " — stopped" : " — done");
   impSet(impSummary(st) + why, st.failed ? "bad" : "ok");
 }

@@ -51,16 +51,24 @@ RUN useradd -m -u 1000 -d /home/app app
 # `load-dynamic`, so a missing library does not stop the server: it starts, then
 # panics on the first search. This used to arrive as a bind mount from a path on
 # the author's own machine, which meant a fresh clone had search that crashed.
+# Source is the pinned PyPI wheel because the GitHub release tarball is gone:
+# github.com/microsoft/onnxruntime answers 404 (checked 2026-12-02). Only the
+# shared objects are taken from the wheel; its cp tag does not matter, they are
+# plain ELF files loaded by dlopen.
 ARG ORT_VERSION=1.30.0
-ARG ORT_SHA256=a5ed5a3cac51fbb2e90da632ae43d19212faaa20e76484e62bcb7c23ddb3b3fd
+ARG ORT_WHEEL=onnxruntime-1.30.0-cp312-cp312-manylinux_2_28_x86_64.whl
+ARG ORT_WHEEL_SHA256=fa688e7891a6aa206636fe7372e27ee75fd17713289f6b4fc7b190e0a7de9328
 RUN set -eux; \
     mkdir -p /opt/ort; \
-    curl -fsSL -o /tmp/ort.tgz \
-      "https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/onnxruntime-linux-x64-${ORT_VERSION}.tgz"; \
-    echo "${ORT_SHA256}  /tmp/ort.tgz" | sha256sum -c -; \
-    tar xzf /tmp/ort.tgz --strip-components=2 -C /opt/ort \
-      "onnxruntime-linux-x64-${ORT_VERSION}/lib/"; \
-    rm -f /tmp/ort.tgz; \
+    curl -fsSL -o /tmp/ort.whl \
+      "https://files.pythonhosted.org/packages/34/35/e7f862dbacbc99fadd9b14a614e49c99bf0f35fd9927a82f096e3de33531/${ORT_WHEEL}"; \
+    echo "${ORT_WHEEL_SHA256}  /tmp/ort.whl" | sha256sum -c -; \
+    python3 -c "import zipfile; zipfile.ZipFile('/tmp/ort.whl').extractall('/tmp/ortw')"; \
+    cp "/tmp/ortw/onnxruntime/capi/libonnxruntime.so.${ORT_VERSION}" \
+       /tmp/ortw/onnxruntime/capi/libonnxruntime_providers_shared.so /opt/ort/; \
+    ln -sf "libonnxruntime.so.${ORT_VERSION}" /opt/ort/libonnxruntime.so.1; \
+    ln -sf libonnxruntime.so.1 /opt/ort/libonnxruntime.so; \
+    rm -rf /tmp/ort.whl /tmp/ortw; \
     ls -l /opt/ort
 
 WORKDIR /app

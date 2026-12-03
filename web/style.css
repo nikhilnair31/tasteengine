@@ -253,6 +253,12 @@ input::placeholder { color: var(--field-muted); opacity: .9; }
 /* Mobile keeps the FAB + command drawer. Desktop builds a fixed left rail
    from the same topbar markup (see the min-width media query below). */
 .topbar { display: none !important; }
+/* First paint: the real view is known only after login + data load, so hold
+   #main and #toolbar invisible until clearBootPending() runs. visibility (not
+   display) so nothing reflows when they appear. */
+html[data-boot-pending] #main,
+html[data-boot-pending] #toolbar { visibility: hidden; }
+
 #toolbar { display: none !important; }
 #main { padding-top: 0 !important; }
 
@@ -1348,51 +1354,53 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
 }
 .settings-tool-actions .ghost:hover { border-color: var(--accent-dim); color: var(--accent-strong); }
 .settings-tool-actions .ghost .ic svg { width: 15px; height: 15px; }
-.settings-body { padding: 14px 24px 28px; }
-.grid-size-options { margin-top: 10px; width: 100%; }
-.grid-size-options .seg-btn { flex: 1 1 0; }
-.settings-sub {
-  font-size: .66rem; text-transform: uppercase; letter-spacing: .16em;
-  color: var(--muted); margin: 20px 0 2px; font-weight: 500;
+.settings-body {
+  /* Left aligned on the same spine as the rail, toolbar and grid: the left edge
+     is the app's constant, so the settings column starts there too. Width is
+     capped at 720px because a control row is read label -> control and past
+     that the eye jumps too far. What stays right of 720px is margin, the same
+     way every other settings page leaves the right side empty. */
+  padding: 18px 24px 40px;
+  max-width: 720px;
 }
+.settings-section + .settings-section { margin-top: 20px; }
+.settings-section { min-width: 0; }
+.settings-section-title {
+  margin: 0 0 10px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  color: var(--text);
+  display: flex; align-items: center; gap: 10px;
+}
+.settings-section-title--sub {
+  margin: 20px 0 10px;
+  font-size: .68rem; font-weight: 600; letter-spacing: .16em;
+  color: var(--muted);
+}
+.settings-block {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.settings-block .setting-row { padding: 11px 14px; border-top: 1px solid var(--line-soft); }
+.settings-block .setting-row:first-child { border-top: 0; }
 .setting-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 11px 0; border-top: 1px solid var(--line-soft);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 46px;
 }
-.setting-label { font-size: .88rem; color: var(--text); }
-.setting-row-range { display: block; }
-.range-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.range-head output {
-  color: var(--accent-strong); font-size: .72rem; font-variant-numeric: tabular-nums;
-}
-.range-wrap { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.range-mark {
-  color: var(--muted); font-size: .63rem; text-transform: uppercase;
-  letter-spacing: .1em; flex: none;
-}
-input[type="range"] {
-  appearance: none; width: 100%; height: 4px; margin: 0; padding: 0;
-  border: 0; border-radius: 0; background: var(--surface3); cursor: pointer;
-}
-input[type="range"]::-webkit-slider-thumb {
-  appearance: none; width: 18px; height: 18px; border: 2px solid var(--surface);
-  border-radius: 0; background: var(--accent); box-shadow: 0 0 0 1px var(--accent-dim);
-}
-input[type="range"]::-moz-range-thumb {
-  width: 18px; height: 18px; border: 2px solid var(--surface);
-  border-radius: 0; background: var(--accent); box-shadow: 0 0 0 1px var(--accent-dim);
-}
-input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
-.settings-foot { padding: 18px 0 4px; display: flex; align-items: center; gap: 8px; }
+.setting-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.setting-help { font-size: .72rem; color: var(--muted); line-height: 1.3; }
+.setting-label { font-size: .86rem; color: var(--text); }
+.settings-section--danger .settings-block { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+
+
 .settings-logout {
   width: auto; min-width: 0; height: 30px; min-height: 30px; padding: 0 12px;
   color: var(--danger);
 }
-.settings-foot .ghost {
-  height: 30px; min-height: 30px; padding: 0 12px; white-space: nowrap;
-  background: var(--surface); border-color: var(--line-strong); color: var(--text);
-}
-.settings-foot .ghost:hover { border-color: var(--accent-strong); color: var(--accent-strong); }
+
+
 .settings-logout:hover { border-color: var(--danger); color: var(--danger); }
 #btn-settings-reset {
   width: auto; min-width: 0; height: 30px; min-height: 30px;
@@ -1922,33 +1930,65 @@ a.fu-title:hover { color: var(--accent-strong); }
   padding: 10px;
 }
 .cleanup-group-head {
-  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
-  margin: 0 0 10px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+  margin: 0 0 8px;
 }
 .cleanup-group-title {
-  font-size: .72rem; text-transform: uppercase; letter-spacing: .1em;
-  color: var(--text); font-weight: 700;
+  font-size: .7rem; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--text); font-weight: 700; white-space: nowrap;
 }
 .cleanup-evidence {
-  font-size: .66rem; color: var(--muted);
-  border: 1px solid var(--line); padding: 2px 6px;
-  background: var(--bg2);
+  font-size: .66rem; color: var(--muted); text-transform: lowercase;
+  letter-spacing: .04em; white-space: nowrap;
 }
+.cleanup-evidence::before { content: "· "; }
+.cleanup-group-delete {
+  margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; cursor: pointer;
+  color: var(--muted); background: transparent; border: 0;
+  transition: color var(--motion);
+}
+.cleanup-group-delete svg {
+  width: 14px; height: 14px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.cleanup-group-delete:hover { color: var(--danger); }
+.cleanup-group-delete:disabled { opacity: .55; cursor: default; }
 .cleanup-cards {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   gap: 8px;
 }
-.cleanup-card {
+.cleanup-card,
+.cleanup-dupe {
   position: relative; box-sizing: border-box;
-  border: 1px solid var(--line);
-  background: var(--bg2); cursor: pointer; overflow: hidden;
-  display: flex; flex-direction: column;
+  border: 1px solid transparent;
+  background: transparent; cursor: pointer; overflow: hidden;
+  display: block;
   transition: border-color var(--motion), opacity var(--motion);
 }
-.cleanup-card:hover { border-color: var(--accent-dim); }
-.cleanup-card.is-delete { border-color: var(--danger); opacity: .82; }
-.cleanup-card.is-delete:hover { border-color: var(--danger); }
-.cleanup-card.is-leader { border-color: var(--accent); }
+.cleanup-card:hover,
+.cleanup-dupe:hover { border-color: var(--accent-dim); }
+.cleanup-card.is-leader { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+/* Dim the copies that will go. No red outlines: the tint and the badge carry it. */
+.cleanup-card.is-delete .cleanup-ph,
+.cleanup-card.is-delete .cleanup-img { opacity: .38; filter: saturate(.4); }
+.cleanup-dupe .cleanup-badge { color: var(--danger); }
+.cleanup-card.is-delete:hover .cleanup-ph,
+.cleanup-card.is-delete:hover .cleanup-img { opacity: .7; filter: none; }
+.cleanup-badge {
+  position: absolute; top: 4px; right: 4px; z-index: 3;
+  width: 20px; height: 20px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border: 0; cursor: pointer; color: var(--ok);
+  transition: background var(--motion), color var(--motion);
+}
+.cleanup-badge svg {
+  width: 12px; height: 12px; fill: none; stroke: currentColor;
+  stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+}
+.cleanup-badge:hover { background: var(--bg); }
+.cleanup-card.is-delete .cleanup-badge { color: var(--danger); }
 /* (group chip removed — the group header carries the count/evidence now) */
 .cleanup-suggested {
   position: absolute; top: 6px; left: 6px; z-index: 3;
@@ -1970,21 +2010,13 @@ a.fu-title:hover { color: var(--accent-strong); }
   width: 100%; height: 100%; object-fit: cover;
   display: block;
 }
-.cleanup-card-foot {
-  display: flex; align-items: center; gap: 6px;
-  padding: 6px 7px; border-top: 1px solid var(--line);
-  background: var(--surface);
-}
-.cleanup-kbd {
-  font-size: .62rem; text-transform: uppercase; letter-spacing: .08em;
-  color: var(--ok); border: 1px solid var(--ok); padding: 1px 5px;
-  flex: none;
-}
-.cleanup-card.is-delete .cleanup-kbd { color: var(--danger); border-color: var(--danger); }
-.cleanup-card-title {
-  font-size: .68rem; color: var(--muted); line-height: 1.25;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
-}
+
+
+
+
+
+
+
 
 /* ---------- groups view: similarity clusters (replaces the grid while open) ---------- */
 #main.groups-open #grid,
@@ -2394,13 +2426,16 @@ a.fu-title:hover { color: var(--accent-strong); }
     background: var(--surface3); border-color: var(--accent-strong);
   }
 
-  /* Settings is a utility shell: the search-box action slot (inspire bolt /
-     view refresh) has no job there — hide it instead of showing a clickable
-     button that either leaves the page or does nothing. Access to inspire
-     stays on the posts toolbar + mobile drawer; settings access stays on the
-     rail gear. */
-  body:has(#settings:not(.hidden)) #toolbar #btn-inspire,
-  body:has(#settings:not(.hidden)) #toolbar #btn-view-refresh { display: none !important; }
+  /* Settings is a utility shell, not a grid: there is nothing to search, sort
+     or filter. The whole toolbar goes, not just the bolt/refresh slot.
+     Inspire access stays on the posts toolbar + mobile drawer; settings access
+     stays on the rail gear. */
+  body:has(#settings:not(.hidden)) #toolbar { display: none !important; }
+  /* --topbar-h is measured from #toolbar. Settings hides the toolbar, so the
+     var keeps its stale posts value (72px) until something re-syncs it — the
+     page then starts 72px down and the grid shows above it. Pin it to 0 here
+     instead of depending on JS timing. */
+  body:has(#settings:not(.hidden)) #settings { top: 0; }
 
   /* tool cluster: separated from the search cluster by a hairline divider */
   #toolbar .tool-actions {
@@ -2457,9 +2492,10 @@ a.fu-title:hover { color: var(--accent-strong); }
 
   /* full-page views sit right of the collapsed rail; the expanded rail
      overlays their left edge */
-  .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view,
-  .groups-view {
-    top: var(--topbar-h, 61px); bottom: 0; left: var(--rail-pad, 60px); transition: left 220ms ease;
+  .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view {
+    /* --rail (not --rail-pad): these pages hold text, so the open rail must
+       push them, never cover them. The grid keeps --rail-pad and is overlaid. */
+    top: var(--topbar-h, 61px); bottom: 0; left: var(--rail); transition: left 220ms ease;
   }
   /* The detail overlay must cover the WHOLE viewport (including the rail
      strip) so the sidebar cannot be hovered/clicked while a post is open.
@@ -2498,12 +2534,19 @@ a.fu-title:hover { color: var(--accent-strong); }
      centered in the 60px column */
   body:not(.rail-hover) .topbar { padding: 14px 0; align-items: center; }
   .topbar .brand.side-brand {
-    display: flex; align-items: center; justify-content: center;
+    /* Left edge must equal the tab icon edge when the rail is open:
+       rail padding 12px + row padding 10px = x=22. So the brand takes the same
+       10px. The collapsed strip overrides both to 0 and centers. */
+    display: flex; align-items: center; justify-content: flex-start;
     gap: 8px; font-weight: 600; font-size: 1rem; letter-spacing: 0;
-    color: var(--text); padding: 0; border: 0;
+    color: var(--text); padding: 0 10px; border: 0;
     white-space: nowrap;
   }
-  .topbar .side-brand .brand-mark { width: 26px; height: 26px; object-fit: contain; flex: none; }
+  .topbar .side-brand .brand-mark { width: 18px; height: 18px; object-fit: contain; flex: none; }
+  /* Collapsed strip: match the row geometry exactly. Rows are centered with no
+     padding and an 18px icon, so the mark must also be 18px and centered —
+     otherwise its 17px padding put the left edge 4px outboard of the icons. */
+  body:not(.rail-hover) .topbar .side-brand { padding: 0; justify-content: center; }
   .topbar .side-brand span { display: none; }  /* text hidden when collapsed */
   body.rail-hover .topbar .side-brand span { display: inline; }
 
@@ -2540,7 +2583,7 @@ a.fu-title:hover { color: var(--accent-strong); }
   #sort-menu {
     position: sticky; top: var(--topbar-h, 61px); z-index: 43;
     background: var(--surface2);
-    border: 1px solid var(--line-soft);
+    border: 1px solid var(--line-soft); border-top: 0;
     box-shadow: 0 8px 10px rgba(0, 0, 0, .25);
     padding: 4px 20px;
   }
@@ -2548,7 +2591,7 @@ a.fu-title:hover { color: var(--accent-strong); }
   #filters {
     position: sticky; top: var(--topbar-h, 61px); z-index: 43;
     background: var(--surface2);
-    border: 1px solid var(--line-soft);
+    border: 1px solid var(--line-soft); border-top: 0;
     box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
     padding: 12px 20px 12px;
     max-height: 60vh; overflow-y: auto;
@@ -2572,10 +2615,16 @@ a.fu-title:hover { color: var(--accent-strong); }
      would sit under the drawer. Push the view content down under the open
      drawer, exactly like the posts grid reflows under its filter drawer. */
   #main.view-filter-open.followup-open .followups-list,
-  #main.view-filter-open.trash-open .trash-list { margin-top: 57px; }
+  #main.view-filter-open.trash-open .trash-list,
   #main.view-sort-open.followup-open .followups-list,
-  #main.view-sort-open.trash-open .trash-list { margin-top: 44px; }
-  #main.cleanup-panel-open.cleanup-open .cleanup-groups { margin-top: 50px; }
+  #main.view-sort-open.trash-open .trash-list,
+  #main.cleanup-panel-open.cleanup-open .cleanup-groups {
+    /* --panel-push is written by syncViewPanelOffset() from the open drawer's
+       measured height. Do not hardcode a number here: a fixed 57px left a
+       37px slice of the first card row under a 93px drawer. */
+    margin-top: var(--panel-push, 0px);
+    transition: margin-top 160ms ease;
+  }
   #filters .flabel { color: var(--field-muted); width: 60px; min-width: 60px; }
   #filters .chips { gap: 0; }
   #filters .chip {

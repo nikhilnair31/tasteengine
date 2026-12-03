@@ -867,6 +867,116 @@ async fn search_handler(
     with_conn(&app, |conn| Json(vault::vault_search(conn, &params)).into_response())
 }
 
+// ---------------------------------------------------------------- trawl gate
+
+fn trawl_tokens(s: &str) -> std::collections::HashSet<String> {
+    const STOP: &[&str] = &[
+        "the", "a", "an", "and", "or", "of", "to", "for", "in", "on", "with", "is", "are",
+        "was", "this", "that", "it", "its", "as", "at", "by", "from", "you", "your", "my",
+        "me", "we", "they", "he", "she", "not", "but", "if", "then", "than", "so", "just",
+        "about", "into", "over", "after", "before", "when", "what", "who", "how", "why",
+        "all", "any", "can", "will", "would", "could", "should", "more", "most", "some",
+        "such", "only", "also", "very", "much", "many",
+    ];
+    s.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() >= 3 && !STOP.contains(w))
+        .map(|w| w.to_string())
+        .collect()
+}
+
+fn round4(v: f64) -> f64 {
+    (v * 10000.0).round() / 10000.0
+}
+
+/// Cosine retrieves, token overlap confirms. Raw cosine alone does not separate
+/// interest from noise on a dense personal vault: measured, a generic politics
+/// post scored 0.812 and a real ESP32 project scored 0.787.
+async fn trawl_score(
+    axum::extract::State(app): axum::extract::State<Arc<App>>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let text = q.get("text").cloned().unwrap_or_default();
+    let bar: f64 = q.get("bar").and_then(|s| s.parse().ok()).unwrap_or(0.38);
+    if text.trim().chars().count() < 20 {
+        return Json(serde_json::json!({
+            "score": 0.0, "cos": 0.0, "overlap": 0.0,
+            "keep": false, "bar": bar, "why": "too short", "neighbour": null
+        }))
+        .into_response();
+    }
+    let vec = match embed::embed_text(&[text.clone()]) {
+        Ok(mut v) if !v.is_empty() => {
+            let raw = v.remove(0);
+            match search::normalize_pub(&raw) {
+                Some(n) => n,
+                None => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "bad vec"),
+            }
+        }
+        Ok(_) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "no vec"),
+        Err(e) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, &e),
+    };
+
+    let qt = trawl_tokens(&text);
+    with_conn(&app, |conn| {
+        let ranked = search::query_vec(conn, &vec, 3, "", "", "", "", None);
+        let hit = ranked.first().cloned();
+        let (nid, cos) = match hit {
+            Some((id, s)) => (id, s),
+            None => {
+                return Json(serde_json::json!({
+                    "score": 0.0, "cos": 0.0, "overlap": 0.0,
+                    "keep": false, "bar": bar, "neighbour": null
+                }))
+                .into_response()
+            }
+        };
+        let (ntitle, ntext): (String, String) = conn
+            .query_row(
+                "SELECT COALESCE(title,''), COALESCE(text,'') FROM items WHERE id=?1",
+                [&nid],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap_or_default();
+        let nt = trawl_tokens(&format!("{} {}", ntitle, ntext));
+        let mut shared: Vec<String> = qt.iter().filter(|w| nt.contains(*w)).cloned().collect();
+        shared.sort();
+        let overlap = if qt.is_empty() {
+            0.0
+        } else {
+            shared.len() as f64 / qt.len() as f64
+        };
+        let combined = 0.4 * cos + 0.6 * overlap;
+        let short: String = ntitle.chars().take(120).collect();
+
+        // Two ends of the same axis, and they are NOT the same statement.
+        //   low  overlap -> different subject, this is not his kind of thing
+        //   high overlap -> he already has this, telling him is redundant
+        // Only the middle band is worth surfacing. A stretching video he
+        // watched to the end matched well and was still useless, because he
+        // had already consumed it.
+        let why = if overlap >= 0.55 && cos >= 0.85 {
+            "known"
+        } else if combined < bar {
+            "off-topic"
+        } else {
+            "new"
+        };
+
+        Json(serde_json::json!({
+            "score": round4(combined),
+            "cos": round4(cos),
+            "overlap": round4(overlap),
+            "keep": why == "new",
+            "why": why,
+            "bar": bar,
+            "shared": shared.into_iter().take(8).collect::<Vec<String>>(),
+            "neighbour": { "id": nid, "sim": round4(cos), "text": short }
+        }))
+        .into_response()
+    })
+}
+
 fn media_mime(name: &str) -> &'static str {
     let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
     match ext.as_str() {
@@ -1108,6 +1218,10 @@ async fn main() {
         .route("/api/import", post(import_route))
         .route("/share", post(share_target))
         .route("/api/search", get(search_handler))
+        // Worth-it gate for the Trawl client. Lives here because the vault,
+        // the embedder and the stored vectors are all in this process; calling
+        // out to another service would only add a network hop.
+        .route("/api/score", get(trawl_score))
         .route("/api/inspire", post(inspire_start_route))
         .route("/api/inspire/meta", get(inspire_meta_route))
         .route("/api/inspire/preview", post(inspire_preview_start_route))
@@ -1115,9 +1229,6 @@ async fn main() {
         .route("/api/inspire/{job_id}/export", get(inspire_export_route))
         .route("/api/inspire/{job_id}/brief.md", get(inspire_brief_md_route))
         .route("/api/inspire/{job_id}", get(inspire_status_route))
-        .route("/api/groups", get(clusters_list_route))
-        .route("/api/groups/random", get(clusters_random_route))
-        .route("/api/groups/{group_id}", get(clusters_get_route))
         .route("/api/clusters", get(clusters_list_route))
         .route("/api/clusters/random", get(clusters_random_route))
         .route("/api/clusters/{group_id}", get(clusters_get_route))

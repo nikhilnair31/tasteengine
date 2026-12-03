@@ -247,6 +247,10 @@ let impPoll = null;
 function impSummary(st) {
   if (!st) return "";
   let out = `${st.pulled} pulled · ${st.created} new · ${st.dupes} already saved`;
+  if (st.surface) {
+    const s = st.surface;
+    out += ` [act ${s.activity} · pins ${s.userpins} · page ${s.dom} · boards ${s.boards}]`;
+  }
   if (st.failed) out += ` · ${st.failed} failed`;
   if (st.errors && st.errors.length) out += ` — ${st.errors[0]}`;
   return out;
@@ -282,10 +286,11 @@ async function pollImp() {
   stopPolling();
   $("pull").hidden = false;
   $("stop").hidden = true;
+  const where = st.stopPlatform ? " on " + st.stopPlatform : "";
   const why = st.stopReason === "dupes"
-    ? " — stopped: hit already-saved posts (newest-first)"
+    ? ` — stopped${where}: hit already-saved posts`
     : st.stopReason === "ratio"
-      ? " — stopped: new items fell below 20% of the pull"
+      ? ` — stopped${where}: new items fell below 20% of the pull`
       : (st.aborted ? " — stopped" : " — done");
   impSet(impSummary(st) + why, st.failed ? "bad" : "ok");
 }
@@ -353,16 +358,44 @@ function autosyncStatusText(st, cfgSaved) {
   return out;
 }
 
+// The controls must mirror stored state on load. Without this the form sits on
+// its HTML defaults (unchecked, first option = 1 hour) while storage holds the
+// real schedule, and the next change event saves that stale default back over
+// it — so "24 hours" looked like it reverted by itself.
+let autosyncHydrated = false;
+
+function paintAutoSyncControls(st) {
+  if (!st) return;
+  autosyncHydrated = true;
+  const on = document.getElementById("autosync-on");
+  const every = document.getElementById("autosync-every");
+  const hours = Math.max(1, Number(st.intervalHours) || 6);
+  if (on) on.checked = !!st.enabled;
+  if (every) {
+    let opt = [...every.options].find((o) => o.value === String(hours));
+    if (!opt) {
+      opt = document.createElement("option");
+      opt.value = String(hours);
+      opt.textContent = `${hours} hours`;
+      every.appendChild(opt);
+    }
+    every.value = opt.value;
+  }
+}
+
 async function refreshAutoSync() {
   try {
     const r = await chrome.runtime.sendMessage({ type: "tv-autosync-get" });
     if (r && r.ok) {
+      paintAutoSyncControls(r.autoSync);
       document.getElementById("autosync-status").textContent = autosyncStatusText(r.autoSync);
     }
   } catch (e) {}
 }
 
 async function saveAutoSyncFromUI() {
+  // Never write the form's defaults over a schedule we failed to load.
+  if (!autosyncHydrated) return;
   const enabled = document.getElementById("autosync-on").checked;
   const intervalHours = Number(document.getElementById("autosync-every").value) || 6;
   const r = await chrome.runtime.sendMessage({
@@ -399,3 +432,52 @@ document.getElementById("autosync-run").addEventListener("click", async () => {
 });
 
 refreshAutoSync().catch(() => {});
+
+// ---------------------------------------------------------------------------
+// Tab log: what this extension did to tabs, and what died without it.
+// ---------------------------------------------------------------------------
+function renderDebugLog(entries) {
+  const el = document.getElementById("debug-log");
+  if (!el) return;
+  if (!entries || !entries.length) {
+    el.textContent = "no entries yet";
+    return;
+  }
+  el.textContent = entries.map((e) => {
+    const time = String(e.t || "").replace("T", " ").replace("Z", "");
+    const bits = [];
+    if (e.tabId !== undefined) bits.push("tab " + e.tabId);
+    if (e.ours !== undefined) bits.push("ours:" + e.ours);
+    if (e.wasActive) bits.push("was-active");
+    if (e.active) bits.push("active");
+    if (e.pinned) bits.push("pinned");
+    if (e.windowClosing) bits.push("window-closing");
+    if (e.platform) bits.push(e.platform);
+    if (e.reason) bits.push(e.reason);
+    if (e.error) bits.push("error: " + e.error);
+    const url = e.url ? "  " + e.url : "";
+    return time + "  " + e.kind + "  " + bits.join(" ") + url;
+  }).join("\n");
+}
+
+async function loadDebugLog() {
+  try {
+    const r = await chrome.runtime.sendMessage({ type: "tv-debug-get" });
+    renderDebugLog(r && r.log);
+  } catch (e) {
+    renderDebugLog([]);
+  }
+}
+
+const debugRefresh = document.getElementById("debug-refresh");
+if (debugRefresh) debugRefresh.addEventListener("click", () => { loadDebugLog().catch(() => {}); });
+
+const debugClear = document.getElementById("debug-clear");
+if (debugClear) {
+  debugClear.addEventListener("click", async () => {
+    try { await chrome.runtime.sendMessage({ type: "tv-debug-clear" }); } catch (e) {}
+    renderDebugLog([]);
+  });
+}
+
+loadDebugLog().catch(() => {});
