@@ -2487,7 +2487,9 @@ a.fu-title:hover { color: var(--accent-strong); }
     overflow: hidden;
     contain: layout paint style;
     padding: 14px 12px; gap: 8px;
-    transition: width 220ms ease;
+    /* snap with the content shift below — an animated width against a snapped
+       offset tears a 176px gap for the length of the animation */
+    transition: none;
   }
 
   /* Content keeps the collapsed 60px offset always — the rail overlays it
@@ -2540,39 +2542,40 @@ a.fu-title:hover { color: var(--accent-strong); }
 
   /* collapsed strip: only icons, no brand text, no labels — everything
      centered in the 60px column */
-  body:not(.rail-hover) .topbar { padding: 14px 0; align-items: center; }
+  .topbar { padding: 14px 0; align-items: center; }
+  body.rail-hover .topbar { padding: 14px 12px; align-items: stretch; }
   .topbar .brand.side-brand {
     /* Left edge must equal the tab icon edge when the rail is open:
        rail padding 12px + row padding 10px = x=22. So the brand takes the same
        10px. The collapsed strip overrides both to 0 and centers. */
-    display: flex; align-items: center; justify-content: flex-start;
+    display: flex; align-items: center; justify-content: center;
     gap: 8px; font-weight: 600; font-size: 1rem; letter-spacing: 0;
-    color: var(--text); padding: 0 10px; border: 0;
+    color: var(--text); padding: 0; border: 0;
     white-space: nowrap;
   }
+  body.rail-hover .topbar .side-brand { padding: 0 10px; justify-content: flex-start; }
   .topbar .side-brand .brand-mark { width: 18px; height: 18px; object-fit: contain; flex: none; }
   /* Collapsed strip: match the row geometry exactly. Rows are centered with no
      padding and an 18px icon, so the mark must also be 18px and centered —
      otherwise its 17px padding put the left edge 4px outboard of the icons. */
-  body:not(.rail-hover) .topbar .side-brand { padding: 0; justify-content: center; }
   .topbar .side-brand span { display: none; }  /* text hidden when collapsed */
   body.rail-hover .topbar .side-brand span { display: inline; }
 
   .topbar .side-group {
     display: flex; flex-direction: column; align-items: stretch; gap: 6px;
-    border-top: 1px solid var(--line-soft); padding-top: 8px;
+    border-top: 0; padding-top: 0;
     width: 100%;
   }
+  body.rail-hover .topbar .side-group { border-top: 1px solid var(--line-soft); padding-top: 8px; }
   .topbar .side-group .side-row {
-    width: 100%; min-height: 36px; height: 36px; padding: 0 10px;
-    display: flex; align-items: center; justify-content: flex-start; gap: 9px;
+    width: 100%; min-height: 36px; height: 36px; padding: 0;
+    display: flex; align-items: center; justify-content: center; gap: 0;
     background: transparent; border: 0; border-radius: 0;
     color: var(--text); white-space: nowrap;
   }
-  /* strip mode: icon centered in the row */
-  body:not(.rail-hover) .topbar .side-group { padding-top: 0; border-top: 0; }
-  body:not(.rail-hover) .topbar .side-group .side-row { justify-content: center; padding: 0; gap: 0; }
-  body:not(.rail-hover) .topbar .avatar { display: inline-flex; align-items: center; justify-content: center; }
+  /* open: icon flush left, label follows, row takes the rail's 10px inset */
+  body.rail-hover .topbar .side-group .side-row { justify-content: flex-start; padding: 0 10px; gap: 9px; }
+  .topbar .avatar { display: inline-flex; align-items: center; justify-content: center; }
   .topbar .side-group .side-row:hover { color: var(--accent-strong); }
   .topbar .side-group .side-row:hover .ic svg { filter: drop-shadow(0 0 3px rgba(228, 98, 139, .6)); }
   .topbar .side-group .sl {
@@ -2739,11 +2742,16 @@ a.fu-title:hover { color: var(--accent-strong); }
 .trash-view,
 #detail {
   transform: translateX(0);
-  /* NO will-change here. It promoted the grid into one layer the size of the
-     whole feed — 1280x15000 is ~76 MB of texture, over the GPU limit, so Chrome
-     dropped to software raster and the push stuttered. Un-promoted, the browser
-     re-rasters only the visible 1280x720 tiles, which is cheap. */
-  transition: transform 180ms cubic-bezier(.2, .7, .2, 1);
+  /* NO animation on this shift, on purpose.
+     - will-change promoted the grid to one layer the size of the feed
+       (1280x15000, ~76 MB) -> over the GPU texture limit -> software raster.
+     - un-promoted, the transform is animated on the main thread: measured
+       17.8s to open and 32.3s to close against a 180ms duration, one frame
+       produced. That is the stutter, quantified.
+     So the shift snaps. Both the rail width and this offset change in the same
+     frame: nothing tears, nothing is repainted mid-flight, and the browser
+     never has to re-raster the grid for a cosmetic slide. */
+  transition: none;
 }
 body.rail-hover #grid,
 body.rail-hover #toolbar,
@@ -2763,8 +2771,3 @@ body.rail-hover #detail {
   .settings-view, .cleanup-view, .followups-view, .inspire-view, .trash-view,
   #detail { transform: none !important; transition: none; }
 }
-
-/* While the rail is open the pointer is on the rail, not on a card — so drop
-   per-card transition bookkeeping for that window. 300 cards re-checking
-   border-color/transform each frame is wasted style recalc during the push. */
-body.rail-hover .card { transition: none; }

@@ -334,6 +334,10 @@ async function submitQuickNote() {
 /* ---------- follow-ups ---------- */
 let fuOpen = false;
 let fuItems = [];        // last fetched open follow-ups
+let fuFiltered = [];     // after query + kind filter, the render order
+let fuShown = 0;         // how many of fuFiltered are mounted
+const FU_PAGE = 60;      // cards per chunk: 300 mounted at once cost ~55ms per
+                         // sidebar toggle and stutter on every repaint
 let fuQuery = "";        // client-side search inside the follow-ups
 let fuFilterKind = "";   // client-side kind filter inside the follow-ups
 let fuStatus = "open";   // server-side status filter
@@ -403,6 +407,16 @@ function openFollowupsView() {
   setViewRefreshSlot(true);
   $("followups").classList.remove("hidden");
   $("main").classList.add("followup-open");
+  // Append the next chunk when the tail comes into reach. Cards are absolute,
+  // so a static "load more" button cannot sit in this list — it would render
+  // under the packed columns.
+  if (!$("followups").dataset.scrollHook) {
+    $("followups").dataset.scrollHook = "1";
+    $("followups").addEventListener("scroll", () => {
+      const el = $("followups");
+      if (el.scrollTop + el.clientHeight > el.scrollHeight - 700) fuAppendChunk();
+    }, { passive: true });
+  }
   loadFollowups();
   pushView("followups");
 }
@@ -611,9 +625,24 @@ function renderFollowups() {
     return;
   }
   items = sortFollowups(items);
-  list.innerHTML = items.map(fuCardHtml).join("");
-  bindFuActions();
+  fuFiltered = items;
+  fuShown = 0;
+  list.innerHTML = "";
+  fuAppendChunk();
   if (isFollowupsOpen()) renderFuKindChips();
+}
+
+/* Mount the next chunk. 300 cards in one innerHTML is 300 cards of layout,
+   paint and ~1500 button listeners on the frame that opens the view — and every
+   later repaint (sidebar hover, filter chip) pays for the whole set. Mounting
+   60 at a time keeps the DOM small until you actually scroll for more. */
+function fuAppendChunk() {
+  const list = $("followups-list");
+  if (!list || fuShown >= fuFiltered.length) return;
+  const slice = fuFiltered.slice(fuShown, fuShown + FU_PAGE);
+  fuShown += slice.length;
+  list.insertAdjacentHTML("beforeend", slice.map(fuCardHtml).join(""));
+  bindFuActions(list);
   fuMasonry();
 }
 
@@ -701,17 +730,28 @@ const FU_ICONS = {
   todo: '<svg viewBox="0 0 24 24" class="fu-ic"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
 };
 
-function bindFuActions() {
-  document.querySelectorAll("#followups-list .fu-product-thumb[data-src]").forEach((im) => {
+function bindFuActions(root) {
+  const scope = root || document;
+  // Chunks re-enter this function, so every target is bound once and only once:
+  // without this a second chunk doubles the handlers on the first chunk's cards.
+  const fresh = (el) => {
+    if (!el || el.dataset.fuBound) return false;
+    el.dataset.fuBound = "1";
+    return true;
+  };
+  scope.querySelectorAll("#followups-list .fu-product-thumb[data-src]").forEach((im) => {
+    if (!fresh(im)) return;
     authedBlob(im.dataset.src).then((url) => { im.src = url; }).catch(() => { im.remove(); });
   });
-  document.querySelectorAll("#followups-list .fu-src").forEach((b) => {
+  scope.querySelectorAll("#followups-list .fu-src").forEach((b) => {
+    if (!fresh(b)) return;
     b.addEventListener("click", () => {
       const id = b.dataset.item;
       if (id) openDetail(id);
     });
   });
-  document.querySelectorAll("#followups-list .fu-wiki").forEach((b) => {
+  scope.querySelectorAll("#followups-list .fu-wiki").forEach((b) => {
+    if (!fresh(b)) return;
     b.addEventListener("click", async () => {
       if (b.disabled) return;
       b.disabled = true;
@@ -752,16 +792,19 @@ function bindFuActions() {
       if (err.message !== "auth required") console.error(err);
     }
   };
-  document.querySelectorAll("#followups-list .fu-done").forEach((b) => {
+  scope.querySelectorAll("#followups-list .fu-done").forEach((b) => {
+    if (!fresh(b)) return;
     b.addEventListener("click", () => setStatus(b, "done"));
   });
-  document.querySelectorAll("#followups-list .fu-x").forEach((b) => {
+  scope.querySelectorAll("#followups-list .fu-x").forEach((b) => {
+    if (!fresh(b)) return;
     b.addEventListener("click", () => setStatus(b, "dismissed"));
   });
   // Clicking the recipe preview link (or the "read recipe" hint) opens the
   // reader with the raw text. The card body itself also opens it (not the
   // source post — the recipe IS the content here).
-  document.querySelectorAll("#followups-list .fu-card[data-open]").forEach((card) => {
+  scope.querySelectorAll("#followups-list .fu-card[data-open]").forEach((card) => {
+    if (!fresh(card)) return;
     card.addEventListener("click", (e) => {
       if (e.target.closest("button")) return;
       const recipeId = e.target.closest("[data-recipe]")?.dataset.recipe || card.dataset.open;
