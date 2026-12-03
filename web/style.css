@@ -2864,12 +2864,17 @@ body.rail-hover #detail {
    rasterized once and composited as a texture. 920x920 is ~3.4MB, well inside
    the GPU texture limit — unlike the 15,000px feed, which must stay unpromoted.
    The promotion ends with the animation, when the classes come off. */
+/* The veil does NOT animate any more (see the #detail animation rule), so the
+   hatch must stay put. This rule used to strip it during is-opening/is-closing
+   as a per-frame paint saving — but the veil now lands in one frame, so the only
+   thing the strip did was make the dither appear, then vanish one frame later.
+   That flicker was the two-step dither. */
 #detail.is-opening::before,
 #detail.is-closing::before {
-  /* the hatch is decorative; a flat fill is identical in motion and costs one
-     solid rectangle instead of a tiled double gradient per frame */
-  background-image: none;
-  will-change: opacity;
+  /* painted once; no per-frame work to save */
+  background-image:
+    linear-gradient(45deg, rgba(0,0,0,.62) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.62) 75%),
+    linear-gradient(45deg, rgba(0,0,0,.62) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.62) 75%);
 }
 #detail.is-opening .detail-card,
 #detail.is-closing .detail-card {
