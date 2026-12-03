@@ -2817,3 +2817,12 @@ body.rail-hover #detail {
 .inspire-view,
 .trash-view,
 #detail { transition: transform 180ms cubic-bezier(.2, .7, .2, 1); }
+
+/* Exit state for the drawers. The panel is still displayed here (the hidden
+   class lands after the transition), so opacity and translate really animate
+   and the close mirrors the open. */
+.panel-out {
+  opacity: 0 !important;
+  translate: 0 -8px !important;
+  pointer-events: none;
+}

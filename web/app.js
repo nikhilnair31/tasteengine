@@ -1317,12 +1317,22 @@ function openCleanupFilterMenu() {
 
 function closeCleanupFilterMenu() {
   const m = $("cleanup-filter-menu");
+  if (m && !m.classList.contains("hidden")) { panelOut(m, () => closeCleanupFilterMenuNow()); return; }
+  closeCleanupFilterMenuNow();
+}
+function closeCleanupFilterMenuNow() {
+  const m = $("cleanup-filter-menu");
   if (m) m.classList.add("hidden");
   setCleanupFilterBtnUI(false);
   syncViewPanelOffset();
 }
 
 function closeCleanupSortMenu() {
+  const m = $("cleanup-sort-menu");
+  if (m && !m.classList.contains("hidden")) { panelOut(m, () => closeCleanupSortMenuNow()); return; }
+  closeCleanupSortMenuNow();
+}
+function closeCleanupSortMenuNow() {
   const m = $("cleanup-sort-menu");
   if (m) m.classList.add("hidden");
   syncViewPanelOffset();
@@ -2429,9 +2439,9 @@ $("btn-sort").addEventListener("click", (e) => {
   closeInspireView();
   $("settings").classList.add("hidden");
   $("filters").classList.add("collapsed");
-  menu.classList.toggle("hidden");
-  syncSortUI();
-  syncViewPanelOffset();
+  const applySort = (hidden) => { menu.classList.toggle("hidden", hidden); syncSortUI(); syncViewPanelOffset(); };
+  if (menu.classList.contains("hidden")) applySort(false);
+  else panelOut(menu, () => applySort(true));
 });
 document.querySelectorAll(".sort-option").forEach((option) => option.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -2537,6 +2547,33 @@ async function copyCardContent(id) {
   return url ? "image link copied" : "text copied";
 }
 
+/* ---------- panel exit ----------
+   A CSS transition can not animate `display: none` here: support for discrete
+   display transitions is not reliable across engines, so the drawer was cut
+   before any frame of the close ran. Instead the panel fades out while it is
+   still displayed, and the hide lands after the transition ends. */
+function panelOut(el, applyHide) {
+  if (!el) { applyHide(); return; }
+  const alreadyHidden = el.classList.contains("hidden") || el.classList.contains("collapsed");
+  if (alreadyHidden || el.getBoundingClientRect().height === 0) {
+    el.classList.remove("panel-out");
+    applyHide();
+    return;
+  }
+  el.classList.remove("panel-out");
+  void el.offsetWidth;            // restart the transition if it is mid-flight
+  el.classList.add("panel-out");
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    el.classList.remove("panel-out");
+    applyHide();
+  };
+  el.addEventListener("transitionend", (e) => { if (e.propertyName === "opacity") finish(); }, { once: true });
+  setTimeout(finish, 200);        // safety net: no transitionend if the tab is hidden
+}
+
 /* ---------- filters toggle ---------- */
 $("btn-filters").addEventListener("click", (e) => {
   e.stopPropagation();
@@ -2549,12 +2586,20 @@ $("btn-filters").addEventListener("click", (e) => {
     return;
   }
   const f = $("filters");
-  const open = f.classList.toggle("collapsed") === false;
-  $("filters-ic").innerHTML = open ? ICONS.x : ICONS.filters;
-  $("btn-filters").title = open
-    ? (isTrashOpen() ? "close trash filters" : isFollowupsOpen() ? "close follow-up filters" : "close filters")
-    : (isTrashOpen() ? "filter trash" : isFollowupsOpen() ? "filter follow-ups" : "filters");
-  syncViewPanelOffset();
+  const willOpen = f.classList.contains("collapsed");
+  const settle = (open) => {
+    $("filters-ic").innerHTML = open ? ICONS.x : ICONS.filters;
+    $("btn-filters").title = open
+      ? (isTrashOpen() ? "close trash filters" : isFollowupsOpen() ? "close follow-up filters" : "close filters")
+      : (isTrashOpen() ? "filter trash" : isFollowupsOpen() ? "filter follow-ups" : "filters");
+    syncViewPanelOffset();
+  };
+  if (willOpen) {
+    f.classList.remove("collapsed");
+    settle(true);
+  } else {
+    panelOut(f, () => { f.classList.add("collapsed"); settle(false); });
+  }
 });
 
 /* ---------- meta / filter chips ---------- */
