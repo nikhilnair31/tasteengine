@@ -2838,3 +2838,29 @@ body.rail-hover #detail {
   border-bottom-width: 0 !important;
   pointer-events: none;
 }
+
+/* ---------- detail open/close: stop repainting the world ----------
+   Measured: openDetail() returns in 24ms with no long tasks, so the stall is not
+   JS. It is raster. Two surfaces repaint every frame of the 220ms animation:
+   the full-screen hatch backdrop (`#detail::before`, a 4px double-gradient tile
+   over 1280x720) and the 920x920 card, whose text and image are re-rasterized as
+   it scales. Without GPU acceleration both land on the CPU, which is the choppy,
+   dirty motion.
+
+   Fix: during the animation only, promote both to their own layer so they are
+   rasterized once and composited as a texture. 920x920 is ~3.4MB, well inside
+   the GPU texture limit — unlike the 15,000px feed, which must stay unpromoted.
+   The promotion ends with the animation, when the classes come off. */
+#detail.is-opening::before,
+#detail.is-closing::before {
+  /* the hatch is decorative; a flat fill is identical in motion and costs one
+     solid rectangle instead of a tiled double gradient per frame */
+  background-image: none;
+  will-change: opacity;
+}
+#detail.is-opening .detail-card,
+#detail.is-closing .detail-card {
+  will-change: transform, opacity;
+  /* the card already clips; contain keeps its contents out of the outer paint */
+  contain: paint;
+}
