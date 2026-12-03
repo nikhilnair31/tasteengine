@@ -2897,3 +2897,8 @@ body.rail-hover #detail {
    invisible at that scale anyway) and keep the composited layer. */
 #detail.is-opening .detail-card,
 #detail.is-closing .detail-card { box-shadow: none; }
+
+/* Detail open/close is instant by request (2026-12-03): no card fade, no scale.
+   The dither veil never animated — it lands in one frame and stays put. */
+#detail.is-opening .detail-card,
+#detail.is-closing .detail-card { animation: none !important; }

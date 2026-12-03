@@ -3970,13 +3970,18 @@ $("grid").addEventListener("click", (e) => {
 
 /* ---------- detail ---------- */
 const DETAIL_MOTION_MS = 220;
+/* Detail open/close is INSTANT by request (2026-12-03). The card fade+scale and
+   the pre-paint wait are off: the panel appears and disappears in one frame.
+   Keep the constant above for the drawer timings, which still use it.
+   The dither veil is unaffected — it was already static. */
+const DETAIL_ANIMATE = false;
 let explainerWatchToken = 0;
 
 function closeDetail() {
   const overlay = $("detail");
   if (!overlay || overlay.classList.contains("hidden") || overlay.classList.contains("is-closing")) return;
   overlay.classList.remove("is-opening");
-  if (!motionAllowed()) {
+  if (!motionAllowed() || !DETAIL_ANIMATE) {
     overlay.classList.remove("is-closing");
     overlay.classList.add("hidden");
     return;
@@ -3994,7 +3999,7 @@ async function openDetail(id, options = {}) {
   overlay.dataset.itemId = id;
   overlay.dataset.trash = options.trash ? "1" : "";
   const wasHidden = overlay.classList.contains("hidden");
-  const animate = wasHidden && motionAllowed();
+  const animate = wasHidden && motionAllowed() && DETAIL_ANIMATE;
   overlay.classList.remove("is-closing", "is-opening");
   // The animation used to start BEFORE the content existed, so the fetch, the
   // hero image decode and the 12 similar cards all landed in the middle of the
