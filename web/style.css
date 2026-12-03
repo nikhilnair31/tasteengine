@@ -2612,15 +2612,17 @@ a.fu-title:hover { color: var(--accent-strong); }
   /* Full-page views have a tools/title row right under the toolbar; the
      filter/sort panels must drop BELOW it (never cover the title bar),
      matching the clean "panel under the header" look the posts view has. */
+  /* --view-tools-h is the tools row's measured height (see
+     syncViewPanelOffset). The drawer's top edge lands ON the row's bottom
+     border, so there is one line, not two. Was 51/52px against a 50px row:
+     that 1px showed the page background and read as a second hairline. */
   #main.followup-open #filters,
   #main.followup-open #sort-menu,
   #main.trash-open #filters,
-  #main.trash-open #sort-menu {
-    top: calc(var(--topbar-h, 61px) + 51px);
-  }
+  #main.trash-open #sort-menu,
   #main.cleanup-open #filters,
   #main.cleanup-open #sort-menu {
-    top: calc(var(--topbar-h, 61px) + 52px);
+    top: calc(var(--topbar-h, 61px) + var(--view-tools-h, 50px));
   }
   /* The filter/sort drawers float OVER the full-page views (they live
      outside the view element), so the card grid underneath would keep its
@@ -2800,17 +2802,6 @@ body.rail-hover #detail {
 #filters.collapsed,
 #sort-menu.hidden,
 .cleanup-panel.hidden { opacity: 0; translate: 0 -8px; }
-
-/* ---------- one seam, not two ----------
-   .followups-tools / .trash-tools draw a 1px border-bottom at the row's edge and
-   the panel starts 1px below it, so the page background showed through as a
-   second line. Overlap the panel by that pixel: the row's border is the line. */
-#main.followup-open #filters,
-#main.followup-open #sort-menu,
-#main.trash-open #filters,
-#main.trash-open #sort-menu,
-#main.cleanup-open #filters,
-#main.cleanup-open #sort-menu { margin-top: -1px; }
 
 /* ---------- the sidebar animates too ----------
    It used to be the only surface that snapped, so the rail and the panels read

@@ -1352,8 +1352,40 @@ function syncViewPanelOffset() {
     : cfOpen ? $("cleanup-filter-menu")
     : csOpen ? $("cleanup-sort-menu")
     : null;
-  const push = panel ? Math.ceil(panel.getBoundingClientRect().height) + 1 : 0;
+  // Push from the panel's real BOTTOM, not its height. Height + 1 left 2px of
+  // page background between the drawer's bottom border and the first card row,
+  // which read as a second line. This also self-corrects for any header stack.
+  const view = isFollowupsOpen() ? $("followups")
+    : isTrashOpen() ? $("trash")
+    : $("main").classList.contains("cleanup-open") ? $("cleanup")
+    : null;
+  const toolsSel = isFollowupsOpen() ? ".followups-tools"
+    : isTrashOpen() ? ".trash-tools"
+    : $("main").classList.contains("cleanup-open") ? ".cleanup-tools"
+    : "";
+  const tools = toolsSel ? document.querySelector(toolsSel) : null;
+  const toolsH = tools ? Math.ceil(tools.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty("--view-tools-h", toolsH + "px");
+  // The list's natural top sits right under the tools row (view top + tools
+  // height). The push must carry it from there to the drawer's bottom border —
+  // measuring from the view top instead overshot by the tools height (143px
+  // against a 92px drawer), which is what left the stray 1px line.
+  const push = panel && view
+    // round, not ceil: the drawer's bottom lands on a fractional pixel
+    // (214.43), so ceil turned a 0px gap into 1px of page background — the
+    // second line. Rounding keeps it flush.
+    ? Math.max(0, Math.round(
+        panel.getBoundingClientRect().bottom
+        - view.getBoundingClientRect().top
+        - toolsH))
+    : 0;
   document.documentElement.style.setProperty("--panel-push", push + "px");
+  // The drawer's sticky `top` has to land exactly on the tools row's bottom
+  // edge. It was a hardcoded 51/52px against a 50px row, so 1px of page
+  // background sat between the row's border-bottom and the drawer's top edge
+  // and read as a second line. A negative margin could not fix it: sticky pins
+  // to `top`, so the margin never moved it. Measure the row instead.
+
 }
 
 const CLEANUP_EVIDENCE = [
