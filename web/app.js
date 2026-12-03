@@ -4016,7 +4016,18 @@ async function openDetail(id, options = {}) {
   }
   if (animate) {
     overlay.classList.remove("no-motion");
-    void overlay.offsetWidth;   // commit the built layout, then animate from it
+    void overlay.offsetWidth;   // commit the built layout
+    // Let the browser PAINT the built card once before it moves. Rasterizing a
+    // 920x920 card with the hero image and 12 similar cards is the last big
+    // piece of work; done on the first animation frame it reads as a hitch at
+    // the start of the fade. Racing with a timeout keeps the open from stalling
+    // if frames are throttled (background tab, reduced compositing).
+    await new Promise((resolve) => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; resolve(); } };
+      requestAnimationFrame(() => requestAnimationFrame(finish));
+      setTimeout(finish, 64);
+    });
     overlay.classList.add("is-opening");
     setTimeout(() => overlay.classList.remove("is-opening"), DETAIL_MOTION_MS);
   }

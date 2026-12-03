@@ -952,15 +952,13 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 #detail::before {
   content: ""; position: absolute; inset: 0; z-index: 0;
   pointer-events: none;
-  /* OPAQUE. It was rgba(10, 8, 9, .66) — 34% see-through — so the feed stayed
-     visible behind the modal and every frame of the open/close fade had to blend
-     a full-viewport translucent layer against 1280x720 of feed tiles. That kills
-     occlusion culling: the browser can not skip the feed, so on software
-     compositing each frame pays for the blend plus the feed's own raster. Solid
-     lets the modal be composited as one opaque layer over nothing. */
-  /* opaque form of the old 66% scrim: same near-black, no see-through.
-     NOT var(--bg) — in the dark theme that token is the crimson accent. */
-  background-color: #0a0809;
+  /* Translucent on purpose: the feed stays faintly visible under the veil and
+     the global dither grain reads through it. That is the look.
+     The cost is that a translucent full-viewport layer can not occlude the feed,
+     so it can not FADE cheaply — each frame of a fade blends 1280x720 against
+     the feed beneath. So this veil does not fade: it lands in one frame (see the
+     #detail animation rule below). Only the card animates on top. */
+  background-color: rgba(10, 8, 9, .66);
   background-image:
     linear-gradient(45deg, rgba(0,0,0,.62) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.62) 75%),
     linear-gradient(45deg, rgba(0,0,0,.62) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.62) 75%);
@@ -970,9 +968,13 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 #detail .detail-card { position: relative; z-index: 1; }
 #detail.is-opening, #detail.is-closing {
   display: flex !important;
-  animation: detail-fade-in 220ms ease both;
+  /* NO overlay fade. A translucent scrim over the feed can not be faded without
+     blending the whole viewport every frame — that was the stutter. The veil
+     lands in this one frame and the card animates over it, which is composited
+     and free. */
+  animation: none;
 }
-#detail.is-closing { animation-name: detail-fade-out; pointer-events: none; }
+#detail.is-closing { pointer-events: none; }
 #detail.is-opening .detail-card { animation: detail-card-in 220ms cubic-bezier(.2, .8, .2, 1) both; }
 #detail.is-closing .detail-card { animation: detail-card-out 220ms ease both; }
 /* lock page scroll while an overlay is open */
