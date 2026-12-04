@@ -32,8 +32,8 @@ import com.niknair.tasteengine.AppFont
 
 /** The library views: posts, follow-ups, inspire. */
 enum class AppTab(val label: String) {
-    POSTS("posts"),
     FOLLOWUPS("followups"),
+    POSTS("posts"),
     INSPIRE("inspire"),
 }
 
