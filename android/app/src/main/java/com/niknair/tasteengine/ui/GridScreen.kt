@@ -41,10 +41,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -205,10 +203,6 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
             ToolIcon(active = showSheet || vm.activeFilterCount() > 0, onClick = { showSheet = true }, desc = "filters and view") {
                 GridGlyph(vm.gridColumns, if (showSheet || vm.activeFilterCount() > 0) t.accentStrong else t.text)
             }
-            Spacer(Modifier.width(6.dp))
-            ToolIcon(active = false, onClick = openSettings, desc = "settings") {
-                Icon(Icons.Default.Settings, contentDescription = "settings", tint = t.text, modifier = Modifier.size(20.dp))
-            }
         }
     }
 
@@ -223,7 +217,7 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
         )
     }
     if (showSheet) {
-        ViewSheet(vm = vm, onDismiss = { showSheet = false }, onNewSave = { showNote = true })
+        ViewSheet(vm = vm, onDismiss = { showSheet = false }, onNewSave = { showNote = true }, onSettings = openSettings)
     }
 }
 
@@ -238,7 +232,7 @@ private val sortOptions = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit) {
+private fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit, onSettings: () -> Unit) {
     val t = LocalTaste.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -260,6 +254,11 @@ private fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit)
                 FlatButton("new save", onClick = {
                     onDismiss()
                     onNewSave()
+                })
+                Spacer(Modifier.width(8.dp))
+                FlatButton("settings", ghost = true, onClick = {
+                    onDismiss()
+                    onSettings()
                 })
             }
 
