@@ -234,6 +234,7 @@ private val sortOptions = listOf(
 @Composable
 private fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit, onSettings: () -> Unit) {
     val t = LocalTaste.current
+    var filtersOpen by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = t.surface,
@@ -293,10 +294,7 @@ private fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit,
             }
 
             Spacer(Modifier.height(16.dp))
-            FilterGroup("kind", vm.kinds, vm.grid.kind) { vm.setKind(it) }
-            FilterGroup("source", vm.sources, vm.grid.source) { vm.setSource(it) }
-            FilterGroup("hue", vm.hues, vm.grid.hue) { vm.setHue(it) }
-            FilterGroup("tag", vm.tags, vm.grid.tag) { vm.setTag(it) }
+            FilterSection(vm = vm, open = filtersOpen, onToggle = { filtersOpen = !filtersOpen })
         }
     }
 }
@@ -321,6 +319,47 @@ fun FilterGroup(
         }
     }
     Spacer(Modifier.height(14.dp))
+}
+
+/** Collapsible filter groups collapsed behind one 'filters' chip showing the live count. */
+@Composable
+private fun FilterSection(vm: VaultVm, open: Boolean, onToggle: () -> Unit) {
+    val count = vm.activeFilterCount()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SectionLabel("filters")
+        Spacer(Modifier.weight(1f))
+        if (count > 0) {
+            FlatButton("clear all", ghost = true, onClick = { vm.clearFilters() })
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Chip(if (count > 0) "filters $count" else "filters", open, null, onClick = onToggle)
+        if (!open) {
+            activeFilters(vm).forEach { (name, groupCount) ->
+                Chip(name, true, groupCount, onClick = {})
+            }
+        }
+    }
+    if (open) {
+        Spacer(Modifier.height(8.dp))
+        FilterGroup("kind", vm.kinds, vm.grid.kind) { vm.setKind(it) }
+        FilterGroup("source", vm.sources, vm.grid.source) { vm.setSource(it) }
+        FilterGroup("hue", vm.hues, vm.grid.hue) { vm.setHue(it) }
+        FilterGroup("tag", vm.tags, vm.grid.tag) { vm.setTag(it) }
+    }
+    Spacer(Modifier.height(14.dp))
+}
+
+/** Currently-active filter chips, so collapsed state never hides what's applied. */
+private fun activeFilters(vm: VaultVm): List<Pair<String, Int>> = buildList {
+    if (vm.grid.kind.isNotEmpty()) vm.kinds.firstOrNull { it.first == vm.grid.kind }?.let { add(it) }
+    if (vm.grid.source.isNotEmpty()) vm.sources.firstOrNull { it.first == vm.grid.source }?.let { add(it) }
+    if (vm.grid.hue.isNotEmpty()) vm.hues.firstOrNull { it.first == vm.grid.hue }?.let { add(it) }
+    if (vm.grid.tag.isNotEmpty()) vm.tags.firstOrNull { it.first == vm.grid.tag }?.let { add(it) }
 }
 
 /** Card mirrors the website: the media (or the post text) IS the card — no title strip. */
