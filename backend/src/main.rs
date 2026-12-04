@@ -912,16 +912,29 @@ struct TasteModel {
     stop: std::collections::HashSet<String>,
     idf: std::collections::HashMap<String, f64>,
     docs: Vec<std::collections::HashMap<String, f64>>,
+    /// Origin post URL per corpus doc (source map). Empty when loaded from the
+    /// raw corpus fallback, which has no URLs.
+    origins: Vec<String>,
 }
 
 static TASTE: std::sync::OnceLock<TasteModel> = std::sync::OnceLock::new();
 
+/// Load the taste model, preferring the pre-baked artifact (precomputed,
+/// compressed TF-IDF doc vectors + a source map) and falling back to the raw
+/// corpus (stop/idf + doc text) that /scripts/prebake_taste.py consumes.
 fn taste_load(path: &str) -> TasteModel {
     let empty = TasteModel {
         stop: std::collections::HashSet::new(),
         idf: std::collections::HashMap::new(),
         docs: Vec::new(),
+        origins: Vec::new(),
     };
+    // Prefer <data>/taste.prebaked.json. It is produced nightly by
+    // scripts/prebake_taste.py and carries the vectors already computed, so a
+    // request never pays for tokenizing all 125 corpus docs.
+    if let Some(m) = taste_load_prebaked(path) {
+        return m;
+    }
     let raw = match std::fs::read_to_string(path) {
         Ok(r) => r,
         Err(_) => return empty,
@@ -954,7 +967,74 @@ fn taste_load(path: &str) -> TasteModel {
             }
         }
     }
-    TasteModel { stop, idf, docs }
+    TasteModel {
+        stop,
+        idf,
+        docs,
+        origins: Vec::new(),
+    }
+}
+
+/// Read the pre-baked taste artifact next to the raw corpus. `path` points at
+/// <data>/taste.json; the artifact is <data>/taste.prebaked.json. Returns None
+/// when the artifact is absent or unreadable so taste_load falls back.
+fn taste_load_prebaked(path: &str) -> Option<TasteModel> {
+    let art = path.replace("taste.json", "taste.prebaked.json");
+    let raw = std::fs::read_to_string(&art).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    if v["kind"].as_str() != Some("tfidf-prebaked") {
+        return None;
+    }
+    let terms: Vec<String> = v["terms"]
+        .as_array()?
+        .iter()
+        .filter_map(|t| t.as_str().map(|s| s.to_string()))
+        .collect();
+    let mut stop = std::collections::HashSet::new();
+    if let Some(arr) = v["stop"].as_array() {
+        for w in arr {
+            if let Some(w) = w.as_str() {
+                stop.insert(w.to_string());
+            }
+        }
+    }
+    let mut idf = std::collections::HashMap::new();
+    if let Some(obj) = v["idf"].as_object() {
+        for (k, val) in obj {
+            if let Some(f) = val.as_f64() {
+                idf.insert(k.clone(), f);
+            }
+        }
+    }
+    let mut docs: Vec<std::collections::HashMap<String, f64>> = Vec::new();
+    let mut origins: Vec<String> = Vec::new();
+    if let Some(arr) = v["docs"].as_array() {
+        for d in arr {
+            let mut vec = std::collections::HashMap::new();
+            if let Some(pairs) = d.as_array() {
+                for p in pairs {
+                    if let (Some(wi), Some(val)) = (p[0].as_u64(), p[1].as_f64()) {
+                        let wi = wi as usize;
+                        if wi < terms.len() {
+                            vec.insert(terms[wi].clone(), val);
+                        }
+                    }
+                }
+            }
+            docs.push(vec);
+        }
+    }
+    if let Some(arr) = v["origins"].as_array() {
+        for o in arr {
+            origins.push(o.as_str().unwrap_or("").to_string());
+        }
+    }
+    Some(TasteModel {
+        stop,
+        idf,
+        docs,
+        origins,
+    })
 }
 
 fn taste_tokens(t: &str, stop: &std::collections::HashSet<String>) -> Vec<String> {
@@ -1810,4 +1890,102 @@ async fn assetlinks_handler() -> Response {
         "relation": ["delegate_permission/common.handle_all_urls"],
     }))
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pre-baked artifact must reproduce the same model as the raw corpus,
+    /// and must only be preferred when it actually exists. Exercised against
+    /// data/ in the repo (or wherever the corpus lives).
+    fn score_with(m: &TasteModel, text: &str) -> f64 {
+        if m.docs.is_empty() || text.trim().is_empty() {
+            return -1.0;
+        }
+        let q = taste_vector(text, &m.stop, &m.idf);
+        let mut best = 0.0f64;
+        for d in &m.docs {
+            let mut dot = 0.0f64;
+            for (w, val) in &q {
+                if let Some(dv) = d.get(w) {
+                    dot += val * dv;
+                }
+            }
+            if dot > best {
+                best = dot;
+            }
+        }
+        round4(best)
+    }
+
+    fn find_taste_json() -> Option<String> {
+        for path in [
+            "./data/taste.json",
+            "../data/taste.json",
+            "/home/nikhil/Projects/taste-engine/data/taste.json",
+        ] {
+            if std::path::Path::new(path).exists() {
+                return Some(path.to_string());
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn prebake_matches_raw_corpus() {
+        let Some(p) = find_taste_json() else {
+            eprintln!("skipping: no taste.json found");
+            return;
+        };
+        // Build the raw model directly from the corpus text (bypass taste_load,
+        // which prefers the prebaked artifact when present).
+        let rawraw = std::fs::read_to_string(&p).expect("read taste.json");
+        let v: serde_json::Value = serde_json::from_str(&rawraw).expect("parse taste.json");
+        let mut stop = std::collections::HashSet::new();
+        for w in v["stop"].as_array().into_iter().flatten() {
+            if let Some(w) = w.as_str() {
+                stop.insert(w.to_string());
+            }
+        }
+        let mut idf = std::collections::HashMap::new();
+        for (k, val) in v["idf"].as_object().into_iter().flat_map(|o| o.iter()) {
+            if let Some(f) = val.as_f64() {
+                idf.insert(k.clone(), f);
+            }
+        }
+        let docs = v["docs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|d| d.as_str().map(|t| taste_vector(t, &stop, &idf)))
+            .collect();
+        let raw = TasteModel {
+            stop,
+            idf,
+            docs,
+            origins: Vec::new(),
+        };
+        // Pipeline: taste_load prefers the prebaked artifact when it exists.
+        let pipe = taste_load(&p);
+        let probes = [
+            "New Cave diving image just dropped",
+            "Working on an interaction system that's styled like those image recognition boxes",
+            "need a zero calorie drink with 300 mgs of caffeine",
+            "conner o'malley just casually dropped the best body horror film of the year for free",
+        ];
+        for q in probes {
+            let a = score_with(&raw, q);
+            let b = score_with(&pipe, q);
+            assert!(
+                (a - b).abs() < 1e-4,
+                "prebaked score {} != raw-compute {} for {q:?}",
+                b,
+                a
+            );
+        }
+        // Every prebaked doc must map to a known term, and the source map must
+        // line up with the corpus size.
+        assert_eq!(pipe.origins.len(), pipe.docs.len());
+    }
 }

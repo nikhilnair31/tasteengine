@@ -1,0 +1,6 @@
+# Nightly pre-bake of the TF-IDF taste model into a compact artifact.
+# The server prefers <data>/taste.prebaked.json and falls back to the raw
+# corpus text. Re-run whenever the Telegram-share corpus is refreshed.
+# Not installed; `crontab -e` to enable. Runs as the user that owns the repo.
+#
+0 4 * * * cd /home/nikhil/Projects/taste-engine && python3 scripts/prebake_taste.py data >> /home/nikhil/Projects/taste-engine/data/prebake.log 2>&1
