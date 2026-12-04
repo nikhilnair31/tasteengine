@@ -129,6 +129,9 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 struct App {
     cfg: Arc<Cfg>,
     vault: vault::Vault,
+    /// Resolved post URLs, keyed by search query. A second tap on the same
+    /// post must never pay for a search.
+    resolve_cache: tokio::sync::Mutex<std::collections::HashMap<String, Option<String>>>,
 }
 
 async fn auth_middleware(
@@ -892,6 +895,299 @@ fn round4(v: f64) -> f64 {
 /// Cosine retrieves, token overlap confirms. Raw cosine alone does not separate
 /// interest from noise on a dense personal vault: measured, a generic politics
 /// post scored 0.812 and a real ESP32 project scored 0.787.
+/* ------------------------------------------------------------------ taste */
+/**
+ * Similarity to the posts he actually chose to share.
+ *
+ * This replaces the CLIP-vault gate for ranking. Measured on his own Telegram
+ * history: CLIP cosine against all 6,564 vault items separates his shares from
+ * foreign posts at AUC 0.580, i.e. a coin flip. TF-IDF similarity against the
+ * 125 shared posts separates at AUC 0.672, and it costs nothing to run.
+ *
+ * IDF is counted over his shares plus a background corpus, not over his shares
+ * alone. With IDF from only 125 short documents every common word looks rare,
+ * and ordinary text then scores closer to his taste than his own posts do.
+ */
+struct TasteModel {
+    stop: std::collections::HashSet<String>,
+    idf: std::collections::HashMap<String, f64>,
+    docs: Vec<std::collections::HashMap<String, f64>>,
+}
+
+static TASTE: std::sync::OnceLock<TasteModel> = std::sync::OnceLock::new();
+
+fn taste_load(path: &str) -> TasteModel {
+    let empty = TasteModel {
+        stop: std::collections::HashSet::new(),
+        idf: std::collections::HashMap::new(),
+        docs: Vec::new(),
+    };
+    let raw = match std::fs::read_to_string(path) {
+        Ok(r) => r,
+        Err(_) => return empty,
+    };
+    let v: serde_json::Value = match serde_json::from_str(&raw) {
+        Ok(v) => v,
+        Err(_) => return empty,
+    };
+    let mut stop = std::collections::HashSet::new();
+    if let Some(arr) = v["stop"].as_array() {
+        for w in arr {
+            if let Some(w) = w.as_str() {
+                stop.insert(w.to_string());
+            }
+        }
+    }
+    let mut idf = std::collections::HashMap::new();
+    if let Some(obj) = v["idf"].as_object() {
+        for (k, val) in obj {
+            if let Some(f) = val.as_f64() {
+                idf.insert(k.clone(), f);
+            }
+        }
+    }
+    let mut docs = Vec::new();
+    if let Some(arr) = v["docs"].as_array() {
+        for d in arr {
+            if let Some(t) = d.as_str() {
+                docs.push(taste_vector(t, &stop, &idf));
+            }
+        }
+    }
+    TasteModel { stop, idf, docs }
+}
+
+fn taste_tokens(t: &str, stop: &std::collections::HashSet<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for ch in t.to_lowercase().chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '+' || ch == '#' || ch == '-' {
+            cur.push(ch);
+        } else {
+            if cur.len() >= 2 && !stop.contains(&cur) {
+                out.push(cur.clone());
+            }
+            cur.clear();
+        }
+    }
+    if cur.len() >= 2 && !stop.contains(&cur) {
+        out.push(cur);
+    }
+    out
+}
+
+fn taste_vector(
+    t: &str,
+    stop: &std::collections::HashSet<String>,
+    idf: &std::collections::HashMap<String, f64>,
+) -> std::collections::HashMap<String, f64> {
+    let mut counts: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
+    for w in taste_tokens(t, stop) {
+        *counts.entry(w).or_insert(0.0) += 1.0;
+    }
+    let mut vec: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
+    let mut norm = 0.0f64;
+    for (w, c) in counts {
+        if let Some(i) = idf.get(&w) {
+            let val = (1.0 + c.ln()) * i;
+            norm += val * val;
+            vec.insert(w, val);
+        }
+    }
+    let n = norm.sqrt();
+    if n > 0.0 {
+        for val in vec.values_mut() {
+            *val /= n;
+        }
+    }
+    vec
+}
+
+fn taste_score(text: &str) -> f64 {
+    let cfg = std::env::var("TV_DATA_DIR").unwrap_or_else(|_| "/data".to_string());
+    let model = TASTE.get_or_init(|| taste_load(&format!("{}/taste.json", cfg)));
+    if model.docs.is_empty() || text.trim().is_empty() {
+        return -1.0;
+    }
+    let q = taste_vector(text, &model.stop, &model.idf);
+    let mut best = 0.0f64;
+    for d in &model.docs {
+        let mut dot = 0.0f64;
+        for (w, val) in &q {
+            if let Some(dv) = d.get(w) {
+                dot += val * dv;
+            }
+        }
+        if dot > best {
+            best = dot;
+        }
+    }
+    round4(best)
+}
+
+/// A search query cut down to the words that name the thing: no handles, no
+/// links, no filler. Jina ranks on the first screenful, so a long tail of
+/// stopwords only pushes the real subject down.
+use std::io::Read as _ReadTrait;
+fn resolve_query(text: &str) -> String {
+    const STOP: &[&str] = &[
+        "the", "and", "for", "this", "that", "with", "from", "have", "your", "you",
+        "are", "was", "but", "not", "all", "can", "out", "about", "into", "they",
+        "his", "her", "its", "our", "their", "will", "just", "like", "what", "when",
+    ];
+    let mut words: Vec<String> = Vec::new();
+    for w in text.split_whitespace() {
+        let w = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'' && c != '-');
+        if w.len() < 3 || w.starts_with('@') || w.starts_with("http") {
+            continue;
+        }
+        // Counts are chrome. "142 1.2K 48K" moves the ranker and names nothing.
+        if w.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',' || c == 'K' || c == 'M') {
+            continue;
+        }
+        if STOP.contains(&w.to_lowercase().as_str()) {
+            continue;
+        }
+        words.push(w.to_string());
+        if words.len() >= 14 {
+            break;
+        }
+    }
+    words.join(" ")
+}
+
+/// The post, not the profile and not the search page. A search engine will
+/// always return something, so the pick is scored on shared words and a weak
+/// pick is refused: sending you to the wrong post is worse than saying nothing.
+fn pick_post_url(app: &str, hits: &[(String, String)]) -> Option<String> {
+    let pref: &[&str] = match app {
+        "X" => &["x.com/", "twitter.com/"],
+        "Instagram" => &["instagram.com/p/", "instagram.com/reel/"],
+        "Reddit" => &["reddit.com/r/", "reddit.com/user/"],
+        "YouTube" => &["youtube.com/watch", "youtu.be/"],
+        "TikTok" => &["tiktok.com/@"],
+        "Pinterest" => &["pinterest.com/pin/"],
+        _ => &[],
+    };
+    let mut best: Option<(f64, String)> = None;
+    for (url, text) in hits {
+        let score = overlap_to(url, text, pref.iter().any(|p| url.contains(p)));
+        if best.as_ref().map_or(true, |b| score > b.0) {
+            best = Some((score, url.clone()));
+        }
+    }
+    match best {
+        Some((s, u)) if s >= 0.34 => Some(u),
+        _ => None,
+    }
+}
+
+/// Share of query words that also appear in the candidate, with a bonus for a
+/// native permalink shape on the right platform.
+fn overlap_to(query: &str, text: &str, native: bool) -> f64 {
+    let q: Vec<String> = query
+        .split_whitespace()
+        .map(|w| w.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+        .filter(|w| w.len() > 2)
+        .collect();
+    if q.is_empty() {
+        return 0.0;
+    }
+    let t = text.to_lowercase();
+    let hit = q.iter().filter(|w| t.contains(w.as_str())).count();
+    let mut s = hit as f64 / q.len() as f64;
+    if native {
+        s += 0.12;
+    }
+    s
+}
+
+/// Resolve a screen dump to the real post URL. The app cannot rebuild an
+/// Instagram shortcode or an X status id from an accessibility tree, so it asks
+/// a search index instead of guessing. Cached per query because a re-tap on the
+/// same post must be free.
+async fn trawl_resolve(
+    axum::extract::State(app): axum::extract::State<Arc<App>>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let text = q.get("text").cloned().unwrap_or_default();
+    let app_name = q.get("app").cloned().unwrap_or_default();
+    let query = resolve_query(&text);
+    if query.chars().count() < 6 {
+        return Json(serde_json::json!({ "url": null, "why": "too short to search" })).into_response();
+    }
+
+    if let Some(hit) = app.resolve_cache.lock().await.get(&query).cloned() {
+        return Json(serde_json::json!({ "url": hit, "cached": true })).into_response();
+    }
+
+    let key = std::env::var("FIRECRAWL_API_KEY").unwrap_or_default();
+    if key.is_empty() {
+        return Json(serde_json::json!({ "url": null, "why": "no firecrawl key" })).into_response();
+    }
+
+    let q2 = query.clone();
+    let app2 = app_name.clone();
+    let found = tokio::task::spawn_blocking(move || -> Result<Option<String>, String> {
+        // v2, and restricted to the platform's own domain. A general web
+        // search answers with a blog post about the same subject, which is not
+        // the post. Only the platform can hold the post.
+        let host = match app2.as_str() {
+            "X" => "x.com",
+            "Instagram" => "instagram.com",
+            "Reddit" => "reddit.com",
+            "YouTube" => "youtube.com",
+            "TikTok" => "tiktok.com",
+            "Pinterest" => "pinterest.com",
+            _ => "",
+        };
+        let payload = if host.is_empty() {
+            serde_json::json!({ "query": q2, "limit": 8 }).to_string()
+        } else {
+            serde_json::json!({ "query": q2, "limit": 8, "includeDomains": [host] }).to_string()
+        };
+        let resp = ureq::post("https://api.firecrawl.dev/v2/search")
+            .set("Authorization", &format!("Bearer {}", key))
+            .set("Content-Type", "application/json")
+            .timeout(std::time::Duration::from_secs(25))
+            .send_string(&payload)
+            .map_err(|e| e.to_string())?;
+        let mut raw = String::new();
+        resp.into_reader()
+            .read_to_string(&mut raw)
+            .map_err(|e| e.to_string())?;
+        let body: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+        let hits: Vec<(String, String)> = body["data"]["web"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|d| {
+                        let u = d["url"].as_str()?.to_string();
+                        let blob = format!(
+                            "{} {}",
+                            d["title"].as_str().unwrap_or(""),
+                            d["description"].as_str().unwrap_or("")
+                        );
+                        Some((u, blob))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(pick_post_url(&app_name, &hits))
+    })
+    .await
+    .unwrap_or(Ok(None));
+
+    match found {
+        Ok(Some(url)) => {
+            app.resolve_cache.lock().await.insert(query, Some(url.clone()));
+            Json(serde_json::json!({ "url": url })).into_response()
+        }
+        Ok(None) => Json(serde_json::json!({ "url": null, "why": "no post found" })).into_response(),
+        Err(e) => Json(serde_json::json!({ "url": null, "why": e })).into_response(),
+    }
+}
+
 async fn trawl_score(
     axum::extract::State(app): axum::extract::State<Arc<App>>,
     Query(q): Query<std::collections::HashMap<String, String>>,
@@ -963,7 +1259,9 @@ async fn trawl_score(
             "new"
         };
 
+        let taste = taste_score(&text);
         Json(serde_json::json!({
+            "taste": taste,
             "score": round4(combined),
             "cos": round4(cos),
             "overlap": round4(overlap),
@@ -1158,7 +1456,11 @@ async fn main() {
     // re-hammer a platform or forget a revoked token.
     gate::init(db_path.to_string_lossy().to_string());
     tokens::init(db_path.to_string_lossy().to_string());
-    let app_state = Arc::new(App { cfg: cfg.clone(), vault });
+    let app_state = Arc::new(App {
+        cfg: cfg.clone(),
+        vault,
+        resolve_cache: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+    });
     // pipeline workers share the same sqlite file (python does the same)
     pipeline::start(cfg.data_dir.join("vault.db").to_string_lossy().to_string());
     explain::start(cfg.data_dir.join("vault.db").to_string_lossy().to_string());
@@ -1222,6 +1524,7 @@ async fn main() {
         // the embedder and the stored vectors are all in this process; calling
         // out to another service would only add a network hop.
         .route("/api/score", get(trawl_score))
+        .route("/api/resolve", get(trawl_resolve))
         .route("/api/inspire", post(inspire_start_route))
         .route("/api/inspire/meta", get(inspire_meta_route))
         .route("/api/inspire/preview", post(inspire_preview_start_route))
