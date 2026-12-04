@@ -45,7 +45,6 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     openTrash: () -> Unit = {},
     openCleanup: () -> Unit = {},
-    openGroups: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     val t = LocalTaste.current
@@ -127,11 +126,6 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(10.dp))
             SectionLabel("library")
-            SettingRow(
-                title = "groups",
-                subtitle = "browse similarity clusters",
-                onClick = openGroups,
-            )
             SettingRow(
                 title = "trash",
                 subtitle = "restore or destroy deleted saves",

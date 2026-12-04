@@ -23,7 +23,6 @@ import com.niknair.tasteengine.ui.CleanupScreen
 import com.niknair.tasteengine.ui.DetailScreen
 import com.niknair.tasteengine.ui.FollowupsScreen
 import com.niknair.tasteengine.ui.GridScreen
-import com.niknair.tasteengine.ui.GroupsScreen
 import com.niknair.tasteengine.ui.InspireScreen
 import com.niknair.tasteengine.ui.LoginScreen
 import com.niknair.tasteengine.ui.SettingsScreen
@@ -36,7 +35,6 @@ sealed class Screen {
     data object Trash : Screen()
     data object Cleanup : Screen()
     data object Settings : Screen()
-    data object Groups : Screen()
 }
 
 /** Lets the share sheet hand a saved item to the main activity. */
@@ -119,12 +117,6 @@ class MainActivity : ComponentActivity() {
                             onLogout = { Session.clear(); loggedIn = false },
                             openTrash = { stack.add(Screen.Trash) },
                             openCleanup = { stack.add(Screen.Cleanup) },
-                            openGroups = { stack.add(Screen.Groups) },
-                            onBack = { stack.removeAt(stack.lastIndex) },
-                        )
-                        is Screen.Groups -> GroupsScreen(
-                            vm = vm,
-                            openDetail = { vm.primeDetailStub(it); stack.add(Screen.Detail(it)) },
                             onBack = { stack.removeAt(stack.lastIndex) },
                         )
                     }
