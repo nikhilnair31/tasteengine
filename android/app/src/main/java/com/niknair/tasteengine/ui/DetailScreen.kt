@@ -342,10 +342,10 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                                             if (tagsOpen) d.card.tags else d.card.tags.take(3)
                                         items(shown) { tag -> SmallTag(tag) }
                                     }
-                                    if (d.card.tags.size > 3) {
+                                    if (!tagsOpen && d.card.tags.size > 3) {
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            if (tagsOpen) "less" else "+" + (d.card.tags.size - 3),
+                                            "+" + (d.card.tags.size - 3),
                                             color = t.muted,
                                             fontSize = 11.sp,
                                             fontFamily = AppFont,
