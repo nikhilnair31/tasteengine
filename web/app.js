@@ -4784,14 +4784,18 @@ function renderInspireGallery(jobs) {
         const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
         const band = j.slop ? j.slop.band || "" : "";
         const when = String(j.updated_at || "").slice(5, 16).replace("T", " ");
+        const aspect = j.aspect ? ` style="aspect-ratio:${Number(j.aspect) || 1.6}"` : "";
         const thumb = j.thumb
-          ? `<img class="gc-img" src="${escHtmlAttr(mediaUrl(j.thumb))}" alt="" decoding="async" onerror="const c=this.closest('.inspire-gallery-card');this.remove();c&&c.classList.add('text-only')">`
+          ? `<img class="gc-img"${aspect} src="${escHtmlAttr(mediaUrl(j.thumb))}" alt="" decoding="async" onerror="const c=this.closest('.inspire-gallery-card');this.remove();c&&c.classList.add('text-only')">`
           : "";
+        const title = String(j.title || "").trim();
         return `<button type="button" class="inspire-gallery-card${thumb ? "" : " text-only"}" data-job="${escAttr(j.job_id)}">
           ${thumb}
-          <span class="gc-title">${esc(j.title || "untitled brief")}</span>
-          <span class="gc-meta">${esc(j.about || j.kind || "")}</span>
-          <span class="gc-foot">${score != null ? `<span class="brief-chip quality ${escAttr(band)}">${score} · ${esc(band)}</span>` : "<span></span>"}<span class="gc-when">${esc(when)}</span></span>
+          <span class="gc-body">
+            ${title ? `<span class="gc-title">${esc(title)}</span>` : `<span class="gc-title"><span class="brief-chip untitled">untitled</span></span>`}
+            <span class="gc-meta">${esc((j.about || j.kind || "").toLowerCase())}</span>
+            <span class="gc-foot">${score != null ? `<span class="brief-chip quality ${escAttr(band)}">${score} · ${esc(band)}</span>` : "<span></span>"}<span class="gc-when">${esc(when)}</span></span>
+          </span>
         </button>`;
       }).join("")}
     </div>`;
@@ -4864,7 +4868,7 @@ function renderBrief(result) {
     ? `<h4 class="brief-section-title">palette</h4><div class="inspire-swatches">${pal.map((p) => {
         const hex = (p.hex || "#888").toLowerCase();
         const ink = contrastText(hex);
-        return `<button type="button" class="swatch" data-hex="${escAttr(p.hex || "")}" style="background:${escAttr(hex)};color:${ink}" title="copy ${escAttr(p.hex || "")}">
+        return `<button type="button" class="swatch" data-hex="${escHtmlAttr(p.hex || "")}" style="background:${escHtmlAttr(hex)};color:${ink}" title="copy ${escHtmlAttr(p.hex || "")}">
         <span class="swatch-name">${esc(p.name || "")}</span>
         <span class="swatch-role">${esc(p.role || "")}</span>
         <span class="swatch-hex">${esc(hex)}</span></button>`;
@@ -4877,10 +4881,10 @@ function renderBrief(result) {
         const specimen = familySpecimenUrl(fam);
         const famStyle = cssFamilyString(fam);
         const nameEl = specimen
-          ? `<a class="family-name-link" style="font-family:${famStyle}" href="${escAttr(specimen)}" target="_blank" rel="noopener">${esc(fam || "untitled")} ↗</a>`
+          ? `<a class="family-name-link" style="font-family:${famStyle}" href="${escHtmlAttr(specimen)}" target="_blank" rel="noopener">${esc(fam || "untitled")} ↗</a>`
           : `<span class="family-name" style="font-family:${famStyle}">${esc(fam || "untitled")}</span>`;
         const match = f.match ? `<span class="family-role">${esc(f.match)}</span>` : "";
-        return `<div class="inspire-family" style="font-family:${famStyle}"><div class="family-meta">${nameEl}<span class="family-role">${esc(f.role || "body")}</span>${match}</div><p class="family-why">${esc(f.why || "")}</p></div>`;
+        return `<div class="inspire-family" data-family="${escHtmlAttr(fam)}" style="font-family:${famStyle}"><div class="family-meta">${nameEl}<span class="family-role">${esc(f.role || "body")}</span>${match}</div><p class="family-why">${esc(f.why || "")}</p></div>`;
       }).join("")}</div>` : ""}${ts && ts.scale_note ? `<p class="inspire-text">${esc(ts.scale_note)}</p>` : ""}`
     : "";
 
@@ -4968,6 +4972,39 @@ function renderBrief(result) {
   }));
   bindSimilarCards(host);
   hydrateSimilarMedia(host, refs, null);
+  bakeBriefFonts(host);
+}
+
+/* Resolve every brief type family through the local font engine and serve the
+   real file through our own origin, so the sample text IS the typeface. */
+const bakedBriefFaces = new Set();
+async function bakeBriefFonts(host) {
+  const cards = [...host.querySelectorAll(".inspire-family[data-family]")];
+  await Promise.all(cards.map(async (card) => {
+    const fam = (card.dataset.family || "").trim();
+    if (!fam) return;
+    try {
+      const data = await api("/api/fonts/lookup?family=" + encodeURIComponent(fam));
+      const match = data && data.match;
+      if (!match || !/^[a-z0-9_-]+$/i.test(String(match.id || ""))) return;
+      const face = "bf-" + match.id;
+      if (!bakedBriefFaces.has(face)) {
+        const st = document.createElement("style");
+        st.textContent = `@font-face{font-family:'${face}';src:url('/api/fontfile/${match.id}');font-display:swap;}`;
+        document.head.appendChild(st);
+        bakedBriefFaces.add(face);
+      }
+      card.style.fontFamily = `'${face}', ${cssFamilyString(fam)}`;
+      const link = card.querySelector(".family-name-link");
+      if (link) {
+        link.style.fontFamily = "inherit";
+        if (match.source_url) {
+          link.href = match.source_url;
+          link.title = "open this font on its source";
+        }
+      }
+    } catch (_) {}
+  }));
 }
 
 function renderInspireResult(result) {
@@ -4995,7 +5032,7 @@ function renderInspireResult(result) {
     const hex = (p.hex || "#888").toLowerCase();
     const ink = contrastText(hex);
     return `
-    <button type="button" class="swatch" data-hex="${esc(p.hex || "")}" style="background:${esc(hex)};color:${ink}" title="copy ${esc(p.hex || "")}">
+    <button type="button" class="swatch" data-hex="${escHtmlAttr(p.hex || "")}" style="background:${escHtmlAttr(hex)};color:${ink}" title="copy ${escHtmlAttr(p.hex || "")}">
       <span class="swatch-name">${esc(p.name || "")}</span>
       <span class="swatch-role">${esc(p.role || "")}</span>
       <span class="swatch-hex">${esc(hex)}</span>

@@ -1620,6 +1620,8 @@ async fn main() {
         .route("/api/inspire", post(inspire_start_route))
         .route("/api/inspire/meta", get(inspire_meta_route))
         .route("/api/inspire/recent", get(inspire_recent_route))
+        .route("/api/fonts/lookup", get(font_lookup_route))
+        .route("/api/fontfile/{id}", get(font_file_route))
         .route("/api/inspire/preview", post(inspire_preview_start_route))
         .route("/api/inspire/preview/{job_id}", get(inspire_preview_status_route))
         .route("/api/inspire/{job_id}/export", get(inspire_export_route))
@@ -1788,6 +1790,100 @@ async fn inspire_start_route(
         "seed_ids": seed_ids,
     });
     with_conn(&state, |conn| Json(json!({"job_id": inspire::start(conn, &params)})).into_response())
+}
+
+/// Resolve a brief's type family to a real font in the local font engine.
+async fn font_lookup_route(
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let family = q.get("family").cloned().unwrap_or_default();
+    if family.trim().is_empty() {
+        return Json(json!({"match": null})).into_response();
+    }
+    let target = family.trim().to_lowercase();
+    let url = format!(
+        "http://127.0.0.1:8035/api/search?n=25&q={}",
+        urlencode(&family)
+    );
+    let body = tokio::task::spawn_blocking(move || {
+        ureq::get(&url)
+            .timeout(std::time::Duration::from_secs(12))
+            .call()
+            .ok()
+            .and_then(|r| r.into_string().ok())
+    })
+    .await
+    .ok()
+    .flatten();
+    let Some(body) = body else { return Json(json!({"match": null})).into_response() };
+    let parsed: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+    let list = parsed
+        .get("fonts")
+        .or_else(|| parsed.get("results"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let norm = |v: &str| v.to_lowercase().replace(|c: char| !c.is_alphanumeric(), "");
+    let mut best: Option<Value> = None;
+    for row in list {
+        let name = row.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        // exact only: "Helvetica Punk" must never be baked for "Helvetica Neue"
+        if norm(name) == norm(&family) {
+            best = Some(row);
+            break;
+        }
+    }
+    Json(json!({
+        "match": best.map(|row| json!({
+            "id": row.get("id"),
+            "name": row.get("name"),
+            "source": row.get("source"),
+            "source_url": row.get("source_url").or_else(|| row.get("font_url")),
+        }))
+    }))
+    .into_response()
+}
+
+fn urlencode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+/// Serve a font file through our own origin so @font-face needs no CORS dance.
+async fn font_file_route(axum::extract::Path(id): axum::extract::Path<String>) -> Response {
+    if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let url = format!("http://127.0.0.1:8035/fonts/{id}.ttf");
+    let bytes = tokio::task::spawn_blocking(move || {
+        ureq::get(&url)
+            .timeout(std::time::Duration::from_secs(25))
+            .call()
+            .ok()
+            .map(|r| {
+                let mut buf = Vec::new();
+                let _ = std::io::Read::read_to_end(&mut r.into_reader(), &mut buf);
+                buf
+            })
+    })
+    .await
+    .ok()
+    .flatten();
+    match bytes {
+        Some(b) if !b.is_empty() => (
+            [(axum::http::header::CONTENT_TYPE, "font/ttf")],
+            b,
+        )
+            .into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn inspire_recent_route(

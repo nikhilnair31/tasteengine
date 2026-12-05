@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261205-tab13">
+<link rel="stylesheet" href="/style.css?v=20261205-tab14">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -202,8 +202,10 @@
         </div>
       </div>
       <div id="brief-bar" class="brief-bar">
-        <input id="brief-q" type="search" maxlength="600" placeholder="ask for an idea — a site, an app, a game, a print… blank picks from the vault" autocomplete="off">
-        <button id="brief-go" type="button" class="brief-go" title="build a brief from this ask">go</button>
+        <form id="brief-form" class="searchbox" autocomplete="off" onsubmit="return false">
+          <input id="brief-q" type="search" maxlength="600" placeholder="ask for an idea — blank picks from the vault">
+          <button id="brief-go" type="button" class="submit" title="build a brief from this ask" aria-label="build a brief"><span class="ic"><svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span></button>
+        </form>
       </div>
       <div id="inspire-preview" class="inspire-preview hidden">
         <div class="inspire-preview-row">
@@ -398,6 +400,6 @@
   </section>
 </div>
 
-<script src="/app.js?v=20261205-tab13"></script>
+<script src="/app.js?v=20261205-tab14"></script>
 </body>
 </html>

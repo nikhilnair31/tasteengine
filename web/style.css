@@ -2986,3 +2986,32 @@ body.rail-hover #detail {
 .brief-chip.quality.obvious, .brief-chip.quality.template { color: #fff; border-color: #ff5470; background: rgba(255, 84, 112, .32); }
 .brief-steal-ref { display: inline-block; margin-left: 6px; }
 .brief-steal-ref .inspire-ref-chip { padding: 1px 6px; font-size: .64rem; }
+
+/* ---------- Inspire: same furniture as the vault, same card language ---------- */
+.brief-bar { display: flex; padding: 10px 24px; background: var(--bg); border-bottom: 1px solid var(--line-soft); }
+.brief-bar .searchbox { flex: 1; }
+.brief-bar .searchbox input { background: var(--surface); border: 1px solid var(--line); color: var(--text); font-size: .92rem; }
+.brief-bar .searchbox input:focus { outline: none; border-color: var(--accent-dim); }
+.brief-bar .searchbox input::placeholder { color: var(--muted); }
+
+/* masonry, like the posts wall: variable heights, column flow */
+.inspire-gallery { padding: 10px 24px 48px; }
+.inspire-gallery-grid { display: block; column-width: 232px; column-gap: 8px; }
+
+.inspire-gallery-card {
+  display: inline-flex; flex-direction: column;
+  width: 100%; margin: 0 0 8px; break-inside: avoid;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  overflow: hidden; text-align: left; font: inherit; cursor: pointer;
+  padding: 0;
+}
+.inspire-gallery-card:hover { border-color: var(--line-strong); }
+.inspire-gallery-card img { width: 100%; display: block; object-fit: cover; }
+.inspire-gallery-card .gc-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; }
+.inspire-gallery-card .gc-title { font-size: .9rem; font-weight: 500; line-height: 1.35; color: var(--text); }
+.inspire-gallery-card .gc-meta { font-size: .74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inspire-gallery-card .gc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.inspire-gallery-card .gc-when { font-size: .66rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; margin-left: auto; }
+.inspire-gallery-card .brief-chip { font-size: .66rem; padding: 2px 8px; border-radius: 0; }
+.brief-chip.untitled { color: var(--muted); border-color: var(--line-strong); background: transparent; }

@@ -1038,11 +1038,30 @@ pub fn recent(conn: &Connection, limit: i64) -> Value {
             continue;
         }
         let refs = result.get("refs").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-        let thumb = refs
-            .first()
+        let first_ref = refs.first();
+        let thumb = first_ref
             .and_then(|r| r.get("thumb"))
             .and_then(|v| v.as_str())
             .unwrap_or("");
+        // real aspect of the cover image so the masonry keeps its proportions
+        let aspect = first_ref
+            .and_then(|r| r.get("id"))
+            .and_then(|v| v.as_str())
+            .and_then(|id| {
+                vault::fetch_rows(
+                    conn,
+                    "SELECT width, height FROM media WHERE item_id=? AND width>0 AND height>0 \
+                     ORDER BY rowid LIMIT 1",
+                    &[json!(id)],
+                )
+                .into_iter()
+                .next()
+            })
+            .and_then(|row| {
+                let w = row.get("width").and_then(|v| v.as_i64()).unwrap_or(0) as f64;
+                let h = row.get("height").and_then(|v| v.as_i64()).unwrap_or(0) as f64;
+                if w > 0.0 && h > 0.0 { Some((w / h).clamp(0.45, 2.2)) } else { None }
+            });
         jobs.push(json!({
             "job_id": row.get("job_id").cloned().unwrap_or(json!("")),
             "updated_at": row.get("updated_at").cloned().unwrap_or(json!("")),
@@ -1052,6 +1071,7 @@ pub fn recent(conn: &Connection, limit: i64) -> Value {
             "kind": brief.get("kind").cloned().unwrap_or(json!("")),
             "one_liner": brief.get("one_liner").cloned().unwrap_or(json!("")),
             "thumb": thumb,
+            "aspect": aspect,
             "slop": result.get("slop").cloned().unwrap_or(Value::Null),
         }));
     }

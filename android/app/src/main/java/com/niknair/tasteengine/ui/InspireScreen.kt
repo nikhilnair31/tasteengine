@@ -27,9 +27,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -70,7 +70,31 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var ask by remember { mutableStateOf(vm.briefAbout) }
+    var query by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf("newest") }
+    var kind by remember { mutableStateOf("") }
+    var showSheet by remember { mutableStateOf(false) }
     val brief = vm.brief
+    val kinds = remember(vm.recentBriefs) {
+        vm.recentBriefs.map { it.kind.lowercase() }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+    val filteredRecent = remember(vm.recentBriefs, query, sort, kind) {
+        val q = query.trim().lowercase()
+        vm.recentBriefs
+            .filter { kind.isBlank() || it.kind.equals(kind, ignoreCase = true) }
+            .filter {
+                q.isBlank() || it.title.lowercase().contains(q) ||
+                    it.about.lowercase().contains(q) || it.kind.lowercase().contains(q)
+            }
+            .sortedWith(
+                when (sort) {
+                    "oldest" -> compareBy { it.updatedAt }
+                    "best" -> compareByDescending { it.score }
+                    "worst" -> compareBy { it.score }
+                    else -> compareByDescending { it.updatedAt }
+                }
+            )
+    }
 
     LaunchedEffect(brief) {
         if (brief == null) vm.loadRecentBriefs()
@@ -89,7 +113,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             brief = brief,
             about = vm.briefAbout,
             loading = brief == null && vm.briefLoading,
-            recent = vm.recentBriefs,
+            recent = filteredRecent,
             onOpenRecent = vm::openBriefJob,
             openDetail = openDetail,
             onCopyPrompt = {
@@ -116,7 +140,8 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         ) {
             SearchRow(
                 value = ask,
-                onValueChange = { ask = it },
+                // same field both searches the past briefs and becomes the ask
+                onValueChange = { ask = it; query = it },
                 placeholder = "an idea, a project — or nothing",
                 focused = false,
                 onFocusChange = { },
@@ -130,25 +155,57 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     .height(38.dp),
             )
             Spacer(Modifier.width(6.dp))
-            // ONE go action: typed idea -> brief about it, empty -> vault picks
-            ToolIcon(active = vm.briefLoading, onClick = {
-                focus.clearFocus()
-                vm.runBrief(ask.trim())
-            }, desc = "go") {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = if (vm.briefLoading) t.accentStrong else t.text,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            if (vm.briefError != null) {
-                ToolIcon(active = false, onClick = { vm.clearBrief(); ask = "" }, desc = "new") {
+            if (brief == null) {
+                // the posts tab's furniture: one search, one hamburger
+                ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {
+                    HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
+                }
+            } else {
+                ToolIcon(active = false, onClick = { vm.clearBrief(); ask = "" }, desc = "back to briefs") {
                     Text("x", color = t.muted, fontSize = 14.sp, fontFamily = AppFont)
                 }
             }
         }
     }
+
+    if (showSheet) {
+        GridMenuSheet(vm = vm, onDismiss = { showSheet = false }) {
+            SectionLabel("sort")
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("newest" to "newest", "oldest" to "oldest", "best" to "best quality", "worst" to "worst quality").forEach { (value, label) ->
+                    Chip(label, active = sort == value, count = null) {
+                        sort = value
+                        showSheet = false
+                    }
+                }
+            }
+            if (kinds.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                SectionLabel("kind")
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Chip("all", active = kind.isBlank(), count = null) {
+                        kind = ""
+                        showSheet = false
+                    }
+                    kinds.forEach { k ->
+                        Chip(k, active = kind == k, count = null) {
+                            kind = k
+                            showSheet = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 }
 
 private fun promptOnly(brief: Brief?): String = brief?.buildPrompt ?: ""
@@ -446,7 +503,7 @@ private fun MetaChip(
     val shape = RoundedCornerShape(0.dp)
     Row(
         modifier
-            .background(if (filled) color.copy(alpha = 0.26f) else Color.Transparent, shape)
+            .background(if (filled) color.copy(alpha = 0.34f) else Color.Transparent, shape)
             .border(1.dp, color.copy(alpha = if (filled) 0.85f else 0.3f), shape)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -470,70 +527,23 @@ private fun InspireGallery(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTaste.current
-    var query by remember { mutableStateOf("") }
-    var sort by remember { mutableStateOf("newest") }
-    var kind by remember { mutableStateOf("") }
-    var showSheet by remember { mutableStateOf(false) }
-    val kinds = remember(recent) { recent.map { it.kind.lowercase() }.filter { it.isNotBlank() }.distinct().sorted() }
-
-    val filtered = remember(recent, query, sort, kind) {
-        val q = query.trim().lowercase()
-        recent
-            .filter { kind.isBlank() || it.kind.equals(kind, ignoreCase = true) }
-            .filter {
-                q.isBlank() ||
-                    it.title.lowercase().contains(q) ||
-                    it.about.lowercase().contains(q) ||
-                    it.kind.lowercase().contains(q)
-            }
-            .sortedWith(
-                when (sort) {
-                    "oldest" -> compareBy { it.updatedAt }
-                    "best" -> compareByDescending { it.score }
-                    "worst" -> compareBy { it.score }
-                    else -> compareByDescending { it.updatedAt }
-                }
-            )
-    }
-
-    Column(modifier.fillMaxWidth()) {
-        // Same furniture as the posts tab: a search box and a hamburger sheet.
-        Row(
-            Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchRow(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = "search past briefs…",
-                focused = false,
-                onFocusChange = { },
-                onSubmit = { },
-                onClear = { query = "" },
-                modifier = Modifier.weight(1f).height(38.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {
-                HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
-            }
-        }
-        if (recent.isEmpty()) {
+    if (recent.isEmpty()) {
             NoteBlock(
                 "type an idea above, or leave it empty and the vault picks one\n\nevery brief you ask for lands here",
                 modifier = Modifier.fillMaxSize(),
             )
-        } else if (filtered.isEmpty()) {
+        } else if (recent.isEmpty()) {
             NoteBlock("nothing matches that.\n\ntry a different word, or clear the filter", modifier = Modifier.fillMaxSize())
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(vm.gridColumns.coerceIn(1, 4)),
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(vm.gridColumns.coerceIn(1, 4)),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalItemSpacing = 6.dp,
             ) {
-                items(filtered.size) { i ->
-                    val b = filtered[i]
+                items(recent.size) { i ->
+                    val b = recent[i]
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -546,7 +556,7 @@ private fun InspireGallery(
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(96.dp)
+                                    .aspectRatio(1f)
                                     .background(t.surface2)
                                     .border(1.dp, t.line, RoundedCornerShape(0.dp)),
                             ) {
@@ -598,44 +608,6 @@ private fun InspireGallery(
         }
     }
 
-    if (showSheet) {
-        GridMenuSheet(vm = vm, onDismiss = { showSheet = false }) {
-            SectionLabel("sort")
-            Spacer(Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf("newest" to "newest", "oldest" to "oldest", "best" to "best quality", "worst" to "worst quality").forEach { (value, label) ->
-                    Chip(label, active = sort == value, count = null) {
-                        sort = value
-                        showSheet = false
-                    }
-                }
-            }
-            if (kinds.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                SectionLabel("kind")
-                Spacer(Modifier.height(6.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Chip("all", active = kind.isBlank(), count = null) {
-                        kind = ""
-                        showSheet = false
-                    }
-                    kinds.forEach { k ->
-                        Chip(k, active = kind == k, count = null) {
-                            kind = k
-                            showSheet = false
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun BriefTitle(text: String) {
