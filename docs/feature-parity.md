@@ -32,7 +32,6 @@ code on 2026-12-05, not against intentions.
 | Cleanup: groups / delete selection | yes | yes | yes | `cleanup_delete` | `cleanup` | — |
 | Follow-ups: list | yes | yes | yes | `list_followups` | — | — |
 | Follow-ups: set status | yes | yes | yes | `set_followup_status` | `followup` | — |
-| Groups / clusters | yes | — | yes | `list_groups`, `get_group`, `random_group` | — | — |
 | Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status`, `brief`, `brief_status` | `inspire`, `brief` | — |
 | Slop gate on a generated brief | yes | yes | yes (in job result) | — | `brief` output | — |
 | Slop score for arbitrary markup | — | — | yes (`POST /api/slop`) | `slop_score` | `slop` | — |
@@ -57,14 +56,14 @@ call.
 
 ## Remaining gaps, in order of pain
 
-1. **Android lacks groups and CSV import**, both web/API features. It also has
+1. **Android lacks CSV import** (web/API/MCP/CLI all have it). It also has
    no tag editing, no note attach, and no preview/export/`DESIGN.md`.
 2. **Web still has the two-button inspire bar** (`brief-go` + `brief-suggest`)
    that the Android app merged into one action. The same confusion exists on
    desktop.
 3. **MCP has no preview or export**, so an agent can generate a brief but cannot
    fetch the rendered HTML or `DESIGN.md` for it.
-4. **CLI has no groups and no CSV import**; both are web/API only.
+4. **Groups are gone everywhere** — removed as a feature, not a gap.
 5. **Android settings are local** (`SharedPreferences`) and never reach
    `/api/settings`, so density and theme do not travel between web and phone.
 

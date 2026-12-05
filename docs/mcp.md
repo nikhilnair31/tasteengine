@@ -1,6 +1,6 @@
 # MCP server — `/mcp` on :8770
 
-Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 27 tools.
+Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 25 tools.
 Registered in Hermes as `taste-engine` (`hermes mcp test taste-engine`).
 
 **Rule: MCP tools and REST routes share one code path.** `search_vault` calls
@@ -22,6 +22,7 @@ re-implement search or similar inside `mcp.rs`.
 | `explain_item` | queue an explainer (optional `wait_seconds`) |
 | `vault_meta` | counts by source, platform, hue, tag, kind |
 | `list_followups` | open follow-up actions with product links |
+| `import_bookmarks` | bulk import from CSV/JSON file text |
 | `delete_item` | delete an item and its media |
 | `set_followup_status` | mark a follow-up open, done or dismissed |
 | `attach_note` | set or replace an item's free-text note |
@@ -31,9 +32,6 @@ re-implement search or similar inside `mcp.rs`.
 | `cleanup_delete` | delete a cleanup selection (moves to trash, keeps group leaders) |
 | `slop_score` | score arbitrary markup for AI-made design tells, 0–100, fired rules named |
 | `brief` / `brief_status` | BUILD BRIEF: one concrete thing to make (any kind), with themes, palette, type, parts, steps, a steal list, and a ready `build_prompt`. Empty `about` = the server invents an idea |
-| `list_groups` | similarity groups with a label, size, cohesion and cover ids |
-| `random_group` | one coherent group the caller has not seen lately, with its items. No model call |
-| `get_group` | one group by id, items ordered by closeness to the centre |
 | `inspire` / `inspire_status` / `inspire_styles` | design-direction jobs (palette + typography + one material system, optional renders) and the style index |
 
 `brief` is the build path. `inspire` is the art-direction path. Both sample the
@@ -62,7 +60,7 @@ Tool schemas are hand-written JSON in `backend/src/mcp.rs`. Every
 "Connecting…" forever.
 
 After any `mcp.rs` edit: rebuild, restart the container, then
-`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 27`.
+`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 25`.
 
 ## Transport notes
 

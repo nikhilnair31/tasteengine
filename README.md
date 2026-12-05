@@ -17,7 +17,7 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | Backend: REST API, pipeline, CLIP search, MCP | `backend/` | one Docker container (`make image && make up`) |
 | Website | `web/` | served by the backend, no build step |
 | REST API | `backend/src/main.rs` | `http://localhost:8770/api/*`, documented in `docs/api.md` |
-| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 27 tools, documented in `docs/mcp.md` |
+| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 25 tools, documented in `docs/mcp.md` |
 | Browser extensions | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
 | Android app | `android/` | `./gradlew :app:assembleDebug` |
 | CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `slop`, `sources`, `gates`, `origin`, `token` |
@@ -209,7 +209,7 @@ browser extension / android app / CLI / any HTTP client
                    ├── media       data/media/   (originals, never re-encoded)
                    ├── CLIP        backend/models/*.onnx (text + vision)
                    ├── pipeline    ingest → media → embed → colors → OCR → explainer
-                   └── MCP         POST /mcp (27 tools, same code path as REST)
+                   └── MCP         POST /mcp (25 tools, same code path as REST)
 ```
 
 `/healthz` and the SPA assets are open. Every API, media and MCP call needs
@@ -292,9 +292,9 @@ port, so one URL serves the app and the agent:
 }
 ```
 
-27 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
+25 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
 `get_vault_images`, `get_item`, `similar_items`, `vault_meta`, `list_followups`,
-`list_groups`, `random_group`, `get_group`, `inspire_styles`. Jobs: `inspire`,
+`inspire_styles`, `import_bookmarks`. Jobs: `inspire`,
 `inspire_status`, `brief`, `brief_status`, `explain_item`. Write: `save_url`,
 `save_text`, `delete_item`, `set_followup_status`, `attach_note`, `set_tags`,
 `trash_restore`, `trash_destroy`, `cleanup_delete`. Pure: `slop_score`.
