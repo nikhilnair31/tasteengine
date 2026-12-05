@@ -29,7 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -442,6 +442,7 @@ private fun MetaChip(
     modifier: Modifier = Modifier,
     filled: Boolean = false,
 ) {
+    val t = LocalTaste.current
     val shape = RoundedCornerShape(0.dp)
     Row(
         modifier
@@ -531,7 +532,7 @@ private fun InspireGallery(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                gridItems(filtered.size) { i ->
+                items(filtered.size) { i ->
                     val b = filtered[i]
                     Column(
                         Modifier
