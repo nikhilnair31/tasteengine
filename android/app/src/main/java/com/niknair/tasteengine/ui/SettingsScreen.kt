@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,6 +46,12 @@ fun SettingsScreen(
 ) {
     val t = LocalTaste.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val version = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: ""
+    }
     var server by remember { mutableStateOf(Session.serverUrl) }
     var user by remember { mutableStateOf(Session.user) }
     var pass by remember { mutableStateOf(Session.pass) }
@@ -65,107 +68,140 @@ fun SettingsScreen(
     ) {
         PageHeader("settings", onBack, field = false)
         Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 34.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            SectionLabel("connection")
-            TasteField(
-                value = server,
-                onValueChange = { server = it },
-                placeholder = "server url",
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                ),
-            )
-            TasteField(
-                value = user,
-                onValueChange = { user = it },
-                placeholder = "username",
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TasteField(
-                value = pass,
-                onValueChange = { pass = it },
-                placeholder = "password",
-                modifier = Modifier.fillMaxWidth(),
-                password = true,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlatButton("save", onClick = {
-                    Session.save(server, user, pass)
-                    status = "saved"
-                })
-                FlatButton(
-                    text = if (busy) "testing…" else "test",
-                    ghost = true,
-                    enabled = !busy,
-                    onClick = {
-                        if (!busy) {
-                            busy = true
-                            status = "testing…"
+            // ------------------------------------------------ connection
+            Column {
+                SectionLabel("connection")
+                Spacer(Modifier.height(8.dp))
+                // one field cluster, not three floating rows
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(t.surface)
+                        .border(1.dp, t.lineSoft, RoundedCornerShape(0.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TasteField(
+                        value = server,
+                        onValueChange = { server = it },
+                        placeholder = "server url",
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                        ),
+                    )
+                    TasteField(
+                        value = user,
+                        onValueChange = { user = it },
+                        placeholder = "username",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TasteField(
+                        value = pass,
+                        onValueChange = { pass = it },
+                        placeholder = "password",
+                        modifier = Modifier.fillMaxWidth(),
+                        password = true,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlatButton("save", onClick = {
                             Session.save(server, user, pass)
-                            scope.launch {
-                                status = try {
-                                    Api.meta()
-                                    "connected ✓"
-                                } catch (e: ApiException) {
-                                    if (e.code == 401) "wrong login" else "error: ${e.message}"
-                                } catch (e: Exception) {
-                                    "error: ${e.message ?: "no route"}"
+                            status = "saved"
+                        })
+                        FlatButton(
+                            text = if (busy) "testing…" else "test",
+                            ghost = true,
+                            enabled = !busy,
+                            onClick = {
+                                if (!busy) {
+                                    busy = true
+                                    status = "testing…"
+                                    Session.save(server, user, pass)
+                                    scope.launch {
+                                        status = try {
+                                            Api.meta()
+                                            "connected ✓"
+                                        } catch (e: ApiException) {
+                                            if (e.code == 401) "wrong login" else "error: ${e.message}"
+                                        } catch (e: Exception) {
+                                            "error: ${e.message ?: "no route"}"
+                                        }
+                                        busy = false
+                                    }
                                 }
-                                busy = false
-                            }
-                        }
-                    },
+                            },
+                        )
+                    }
+                }
+                if (status != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(status ?: "", color = t.muted, fontSize = 12.sp, fontFamily = AppFont)
+                }
+            }
+
+            // --------------------------------------------------- library
+            Column {
+                SectionLabel("library")
+                Spacer(Modifier.height(8.dp))
+                SettingRow(
+                    title = "trash",
+                    subtitle = "restore or destroy deleted saves",
+                    onClick = openTrash,
                 )
-            }
-            if (status != null) {
-                Text(status ?: "", color = t.muted, fontSize = 12.sp, fontFamily = AppFont)
-            }
-
-            Spacer(Modifier.height(10.dp))
-            SectionLabel("library")
-            SettingRow(
-                title = "trash",
-                subtitle = "restore or destroy deleted saves",
-                onClick = openTrash,
-            )
-            SettingRow(
-                title = "cleanup",
-                subtitle = "review duplicate groups",
-                onClick = openCleanup,
-            )
-
-            Spacer(Modifier.height(10.dp))
-            SectionLabel("appearance")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("dark theme", color = t.text, fontSize = 13.sp, fontFamily = AppFont)
-                Spacer(Modifier.weight(1f))
-                SquareSwitch(
-                    checked = dark,
-                    onCheckedChange = {
-                        dark = it
-                        onThemeChange(it)
-                    },
+                Spacer(Modifier.height(6.dp))
+                SettingRow(
+                    title = "cleanup",
+                    subtitle = "review duplicates and empty links",
+                    onClick = openCleanup,
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
-            SectionLabel("account")
-            FlatButton("logout", danger = true, onClick = {
-                Session.clear()
-                onLogout()
-            })
+            // ------------------------------------------------ appearance
+            Column {
+                SectionLabel("appearance")
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(t.surface)
+                        .border(1.dp, t.lineSoft, RoundedCornerShape(0.dp))
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("dark theme", color = t.text, fontSize = 14.sp, fontFamily = AppFont, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                    SquareSwitch(
+                        checked = dark,
+                        onCheckedChange = {
+                            dark = it
+                            onThemeChange(it)
+                        },
+                    )
+                }
+            }
 
-            Spacer(Modifier.height(28.dp))
+            // --------------------------------------------------- account
+            Column {
+                SectionLabel("account")
+                Spacer(Modifier.height(8.dp))
+                FlatButton("logout", danger = true, modifier = Modifier.fillMaxWidth(), onClick = {
+                    Session.clear()
+                    onLogout()
+                })
+            }
+
             Text(
-                "taste engine android · v0.10.0",
+                "taste engine android · v$version",
                 color = t.muted,
                 fontSize = 11.sp,
                 fontFamily = AppFont,
+                modifier = Modifier.padding(top = 4.dp),
             )
-            Spacer(Modifier.height(30.dp))
         }
     }
 }
@@ -177,7 +213,7 @@ private fun SettingRow(title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(t.surface2)
+            .background(t.surface)
             .border(1.dp, t.lineSoft, RoundedCornerShape(0.dp))
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 11.dp),

@@ -5,6 +5,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +69,6 @@ import com.niknair.tasteengine.vm.VaultVm
 fun FollowupsScreen(
     vm: VaultVm,
     openDetail: (String) -> Unit,
-    openSettings: () -> Unit = {},
 ) {
     val t = LocalTaste.current
     LaunchedEffect(Unit) { vm.loadFollowups() }
@@ -201,7 +202,6 @@ fun FollowupsScreen(
         ViewSheet(
             vm = vm,
             onDismiss = { showSheet = false },
-            onSettings = openSettings,
             extra = {
                 SectionLabel("status")
                 Spacer(Modifier.height(6.dp))
@@ -219,9 +219,12 @@ fun FollowupsScreen(
                 Spacer(Modifier.height(14.dp))
                 SectionLabel("kind")
                 Spacer(Modifier.height(6.dp))
-                FlowRow(
+                // one sideways line, exactly like the sort row
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Chip("all", active = vm.followupKind == "", count = null) {
                         showSheet = false

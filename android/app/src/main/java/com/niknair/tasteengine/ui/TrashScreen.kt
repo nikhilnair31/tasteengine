@@ -67,7 +67,7 @@ fun TrashScreen(vm: VaultVm, onBack: () -> Unit) {
             .background(t.field)
             .statusBarsPadding(),
     ) {
-        PageHeader("trash", onBack, field = false)
+        PageHeader("trash", onBack)
 
         PullToRefreshBox(
             isRefreshing = vm.trashLoading && vm.trashItems.isNotEmpty(),

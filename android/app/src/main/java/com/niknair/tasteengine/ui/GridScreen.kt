@@ -276,7 +276,7 @@ fun ViewSheet(
     vm: VaultVm,
     onDismiss: () -> Unit,
     onNewSave: (() -> Unit)? = null,
-    onSettings: () -> Unit = {},
+    onSettings: (() -> Unit)? = null,
     extra: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTaste.current
@@ -303,12 +303,14 @@ fun ViewSheet(
                         onDismiss()
                         onNewSave()
                     })
-                    Spacer(Modifier.width(8.dp))
+                    if (onSettings != null) Spacer(Modifier.width(8.dp))
                 }
-                FlatButton("settings", ghost = true, onClick = {
-                    onDismiss()
-                    onSettings()
-                })
+                if (onSettings != null) {
+                    FlatButton("settings", ghost = true, onClick = {
+                        onDismiss()
+                        onSettings()
+                    })
+                }
             }
 
             if (extra != null) {
@@ -361,17 +363,32 @@ fun FilterGroup(
     label: String,
     options: List<Pair<String, Int>>,
     current: String,
+    scroll: Boolean = false,
     onPick: (String) -> Unit,
 ) {
     if (options.isEmpty()) return
     SectionLabel(label)
     Spacer(Modifier.height(6.dp))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEach { (name, count) ->
-            Chip(name, name == current, count) { onPick(if (name == current) "" else name) }
+    if (scroll) {
+        // kind values run long (a dozen+), so they scroll sideways on one line
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { (name, count) ->
+                Chip(name, name == current, count) { onPick(if (name == current) "" else name) }
+            }
+        }
+    } else {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { (name, count) ->
+                Chip(name, name == current, count) { onPick(if (name == current) "" else name) }
+            }
         }
     }
     Spacer(Modifier.height(14.dp))
@@ -402,7 +419,7 @@ private fun FilterSection(vm: VaultVm, open: Boolean, onToggle: () -> Unit) {
     }
     if (open) {
         Spacer(Modifier.height(8.dp))
-        FilterGroup("kind", vm.kinds, vm.grid.kind) { vm.setKind(it) }
+        FilterGroup("kind", vm.kinds, vm.grid.kind, scroll = true) { vm.setKind(it) }
         FilterGroup("source", vm.sources, vm.grid.source) { vm.setSource(it) }
         FilterGroup("hue", vm.hues, vm.grid.hue) { vm.setHue(it) }
         FilterGroup("tag", vm.tags, vm.grid.tag) { vm.setTag(it) }

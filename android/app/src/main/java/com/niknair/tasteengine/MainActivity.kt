@@ -84,7 +84,6 @@ class MainActivity : ComponentActivity() {
                                     AppTab.FOLLOWUPS -> FollowupsScreen(
                                         vm = vm,
                                         openDetail = { vm.primeDetailStub(it); stack.add(Screen.Detail(it)) },
-                                        openSettings = { stack.add(Screen.Settings) },
                                     )
                                     AppTab.INSPIRE -> InspireScreen(
                                         vm = vm,

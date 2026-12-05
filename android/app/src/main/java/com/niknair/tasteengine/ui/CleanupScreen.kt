@@ -83,7 +83,7 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
             .background(t.field)
             .statusBarsPadding(),
     ) {
-        PageHeader("cleanup", onBack, field = false)
+        PageHeader("cleanup", onBack)
 
         PullToRefreshBox(
             isRefreshing = vm.cleanupLoading && vm.cleanupGroups.isNotEmpty(),
@@ -97,80 +97,81 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
                     .fillMaxSize()
                     .background(t.field),
             ) {
-            when {
-                vm.cleanupLoading && vm.cleanupGroups.isEmpty() -> ShimmerList(thumb = thumbFor(vm.gridColumns))
-                vm.cleanupGroups.isEmpty() -> NoteBlock("no duplicates found")
-                else -> Column(Modifier.fillMaxSize()) {
-                    LazyColumn(
-                        Modifier.weight(1f),
-                        contentPadding = PaddingValues(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        itemsIndexed(vm.cleanupGroups) { idx, group ->
-                            CleanupGroupCard(idx, group, vm, openDetail)
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        vm.cleanupLoading && vm.cleanupGroups.isEmpty() -> ShimmerList(thumb = thumbFor(vm.gridColumns))
+                        vm.cleanupGroups.isEmpty() -> NoteBlock("no duplicates found")
+                        else -> LazyColumn(
+                            contentPadding = PaddingValues(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            itemsIndexed(vm.cleanupGroups) { idx, group ->
+                                CleanupGroupCard(idx, group, vm, openDetail)
+                            }
                         }
                     }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(BottomBarHeight)
-                            .background(t.surface)
-                            .navigationBarsPadding()
-                            .padding(start = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(BottomBarHeight)
+                        .background(t.surface)
+                        .navigationBarsPadding()
+                        .padding(start = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "scanned ${vm.cleanupScanned} · ${vm.cleanupGroups.size} groups",
+                        color = t.muted,
+                        fontSize = 11.sp,
+                        fontFamily = AppFont,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 170.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    if (vm.cleanupSelected.isNotEmpty()) {
                         Text(
-                            "scanned ${vm.cleanupScanned} · ${vm.cleanupGroups.size} groups",
-                            color = t.muted,
-                            fontSize = 11.sp,
+                            "${vm.cleanupSelected.size} to delete",
+                            color = t.text,
+                            fontSize = 13.sp,
                             fontFamily = AppFont,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 170.dp),
                         )
-                        Spacer(Modifier.width(6.dp))
-                        if (vm.cleanupSelected.isNotEmpty()) {
-                            Text(
-                                "${vm.cleanupSelected.size} to delete",
-                                color = t.text,
-                                fontSize = 13.sp,
-                                fontFamily = AppFont,
+                        Spacer(Modifier.weight(1f))
+                        ToolIcon(onClick = { vm.clearCleanupSelection() }, desc = "clear selection") {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = null,
+                                tint = t.text,
+                                modifier = Modifier.size(20.dp),
                             )
-                            Spacer(Modifier.weight(1f))
-                            ToolIcon(onClick = { vm.clearCleanupSelection() }, desc = "clear selection") {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = null,
-                                    tint = t.text,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            ToolIcon(onClick = {
-                                vm.cleanupDeleteSelected { n ->
-                                    Toast.makeText(context, "deleted $n", Toast.LENGTH_SHORT).show()
-                                }
-                            }, desc = "delete selected") {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = null,
-                                    tint = t.danger,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        } else {
-                            ToolIcon(onClick = { showClean = true }, desc = "clean options") {
-                                Icon(
-                                    Icons.Default.Build,
-                                    contentDescription = null,
-                                    tint = t.text,
-                                    modifier = Modifier.size(21.dp),
-                                )
-                            }
-                            Spacer(Modifier.weight(1f))
                         }
-                        ViewControls(vm)
-                        Spacer(Modifier.width(6.dp))
+                        ToolIcon(onClick = {
+                            vm.cleanupDeleteSelected { n ->
+                                Toast.makeText(context, "deleted $n", Toast.LENGTH_SHORT).show()
+                            }
+                        }, desc = "delete selected") {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = t.danger,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    } else {
+                        ToolIcon(onClick = { showClean = true }, desc = "clean options") {
+                            Icon(
+                                Icons.Default.Build,
+                                contentDescription = null,
+                                tint = t.text,
+                                modifier = Modifier.size(21.dp),
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
                     }
+                    ViewControls(vm)
+                    Spacer(Modifier.width(6.dp))
                 }
             }
         }

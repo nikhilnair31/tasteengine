@@ -77,6 +77,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         // prompt bar belongs at the bottom with every other control
         BriefBody(
             brief = brief,
+            about = vm.briefAbout,
             loading = vm.briefLoading,
             openDetail = openDetail,
             onCopyPrompt = {
@@ -117,6 +118,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     .height(38.dp),
             )
             Spacer(Modifier.width(6.dp))
+            // ONE go action: typed idea -> brief about it, empty -> vault picks
             ToolIcon(active = vm.briefLoading, onClick = {
                 focus.clearFocus()
                 vm.runBrief(ask.trim())
@@ -127,13 +129,6 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     tint = if (vm.briefLoading) t.accentStrong else t.text,
                     modifier = Modifier.size(20.dp),
                 )
-            }
-            ToolIcon(active = false, onClick = {
-                focus.clearFocus()
-                ask = ""
-                vm.runBrief("")
-            }, desc = "suggest") {
-                BoltGlyph(t.text, Modifier.size(18.dp))
             }
             if (vm.briefError != null) {
                 ToolIcon(active = false, onClick = { vm.clearBrief(); ask = "" }, desc = "new") {
@@ -150,6 +145,7 @@ private fun promptOnly(brief: Brief?): String = brief?.buildPrompt ?: ""
 @Composable
 private fun BriefBody(
     brief: Brief?,
+    about: String,
     loading: Boolean,
     openDetail: (String) -> Unit,
     onCopyPrompt: () -> Unit,
@@ -158,17 +154,20 @@ private fun BriefBody(
     val t = LocalTaste.current
     when {
         brief == null && !loading -> NoteBlock(
-            "ask for an idea, or press suggest\n\nthe brief comes from what you already saved",
-            modifier = modifier.fillMaxWidth(),
+            "type an idea, or leave it empty and the vault picks one\n\nthe brief comes from what you already saved",
+            modifier = modifier.fillMaxSize(),
         )
-        brief == null -> Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            PulseText("mixing references…", t.accentStrong, Modifier.padding(top = 24.dp))
+        brief == null -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            PulseText(
+                if (about.isBlank()) "picking from your vault…" else "mixing references for “$about”…",
+                t.accentStrong,
+            )
         }
         else -> LazyColumn(
             modifier = modifier.fillMaxWidth(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
         ) {
-            item { BriefHead(brief) }
+            item { BriefHead(brief, about) }
             if (brief.themes.isNotEmpty()) {
                 item { BriefTitle("themes") }
                 items(brief.themes.size) { i ->
@@ -366,9 +365,16 @@ private fun BriefBody(
 }
 
 @Composable
-private fun BriefHead(brief: Brief) {
+private fun BriefHead(brief: Brief, about: String) {
     val t = LocalTaste.current
     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
+        if (about.isNotBlank()) {
+            Mark("asked · $about", color = t.muted)
+            Spacer(Modifier.height(6.dp))
+        } else {
+            Mark("picked from your vault", color = t.muted)
+            Spacer(Modifier.height(6.dp))
+        }
         if (brief.kind.isNotEmpty()) {
             Mark(brief.kind, color = t.accentStrong)
         }
