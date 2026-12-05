@@ -237,7 +237,7 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp),
+                    .height(38.dp),
             )
             Spacer(Modifier.width(6.dp))
             ToolIcon(active = showSheet || vm.activeFilterCount() > 0, onClick = { showSheet = true }, desc = "view and filters") {

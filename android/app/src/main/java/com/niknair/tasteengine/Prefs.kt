@@ -55,5 +55,14 @@ object Session {
         sp?.edit()?.remove("user")?.remove("pass")?.apply()
     }
 
+    // Section collapse is a global preference: collapse the explainer on one post
+    // and it stays collapsed everywhere until you open it again.
+    fun collapsed(section: String): Boolean =
+        sp?.getBoolean("collapse_" + section, false) ?: false
+
+    fun setCollapsed(section: String, value: Boolean) {
+        sp?.edit()?.putBoolean("collapse_" + section, value)?.apply()
+    }
+
     fun isConfigured(): Boolean = user.isNotEmpty() && pass.isNotEmpty() && serverUrl.isNotEmpty()
 }

@@ -70,6 +70,7 @@ import android.widget.Toast
 import com.niknair.tasteengine.net.Swatch
 import coil.compose.AsyncImage
 import com.niknair.tasteengine.LocalTaste
+import com.niknair.tasteengine.Session
 import com.niknair.tasteengine.AppFont
 import com.niknair.tasteengine.net.Api
 import com.niknair.tasteengine.net.Followup
@@ -83,6 +84,27 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** Section label plus a show/hide affordance; the state is remembered per section. */
+@Composable
+private fun CollapsibleHeader(label: String, open: Boolean, onToggle: () -> Unit) {
+    val t = LocalTaste.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onToggle() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionLabel(label)
+        Spacer(Modifier.weight(1f))
+        Text(
+            if (open) "hide" else "show",
+            color = t.muted,
+            fontSize = 10.sp,
+            fontFamily = AppFont,
+        )
+    }
+}
+
 @Composable
 fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (String) -> Unit) {
     val t = LocalTaste.current
@@ -146,32 +168,65 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                             .verticalScroll(rememberScrollState())
                             .padding(bottom = 24.dp),
                     ) {
-                        val hero = d.media.firstOrNull { it.kind == "image" } ?: d.media.firstOrNull()
-                        if (hero != null && hero.best.isNotEmpty()) {
+                        // every image in the post is swipeable right here; the
+                        // thumbnail strip below is now a shortcut, not the only way
+                        val shots = d.media.filter { it.kind == "image" && it.best.isNotEmpty() }
+                        if (shots.isNotEmpty()) {
+                            val pager = rememberPagerState(pageCount = { shots.size })
                             Box(
                                 Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp)
                                     .background(t.surface)
-                                    .border(1.dp, t.line, RoundedCornerShape(0.dp))
-                                    .clickable {
-                                        if (hero.isVideo) {
-                                            openUrl(context, d.card.url)
-                                        } else {
-                                            val idx = d.media.indexOfFirst { it.id == hero.id }
-                                            viewerIndex = if (idx >= 0) idx else 0
-                                        }
-                                    },
+                                    .border(1.dp, t.line, RoundedCornerShape(0.dp)),
                             ) {
-                                AsyncImage(
-                                    model = Api.mediaUrl(hero.file.ifEmpty { hero.best }),
-                                    contentDescription = d.card.title,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
+                                androidx.compose.foundation.pager.HorizontalPager(
+                                    state = pager,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { page ->
+                                    val m = shots[page]
+                                    AsyncImage(
+                                        model = Api.mediaUrl(m.file.ifEmpty { m.best }),
+                                        contentDescription = d.card.title,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f / m.aspect)
+                                            .clickable { viewerIndex = d.media.indexOfFirst { it.id == m.id } },
+                                    )
+                                }
+                                if (shots.size > 1) {
+                                    Text(
+                                        "${pager.currentPage + 1} / ${shots.size}",
+                                        color = Color(0xFFFDF6F6),
+                                        fontSize = 11.sp,
+                                        fontFamily = AppFont,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .background(Color(0xB3120A0D))
+                                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            val hero = d.media.firstOrNull()
+                            if (hero != null && hero.isVideo) {
+                                Box(
+                                    Modifier
                                         .fillMaxWidth()
-                                        .aspectRatio(1f / hero.aspect),
-                                )
-                                if (hero.isVideo) {
+                                        .padding(horizontal = 12.dp)
+                                        .background(t.surface)
+                                        .border(1.dp, t.line, RoundedCornerShape(0.dp))
+                                        .clickable { openUrl(context, d.card.url) },
+                                ) {
+                                    AsyncImage(
+                                        model = Api.mediaUrl(hero.best),
+                                        contentDescription = d.card.title,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f / hero.aspect),
+                                    )
                                     Box(
                                         Modifier
                                             .align(Alignment.Center)
@@ -274,9 +329,26 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                                 }
                             }
                             if (d.card.tags.isNotEmpty()) {
+                                var tagsOpen by remember { mutableStateOf(false) }
                                 Spacer(Modifier.height(16.dp))
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    items(d.card.tags) { tag -> SmallTag(tag) }
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { tagsOpen = !tagsOpen },
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    val shown = if (tagsOpen) d.card.tags else d.card.tags.take(3)
+                                    shown.forEach { tag -> SmallTag(tag) }
+                                    val hidden = d.card.tags.size - shown.size
+                                    if (hidden > 0 || tagsOpen) {
+                                        Text(
+                                            if (tagsOpen) "less" else "+$hidden",
+                                            color = t.muted,
+                                            fontSize = 11.sp,
+                                            fontFamily = AppFont,
+                                        )
+                                    }
                                 }
                             }
                             if (d.card.note.isNotBlank()) {
@@ -296,10 +368,14 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
 
                             // -------------------------------------------- explainer
                             Spacer(Modifier.height(18.dp))
-                            SectionLabel("explainer")
+                            var exOpen by remember { mutableStateOf(!Session.collapsed("explainer")) }
+                            CollapsibleHeader("explainer", exOpen) {
+                                exOpen = !exOpen
+                                Session.setCollapsed("explainer", !exOpen)
+                            }
                             Spacer(Modifier.height(8.dp))
                             val ex = d.explanation
-                            Panel {
+                            if (exOpen) Panel {
                                 Column {
                                     val palette = d.card.cover?.palette.orEmpty()
                                     if (palette.isNotEmpty()) {
@@ -339,9 +415,13 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                             // -------------------------------------------- followups
                             if (d.followups.isNotEmpty()) {
                                 Spacer(Modifier.height(20.dp))
-                                SectionLabel("follow-ups")
+                                var fuOpen by remember { mutableStateOf(!Session.collapsed("followups")) }
+                                CollapsibleHeader("follow-ups", fuOpen) {
+                                    fuOpen = !fuOpen
+                                    Session.setCollapsed("followups", !fuOpen)
+                                }
                                 Spacer(Modifier.height(8.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (fuOpen) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     d.followups.forEach { f ->
                                         FollowupRow(f) { openUrl(context, f.url) }
                                     }
@@ -366,9 +446,13 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                         // ------------------------------------------------ similar
                         if (d.similar.isNotEmpty()) {
                             Column(Modifier.padding(horizontal = 16.dp)) {
-                                SectionLabel("similar")
+                                var simOpen by remember { mutableStateOf(!Session.collapsed("similar")) }
+                                CollapsibleHeader("similar", simOpen) {
+                                    simOpen = !simOpen
+                                    Session.setCollapsed("similar", !simOpen)
+                                }
                                 Spacer(Modifier.height(8.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (simOpen) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     d.similar.chunked(2).forEach { pair ->
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             pair.forEach { s ->
@@ -390,15 +474,7 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                     Modifier
                         .fillMaxWidth()
                         .background(t.canvas)
-                        .navigationBarsPadding()
-                        .drawBehind {
-                            drawLine(
-                                color = t.line,
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, 0f),
-                                strokeWidth = 1.dp.toPx(),
-                            )
-                        },
+                        .navigationBarsPadding(),
                 ) {
                     DetailAction(onClick = {
                         // refreshItem polls explanation_status until the new
