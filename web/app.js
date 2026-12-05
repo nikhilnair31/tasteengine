@@ -4836,28 +4836,64 @@ function renderInspireGallery(jobs) {
 }
 
 function bindInspireControls() {
-  const sort = $("brief-sort");
-  const kind = $("brief-kind-filter");
-  const cols = $("brief-cols");
-  if (sort) {
-    sort.title = "sort: " + inspireSort;
-    sort.onclick = () => {
-      inspireSort = inspireSort === "newest" ? "oldest" : inspireSort === "oldest" ? "best" : "newest";
-      renderInspireGallery(galleryJobs);
+  const fbtn = $("brief-kind-filter");
+  const sbtn = $("brief-sort");
+  const cbtn = $("brief-cols");
+  const fpanel = $("brief-filter-panel");
+  const spanel = $("brief-sort-panel");
+  const setOpen = (panel, other, btn, otherBtn) => {
+    const open = panel.classList.toggle("hidden") === false;
+    other.classList.add("hidden");
+    btn.classList.toggle("active", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    otherBtn.classList.remove("active");
+    otherBtn.setAttribute("aria-expanded", "false");
+  };
+  if (fbtn && fpanel) {
+    fbtn.onclick = () => {
+      const kinds = [...new Set(galleryJobs.map((j) => String(j.kind || "").toLowerCase()).filter(Boolean))].sort();
+      const chips = ["", ...kinds].map((k) =>
+        `<button type="button" class="chip${k === inspireKind ? " active" : ""}" data-kind="${escAttr(k)}">${esc(k || "all")}</button>`
+      ).join("");
+      const host = $("brief-kind-chips");
+      if (host) host.innerHTML = chips;
+      if (host) host.querySelectorAll(".chip").forEach((c) => {
+        c.onclick = () => {
+          inspireKind = c.dataset.kind || "";
+          renderInspireGallery(galleryJobs);
+        };
+      });
+      setOpen(fpanel, spanel, fbtn, sbtn);
     };
   }
-  if (kind) {
-    const kinds = [...new Set(galleryJobs.map((j) => String(j.kind || "").toLowerCase()).filter(Boolean))];
-    kind.title = "kind: " + (inspireKind || "all");
-    kind.onclick = () => {
-      const next = ["", ...kinds];
-      inspireKind = next[(next.indexOf(inspireKind) + 1) % next.length];
-      renderInspireGallery(galleryJobs);
+  if (sbtn && spanel) {
+    sbtn.onclick = () => {
+      const opts = [["newest", "newest"], ["oldest", "oldest"], ["best", "best quality"], ["worst", "worst quality"]];
+      const host = $("brief-sort-chips");
+      if (host) {
+        host.innerHTML = opts.map(([v, label]) =>
+          `<button type="button" class="chip${v === inspireSort ? " active" : ""}" data-sort="${escAttr(v)}">${esc(label)}</button>`
+        ).join("");
+        host.querySelectorAll(".chip").forEach((c) => {
+          c.onclick = () => {
+            inspireSort = c.dataset.sort || "newest";
+            renderInspireGallery(galleryJobs);
+          };
+        });
+      }
+      setOpen(spanel, fpanel, sbtn, fbtn);
     };
   }
-  if (cols) {
-    cols.title = "columns: " + inspireCols;
-    cols.onclick = () => {
+  if (cbtn) {
+    const glyph = (cols) => cols >= 4
+      ? '<path fill="currentColor" stroke="none" d="M3 11V3h8v8zm0 10v-8h8v8zm10-10V3h8v8zm0 10v-8h8v8z"/>'
+      : cols === 3
+        ? '<path fill="currentColor" stroke="none" d="M3 11V3h7v8zm8 0V3h7v8zM3 21v-8h7v8zm8 0v-8h7v8z"/>'
+        : '<path fill="currentColor" stroke="none" d="M3 5h18v6H3zm0 8h18v6H3z"/>';
+    cbtn.title = "columns: " + inspireCols;
+    const ic = $("brief-cols-ic");
+    if (ic) ic.innerHTML = `<svg viewBox="0 0 24 24">${glyph(inspireCols)}</svg>`;
+    cbtn.onclick = () => {
       inspireCols = inspireCols === 4 ? 3 : inspireCols === 3 ? 2 : 4;
       renderInspireGallery(galleryJobs);
     };
@@ -4876,6 +4912,10 @@ async function loadInspireGallery() {
 
 async function openInspireJob(jobId) {
   if (!jobId) return;
+  ["brief-filter-panel", "brief-sort-panel"].forEach((id) => {
+    const el = $(id);
+    if (el) el.classList.add("hidden");
+  });
   try { history.pushState({ view: "inspire", job: jobId }, "", "/inspire"); } catch (_) {}
   const status = $("insp-status");
   if (status) {
