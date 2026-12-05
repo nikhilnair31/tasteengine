@@ -386,7 +386,7 @@ private fun BriefHead(brief: Brief, about: String) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (brief.kind.isNotEmpty()) {
-                MetaChip(brief.kind, t.accentStrong)
+                MetaChip(brief.kind, t.muted)
             }
             if (brief.slopScore >= 0) {
                 val band = brief.slopBand.lowercase()
@@ -398,6 +398,7 @@ private fun BriefHead(brief: Brief, about: String) {
                 MetaChip(
                     "quality ${brief.slopScore} · ${brief.slopBand}" + (if (brief.slopRepaired) " · fixed" else ""),
                     tint,
+                    filled = true,
                 )
             }
             if (about.isNotBlank()) {
@@ -429,12 +430,19 @@ private fun BriefHead(brief: Brief, about: String) {
 }
 
 @Composable
-private fun MetaChip(text: String, color: Color, modifier: Modifier = Modifier) {
-    val t = LocalTaste.current
+private fun MetaChip(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+) {
+    // One shape for background AND border, otherwise the fill paints a square
+    // box behind the rounded outline.
+    val shape = RoundedCornerShape(999.dp)
     Row(
         modifier
-            .background(t.surface2)
-            .border(1.dp, t.line, RoundedCornerShape(999.dp))
+            .background(if (filled) color.copy(alpha = 0.13f) else Color.Transparent, shape)
+            .border(1.dp, color.copy(alpha = if (filled) 0.45f else 0.22f), shape)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

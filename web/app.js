@@ -1276,8 +1276,8 @@ function setCleanupFilterBtnUI(open) {
   if (fbtn) fbtn.title = open ? "close cleanup filters" : "filter cleanup groups";
 }
 
-// The search-box slot swaps one shared button: #btn-inspire in the vault,
-// #btn-view-refresh in any full-page view (cleanup / follow-ups / trash).
+// The search-box slot shows a refresh button inside full-page views
+// (cleanup / follow-ups / trash); the vault's own search box stays plain.
 function setViewRefreshSlot(showRefresh) {
   const insp = $("btn-inspire");
   if (insp) insp.classList.toggle("hidden", !!showRefresh);
@@ -4576,15 +4576,24 @@ $("brief-q").addEventListener("keydown", (e) => {
     briefAsk();
   }
 });
-$("btn-inspire").addEventListener("click", (e) => {
-  e.preventDefault();
+// inspire is a first-class nav tab: opening it shows the gallery, never an
+// instant generation. Asking is an explicit act with the bar.
+const inspireTab = (e) => {
+  if (e) e.preventDefault();
   $("sort-menu").classList.add("hidden");
   $("filters").classList.add("collapsed");
   closeCleanupView();
-  $("settings").classList.add("hidden"); // bolt from settings: leave the shell first
+  closeFollowupsView();
+  closeTrashView();
+  $("settings").classList.add("hidden");
   openInspireView();
-  runInspire($("search-q").value.trim());
-});
+  resetInspirePreview();
+  $("inspire-results").classList.add("hidden");
+  const status = $("insp-status");
+  if (status) { status.className = "import-status"; status.textContent = ""; }
+};
+$("btn-inspire-nav").addEventListener("click", inspireTab);
+$("cmd-inspire").addEventListener("click", inspireTab);
 
 function runInspire(about, seedId = "", seedIds = []) {
   resetInspireControls();
@@ -5451,16 +5460,10 @@ function openExternalUrl(url) {
       closeOverlay();
     });
 
-    // Inspire: close overlay, run inspire in background
+    // Inspire: close overlay, open the tab (asking is a separate act)
     $("cmd-inspire").addEventListener("click", () => {
-      const q = $("cmd-search-q").value.trim();
-      $("search-q").value = q;
       closeOverlay();
-      $("sort-menu").classList.add("hidden");
-      $("filters").classList.add("collapsed");
-      closeCleanupView();
-      openInspireView();
-      runInspire(q);
+      inspireTab();
     });
 
     // Filters: toggle inline in the panel slot (don't close overlay)
