@@ -204,16 +204,6 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
                     fontFamily = AppFont,
                 )
                 Spacer(Modifier.weight(1f))
-                FlatButton("copy links", ghost = true, onClick = {
-                    val links = vm.grid.items.filter { it.id in selected }
-                        .map { it.url }.filter { it.isNotBlank() }
-                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                    cm?.setPrimaryClip(
-                        android.content.ClipData.newPlainText("taste engine", links.joinToString("\n")),
-                    )
-                    Toast.makeText(context, "${links.size} links copied", Toast.LENGTH_SHORT).show()
-                })
-                Spacer(Modifier.width(6.dp))
                 FlatButton("delete", danger = true, onClick = {
                     selected.forEach { vm.deleteItem(it) }
                     Toast.makeText(context, "${selected.size} deleted", Toast.LENGTH_SHORT).show()

@@ -1,8 +1,10 @@
 package com.niknair.tasteengine.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -59,6 +62,7 @@ import com.niknair.tasteengine.vm.VaultVm
  * Follow-ups use the same card grid as the posts tab: the saved image IS the card,
  * with a small scrim for the title. The done/dismiss actions sit on the card itself.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FollowupsScreen(
     vm: VaultVm,
@@ -69,6 +73,7 @@ fun FollowupsScreen(
     LaunchedEffect(Unit) { vm.loadFollowups() }
     var showFilter by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     Column(
         Modifier
@@ -101,13 +106,56 @@ fun FollowupsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         staggeredItems(vm.followups, key = { it.id }) { f ->
-                            FollowupTile(f, vm, openDetail)
+                            FollowupTile(
+                                f = f,
+                                selected = f.id in selected,
+                                onClick = {
+                                    if (selected.isEmpty()) {
+                                        if (f.itemId.isNotEmpty()) openDetail(f.itemId)
+                                    } else {
+                                        selected = if (f.id in selected) selected - f.id else selected + f.id
+                                    }
+                                },
+                                onLongPress = {
+                                    selected = if (f.id in selected) selected - f.id else selected + f.id
+                                },
+                                onDone = { vm.updateFollowup(f.id, "done") },
+                                onDismiss = { vm.updateFollowup(f.id, "dismissed") },
+                                onReopen = { vm.updateFollowup(f.id, "open") },
+                            )
                         }
                     }
                 }
             }
         }
-        Row(
+        if (selected.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(BottomBarHeight)
+                    .background(t.surface)
+                    .padding(start = 14.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${selected.size} selected",
+                    color = t.accentStrong,
+                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                )
+                Spacer(Modifier.weight(1f))
+                FlatButton("all", ghost = true, onClick = {
+                    selected = vm.followups.map { it.id }.toSet()
+                })
+                Spacer(Modifier.width(6.dp))
+                FlatButton("delete", danger = true, onClick = {
+                    selected.forEach { vm.updateFollowup(it, "dismissed") }
+                    selected = emptySet()
+                })
+                Spacer(Modifier.width(6.dp))
+                FlatButton("x", ghost = true, onClick = { selected = emptySet() })
+            }
+        } else Row(
             Modifier
                 .fillMaxWidth()
                 .height(BottomBarHeight)
@@ -256,14 +304,26 @@ private fun FollowupFilterSheet(
 }
 
 @Composable
-private fun FollowupTile(f: Followup, vm: VaultVm, openDetail: (String) -> Unit) {
+private fun FollowupTile(
+    f: Followup,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+    onDone: () -> Unit,
+    onDismiss: () -> Unit,
+    onReopen: () -> Unit,
+) {
     val t = LocalTaste.current
     Column(
         Modifier
             .fillMaxWidth()
             .background(t.surface)
-            .border(1.dp, t.line, RoundedCornerShape(0.dp))
-            .clickable { if (f.itemId.isNotEmpty()) openDetail(f.itemId) },
+            .border(
+                if (selected) 2.dp else 1.dp,
+                if (selected) t.accentStrong else t.line,
+                RoundedCornerShape(0.dp),
+            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongPress),
     ) {
         Box(
             Modifier
@@ -289,7 +349,6 @@ private fun FollowupTile(f: Followup, vm: VaultVm, openDetail: (String) -> Unit)
                     modifier = Modifier.padding(9.dp),
                 )
             }
-            // solid marks, no veil: the translucent chips read as a different app
             Box(
                 Modifier
                     .align(Alignment.TopStart)
@@ -299,50 +358,46 @@ private fun FollowupTile(f: Followup, vm: VaultVm, openDetail: (String) -> Unit)
             ) {
                 Mark(f.kind, color = t.accentStrong)
             }
-            Row(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (f.status == "open") {
-                    TileAction(Icons.Default.Done, "mark done", t.accentStrong) { vm.updateFollowup(f.id, "done") }
-                    TileAction(Icons.Default.Close, "dismiss", t.text) { vm.updateFollowup(f.id, "dismissed") }
-                } else {
-                    TileAction(Icons.Default.Refresh, "reopen", t.text) { vm.updateFollowup(f.id, "open") }
+            if (selected) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .background(t.accentStrong)
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                ) {
+                    Text("✓", color = Color(0xFF120A0D), fontSize = 11.sp, fontFamily = AppFont)
                 }
             }
         }
-        if (f.title.isNotBlank()) {
-            Text(
-                f.title.trim().take(90),
-                color = t.text,
-                fontSize = 11.sp,
-                fontFamily = AppFont,
-                lineHeight = 14.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
-            )
+        // full-width actions: 44dp tall, half the card each, real touch targets
+        Row(Modifier.fillMaxWidth().height(44.dp)) {
+            if (f.status == "open") {
+                TileAction(Icons.Default.Done, "mark done", t.accentStrong, onDone, Modifier.weight(1f))
+                Box(Modifier.width(1.dp).fillMaxHeight().background(t.line))
+                TileAction(Icons.Default.Close, "dismiss", t.muted, onDismiss, Modifier.weight(1f))
+            } else {
+                TileAction(Icons.Default.Refresh, "reopen", t.muted, onReopen, Modifier.fillMaxWidth())
+            }
         }
     }
 }
 
 @Composable
-private fun TileAction(icon: ImageVector, desc: String, tint: Color, onClick: () -> Unit) {
+private fun TileAction(
+    icon: ImageVector,
+    desc: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val t = LocalTaste.current
-    // solid, bordered like every other surface: the translucent veil read as a
-    // different app next to the flat cards
     Box(
-        Modifier
-            .size(30.dp)
-            .background(t.surface2, RoundedCornerShape(0.dp))
-            .border(1.dp, t.line, RoundedCornerShape(0.dp))
+        modifier
+            .fillMaxHeight()
+            .background(t.surface2)
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = desc, tint = tint, modifier = Modifier.size(15.dp))
+        Icon(icon, contentDescription = desc, tint = tint, modifier = Modifier.size(19.dp))
     }
 }
