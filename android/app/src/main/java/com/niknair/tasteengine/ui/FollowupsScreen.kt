@@ -160,7 +160,7 @@ fun FollowupsScreen(
                 .fillMaxWidth()
                 .height(BottomBarHeight)
                 .background(t.surface)
-                .padding(horizontal = 14.dp),
+                .padding(start = 14.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
