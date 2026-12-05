@@ -111,7 +111,7 @@ fun FollowupsScreen(
             Modifier
                 .fillMaxWidth()
                 .height(BottomBarHeight)
-                .background(t.canvas)
+                .background(t.surface)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -125,9 +125,6 @@ fun FollowupsScreen(
                 modifier = Modifier.widthIn(max = 130.dp),
             )
             Spacer(Modifier.width(6.dp))
-            ToolIcon(active = vm.followupStatus != "open", onClick = { showFilter = true }, desc = "followup filter") {
-                FunnelGlyph(if (vm.followupStatus != "open") t.accentStrong else t.text)
-            }
             Spacer(Modifier.weight(1f))
             ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "view and filters") {
                 HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
@@ -136,7 +133,51 @@ fun FollowupsScreen(
     }
 
     if (showSheet) {
-        ViewSheet(vm = vm, onDismiss = { showSheet = false }, onSettings = openSettings)
+        // follow-up status + kind live in the sheet now that the funnel is gone
+        val kinds = remember(vm.followups) {
+            vm.followups.groupingBy { it.kind }.eachCount().entries
+                .sortedByDescending { it.value }
+                .map { it.key to it.value }
+                .take(8)
+        }
+        ViewSheet(
+            vm = vm,
+            onDismiss = { showSheet = false },
+            onSettings = openSettings,
+            extra = {
+                SectionLabel("status")
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("open", "done", "dismissed").forEach { st ->
+                        Chip(st, active = vm.followupStatus == st, count = null) {
+                            showSheet = false
+                            vm.loadFollowups(st)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                SectionLabel("kind")
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Chip("all", active = vm.followupKind == "", count = null) {
+                        showSheet = false
+                        vm.loadFollowups(vm.followupStatus, "")
+                    }
+                    kinds.forEach { (k, n) ->
+                        Chip(k, active = vm.followupKind == k, count = n) {
+                            showSheet = false
+                            vm.loadFollowups(vm.followupStatus, if (vm.followupKind == k) "" else k)
+                        }
+                    }
+                }
+            },
+        )
     }
 
     if (showFilter) {

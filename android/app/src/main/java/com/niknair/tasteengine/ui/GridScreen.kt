@@ -287,6 +287,7 @@ fun ViewSheet(
     onDismiss: () -> Unit,
     onNewSave: (() -> Unit)? = null,
     onSettings: () -> Unit = {},
+    extra: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTaste.current
     var filtersOpen by remember { mutableStateOf(false) }
@@ -318,6 +319,11 @@ fun ViewSheet(
                     onDismiss()
                     onSettings()
                 })
+            }
+
+            if (extra != null) {
+                Spacer(Modifier.height(14.dp))
+                extra()
             }
 
             Spacer(Modifier.height(14.dp))
