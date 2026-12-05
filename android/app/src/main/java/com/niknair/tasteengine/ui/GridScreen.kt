@@ -282,7 +282,12 @@ private val sortOptions = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit, onSettings: () -> Unit) {
+fun ViewSheet(
+    vm: VaultVm,
+    onDismiss: () -> Unit,
+    onNewSave: (() -> Unit)? = null,
+    onSettings: () -> Unit = {},
+) {
     val t = LocalTaste.current
     var filtersOpen by remember { mutableStateOf(false) }
     ModalBottomSheet(
@@ -418,7 +423,6 @@ private fun activeFilters(vm: VaultVm): List<Pair<String, Int>> = buildList {
 }
 
 /** Card mirrors the website: the media (or the post text) IS the card — no title strip. */
-@Composable
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VaultCard(
