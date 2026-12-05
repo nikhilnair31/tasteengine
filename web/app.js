@@ -4776,9 +4776,9 @@ function renderInspireGallery(jobs) {
         const thumb = j.thumb ? `<img src="${escAttr(j.thumb)}" alt="" loading="lazy">` : `<div class="inspire-gallery-blank"></div>`;
         return `<button type="button" class="inspire-gallery-card" data-job="${escAttr(j.job_id)}">
           ${thumb}
-          <span class="gc-title">${esc(j.title || "untitled brief")}</span>
+          <span class="gc-title">${esc(j.title || j.about || "untitled brief")}</span>
           <span class="gc-meta">${esc(j.about || j.kind || "")}</span>
-          <span class="gc-foot"><span class="brief-chip quality ${escAttr(band)}">${score != null ? score + " · " + esc(band) : "quality ?"}</span><span class="gc-when">${esc(when)}</span></span>
+          <span class="gc-foot">${score != null ? `<span class="brief-chip quality ${escAttr(band)}">${score} · ${esc(band)}</span>` : "<span></span>"}<span class="gc-when">${esc(when)}</span></span>
         </button>`;
       }).join("")}
     </div>`;
