@@ -106,7 +106,7 @@ fun FollowupsScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .height(BottomBarHeight)
-                .background(t.surface)
+                .background(t.canvas)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -192,7 +192,8 @@ private fun FollowupFilterSheet(
                 Chip("all", active = currentKind == "", count = null) {
                     onPickKind("")
                 }
-                kinds.forEach { (k, n) ->
+                // two rows max, strongest kinds first
+                kinds.take(8).forEach { (k, n) ->
                     Chip(k, active = currentKind == k, count = n) {
                         onPickKind(if (currentKind == k) "" else k)
                     }
@@ -239,17 +240,18 @@ private fun FollowupTile(f: Followup, vm: VaultVm, openDetail: (String) -> Unit)
             Box(
                 Modifier
                     .align(Alignment.TopStart)
-                    .background(Color(0xB3120A0D))
+                    .background(t.surface, RoundedCornerShape(0.dp))
+                    .border(1.dp, t.line, RoundedCornerShape(0.dp))
                     .padding(horizontal = 5.dp, vertical = 3.dp),
             ) {
-                Mark(f.kind, color = Color(0xFFFDF6F6))
+                Mark(f.kind, color = t.text)
             }
             Row(Modifier.align(Alignment.TopEnd)) {
                 if (f.status == "open") {
                     TileAction(Icons.Default.Done, "mark done", t.ok) { vm.updateFollowup(f.id, "done") }
-                    TileAction(Icons.Default.Close, "dismiss", Color(0xFFFDF6F6)) { vm.updateFollowup(f.id, "dismissed") }
+                    TileAction(Icons.Default.Close, "dismiss", t.text) { vm.updateFollowup(f.id, "dismissed") }
                 } else {
-                    TileAction(Icons.Default.Refresh, "reopen", Color(0xFFFDF6F6)) { vm.updateFollowup(f.id, "open") }
+                    TileAction(Icons.Default.Refresh, "reopen", t.text) { vm.updateFollowup(f.id, "open") }
                 }
             }
         }
@@ -258,10 +260,14 @@ private fun FollowupTile(f: Followup, vm: VaultVm, openDetail: (String) -> Unit)
 
 @Composable
 private fun TileAction(icon: ImageVector, desc: String, tint: Color, onClick: () -> Unit) {
+    val t = LocalTaste.current
+    // solid, bordered like every other surface: the translucent veil read as a
+    // different app next to the flat cards
     Box(
         Modifier
             .size(30.dp)
-            .background(Color(0x99120A0D))
+            .background(t.surface2, RoundedCornerShape(0.dp))
+            .border(1.dp, t.line, RoundedCornerShape(0.dp))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {

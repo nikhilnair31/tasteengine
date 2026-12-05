@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -609,12 +610,27 @@ fun ExternalGlyph(color: Color, modifier: Modifier = Modifier) {
 
 /** Full-screen page header: back arrow plus a section label. Draws its own hairline. */
 @Composable
-fun PageHeader(title: String, onBack: () -> Unit, trailing: @Composable (() -> Unit)? = null) {
+fun PageHeader(
+    title: String,
+    onBack: () -> Unit,
+    trailing: @Composable (() -> Unit)? = null,
+    field: Boolean = true,
+) {
     val t = LocalTaste.current
     Row(
         Modifier
             .fillMaxWidth()
-            .background(t.field)
+            .background(if (field) t.field else t.canvas)
+            .then(
+                if (field) Modifier else Modifier.drawBehind {
+                    drawLine(
+                        color = t.lineSoft,
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                },
+            )
             .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

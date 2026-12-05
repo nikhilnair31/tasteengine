@@ -83,7 +83,7 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
             .background(t.field)
             .statusBarsPadding(),
     ) {
-        PageHeader("cleanup", onBack)
+        PageHeader("cleanup", onBack, field = false)
 
         PullToRefreshBox(
             isRefreshing = vm.cleanupLoading && vm.cleanupGroups.isNotEmpty(),

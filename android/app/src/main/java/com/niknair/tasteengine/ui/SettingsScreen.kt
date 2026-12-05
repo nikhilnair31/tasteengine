@@ -63,7 +63,7 @@ fun SettingsScreen(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        PageHeader("settings", onBack)
+        PageHeader("settings", onBack, field = false)
         Column(
             Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -160,7 +160,7 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(28.dp))
             Text(
-                "taste engine android · v0.9.3",
+                "taste engine android · v0.10.0",
                 color = t.muted,
                 fontSize = 11.sp,
                 fontFamily = AppFont,

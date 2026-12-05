@@ -94,7 +94,8 @@ class MainActivity : ComponentActivity() {
                             TasteBottomBar(
                                 current = tab,
                                 onSelect = { tab = it },
-                                hairline = tab != AppTab.POSTS,
+                                // followups draw their own toolbar; a second hairline stacked a grey seam above the tab bar
+                                hairline = tab == AppTab.INSPIRE || tab == AppTab.POSTS,
                             )
                         }
                         is Screen.Detail -> DetailScreen(

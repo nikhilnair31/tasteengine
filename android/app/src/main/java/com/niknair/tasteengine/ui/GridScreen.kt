@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -227,7 +228,7 @@ private val sortOptions = listOf(
     "oldest" to "oldest",
     "alpha_asc" to "a → z",
     "alpha_desc" to "z → a",
-    "frequent" to "most opened",
+    "frequent" to "opened",
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -284,9 +285,12 @@ private fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit,
                 }
             }
             Spacer(Modifier.height(6.dp))
-            FlowRow(
+            // one line, scrolls sideways: six chips wrapped to three rows before
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 sortOptions.forEach { (value, label) ->
                     Chip(label, active = vm.grid.sort == value, count = null) { vm.setSort(value) }
