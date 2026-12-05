@@ -2966,13 +2966,14 @@ body.rail-hover #detail {
 .inspire-gallery-card .gc-when { font-size: .62rem; color: color-mix(in srgb, var(--text) 55%, transparent); font-variant-numeric: tabular-nums; }
 
 /* no generated image: no picture box, the card is just type */
-.inspire-gallery-card.text-only { padding-top: 10px; }
+.inspire-gallery-card.text-only { padding-top: 10px; background: rgba(0, 0, 0, .20); }
 .inspire-gallery-card.text-only .gc-title { padding-top: 0; font-size: .9rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .inspire-gallery-card.text-only .gc-foot { padding-top: 8px; }
 .inspire-gallery .brief-section-title { color: color-mix(in srgb, var(--text) 78%, transparent); }
 
 /* Inspire tab: it owns the screen, so no second search box, no floating close,
    no rounded edges — Taste Engine is a sharp-cornered surface. */
+#main.inspire-open #toolbar { display: none !important; }
 #main.inspire-open .searchbox { display: none !important; }
 .inspire-gallery { padding: 6px 24px 48px; }
 .inspire-results { padding: 0 24px; }
