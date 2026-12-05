@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -132,9 +133,11 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             modifier = Modifier.weight(1f),
         )
 
+        if (brief == null && vm.briefError == null) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .height(BottomBarHeight)
                 .background(t.surface)
                 .padding(start = 10.dp, end = 10.dp),
@@ -161,16 +164,11 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            if (brief == null && vm.briefError == null) {
-                // the posts tab's furniture: one search, one hamburger
-                ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {
-                    HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
-                }
-            } else {
-                ToolIcon(active = false, onClick = { vm.clearBrief(); ask = "" }, desc = "back to briefs") {
-                    Text("x", color = t.muted, fontSize = 14.sp, fontFamily = AppFont)
-                }
+            // the posts tab's furniture: one search, one hamburger
+            ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {
+                HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
             }
+        }
         }
     }
 
