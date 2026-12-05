@@ -21,6 +21,7 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | Browser extensions | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
 | Android app | `android/` | `./gradlew :app:assembleDebug` |
 | CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` |
+| Slop score | `backend/src/slop/` | `POST /api/slop` with raw HTML |
 
 Every piece talks to the one backend with HTTP Basic (`TV_USER` / `TV_PASS`) or a
 bearer token from `te token create`.
@@ -293,13 +294,27 @@ port, so one URL serves the app and the agent:
 
 20 tools: `save_url`, `save_text`, `search_vault`, `browse_vault`,
 `retrieve_vault_context`, `get_vault_images`, `get_item`, `similar_items`,
-`explain_item`, `vault_meta`, `list_followups`, `delete_item`, `brief`,
-`color_words`, `inspire`, `inspire_status`, `inspire_styles`, `list_groups`,
+`explain_item`, `vault_meta`, `list_followups`, `delete_item`, `inspire`,
+`inspire_status`, `inspire_styles`, `brief`, `brief_status`, `list_groups`,
 `random_group`, `get_group`.
 
 `browse_vault` answers with one numbered contact sheet instead of N image
 round trips. Tools and REST routes share one code path, so search results never
 disagree.
+
+## Slop score
+
+`POST /api/slop` with a page's HTML as the request body returns `score` (0–100,
+lower is better), `band` (`human-looking`, `mild`, `obvious`, `template`) and
+every rule that fired by name. The rules follow the named AI-slop dimensions
+published with Contra Labs' Frontier Design Benchmark — all-caps eyebrows above
+headings, an italic word in the headline, a blurred hero glow, an arrow on every
+link, gradient headline text, pill buttons, frosted glass, violet-to-blue
+palettes, filler copy, and so on. Fifteen rules, weighted; the score is the
+fired weight as a percentage of the total. Pure function, no model call.
+
+The endpoint exists and is tested, but no client surfaces it yet: see
+[`docs/feature-parity.md`](docs/feature-parity.md).
 
 ## Documentation
 
@@ -307,6 +322,8 @@ disagree.
 - [`docs/mcp.md`](docs/mcp.md): the MCP tools and their schema rules.
 - [`docs/design-language.md`](docs/design-language.md): palette, surfaces,
   dither rules.
+- [`docs/feature-parity.md`](docs/feature-parity.md): what web, Android, API,
+  MCP, CLI and the extension each actually do, and the real gaps.
 - `backend/models/README.md`: the two ONNX files and how to build them.
 
 ## License

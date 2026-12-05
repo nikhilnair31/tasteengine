@@ -69,6 +69,46 @@ the route reads it.
 | POST | `/api/inspire/preview` | start preview image generation |
 | GET | `/api/inspire/preview/{job_id}` | poll preview |
 | GET | `/api/inspire/{job_id}/export` | self-contained HTML export |
+| GET | `/api/inspire/{job_id}/brief.md` | brief as markdown |
+| GET | `/api/inspire/{job_id}/design.md` | brief as a VoltAgent-style `DESIGN.md` |
+
+## Slop score (AI-made design features)
+
+Pure function over markup, no model call. Body is the raw HTML string.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/slop` | `{score: 0..100, band, fired: [{id,label,weight}], rules}` |
+
+Fifteen weighted rules from the named AI-slop dimensions published with Contra
+Labs' Frontier Design Benchmark. Bands: 0–10 `human-looking`, 11–30 `mild`,
+31–60 `obvious`, 61+ `template`. The benchmark's own detector reads hundreds of
+features in 18 dimensions; this is a local, auditable subset — the value is that
+each fired rule is named, so a generated page can be fixed rather than only
+judged.
+
+## Scoring (shared with Trawl)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/score?text=` | TF-IDF taste score against `data/taste.json` |
+| GET | `/api/resolve?url=` | X post resolver used by Trawl |
+
+Note on `/api/score`: the deployed TF-IDF model is circular in-sample. Honest
+leave-one-out AUC measured 0.4274 (worse than chance), so treat this score as a
+lookup, not as a measure of taste. See `scripts/taste_benchmark_report.md`.
+
+## Sources, gates and tokens
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/sources` | per-source counts and cooldown state |
+| GET | `/api/sources/gates` | ingest gate state per source |
+| POST | `/api/sources/{source}/pause` | pause pulling that source |
+| POST | `/api/sources/{source}/resume` | resume |
+| POST | `/api/sources/{source}/report` | report a failure/block |
+| GET | `/api/tokens` / POST | list / create bearer tokens |
+| DELETE | `/api/tokens/{id}` | revoke |
 
 ## Groups (similarity clusters)
 
