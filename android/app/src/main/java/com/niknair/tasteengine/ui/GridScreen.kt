@@ -357,6 +357,42 @@ fun ViewSheet(
     }
 }
 
+/** Bare grid-columns sheet, for screens that only need the density menu. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GridMenuSheet(vm: VaultVm, onDismiss: () -> Unit, extra: (@Composable () -> Unit)? = null) {
+    val t = LocalTaste.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = t.surface,
+        dragHandle = null,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 30.dp),
+        ) {
+            SectionLabel("grid")
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(1, 2, 3, 4).forEach { n ->
+                    Chip("$n col", active = vm.gridColumns == n, count = null) {
+                        vm.changeGridColumns(n)
+                        onDismiss()
+                    }
+                }
+            }
+            if (extra != null) {
+                Spacer(Modifier.height(16.dp))
+                extra()
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FilterGroup(

@@ -59,6 +59,7 @@ fun TrashScreen(vm: VaultVm, onBack: () -> Unit) {
     var destroyTarget by remember { mutableStateOf<ItemCard?>(null) }
     var showPurge by remember { mutableStateOf(false) }
     var showRestoreAll by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.loadTrash() }
 
     Column(
@@ -121,7 +122,7 @@ fun TrashScreen(vm: VaultVm, onBack: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 150.dp),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.weight(1f))
             ToolIcon(onClick = { showRestoreAll = true }, desc = "restore all") {
                 Icon(
                     Icons.Default.Refresh,
@@ -138,11 +139,15 @@ fun TrashScreen(vm: VaultVm, onBack: () -> Unit) {
                     modifier = Modifier.size(21.dp),
                 )
             }
-            Spacer(Modifier.weight(1f))
-            ViewControls(vm)
+            ToolIcon(active = showMenu, onClick = { showMenu = true }, desc = "view and grid") {
+                HamburgerGlyph(if (showMenu) t.accentStrong else t.text)
+            }
         }
     }
 
+    if (showMenu) {
+        GridMenuSheet(vm = vm, onDismiss = { showMenu = false })
+    }
     if (destroyTarget != null) {
         AlertDialog(
             onDismissRequest = { destroyTarget = null },

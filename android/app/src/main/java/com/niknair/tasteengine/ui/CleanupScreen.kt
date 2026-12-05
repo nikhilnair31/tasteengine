@@ -26,16 +26,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,7 +71,7 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
     val t = LocalTaste.current
     val context = LocalContext.current
     var autoChannel by remember { mutableStateOf<String?>(null) }
-    var showClean by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.loadCleanup() }
 
     Column(
@@ -131,6 +128,7 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
                         modifier = Modifier.widthIn(max = 170.dp),
                     )
                     Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.weight(1f))
                     if (vm.cleanupSelected.isNotEmpty()) {
                         Text(
                             "${vm.cleanupSelected.size} to delete",
@@ -138,7 +136,7 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
                             fontSize = 13.sp,
                             fontFamily = AppFont,
                         )
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.width(6.dp))
                         ToolIcon(onClick = { vm.clearCleanupSelection() }, desc = "clear selection") {
                             Icon(
                                 Icons.Default.Close,
@@ -159,19 +157,10 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
                                 modifier = Modifier.size(20.dp),
                             )
                         }
-                    } else {
-                        ToolIcon(onClick = { showClean = true }, desc = "clean options") {
-                            Icon(
-                                Icons.Default.Build,
-                                contentDescription = null,
-                                tint = t.text,
-                                modifier = Modifier.size(21.dp),
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
                     }
-                    ViewControls(vm)
-                    Spacer(Modifier.width(6.dp))
+                    ToolIcon(active = showMenu, onClick = { showMenu = true }, desc = "view and clean options") {
+                        HamburgerGlyph(if (showMenu) t.accentStrong else t.text)
+                    }
                 }
             }
         }
@@ -208,49 +197,33 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
         )
     }
 
-    if (showClean) {
-        CleanSheet(
-            onDismiss = { showClean = false },
-            onPick = { ch ->
-                showClean = false
-                autoChannel = ch
+    if (showMenu) {
+        GridMenuSheet(
+            vm = vm,
+            onDismiss = { showMenu = false },
+            extra = {
+                SectionLabel("clean duplicates")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "keeps the best post in each matching group, moves the rest to trash",
+                    color = t.muted,
+                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                )
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    channelLabels.forEach { (value, label) ->
+                        Chip(label, active = false, count = null) {
+                            showMenu = false
+                            autoChannel = value
+                        }
+                    }
+                }
             },
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun CleanSheet(onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    val t = LocalTaste.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = t.surface,
-        dragHandle = null,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 30.dp),
-        ) {
-            SectionLabel("clean duplicates")
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "keeps the best post in each matching group, moves the rest to trash",
-                color = t.muted,
-                fontSize = 12.sp,
-                fontFamily = AppFont,
-            )
-            Spacer(Modifier.height(14.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                channelLabels.forEach { (value, label) ->
-                    Chip(label, active = false, count = null) { onPick(value) }
-                }
-            }
-        }
     }
 }
 
