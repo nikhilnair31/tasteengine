@@ -101,14 +101,20 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 .padding(start = 10.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TasteField(
+            SearchRow(
                 value = ask,
                 onValueChange = { ask = it },
-                placeholder = "an idea, a project — or leave it empty",
+                placeholder = "an idea, a project — or nothing",
+                focused = false,
+                onFocusChange = { },
+                onSubmit = {
+                    focus.clearFocus()
+                    vm.runBrief(ask.trim())
+                },
+                onClear = { ask = "" },
                 modifier = Modifier
                     .weight(1f)
                     .height(38.dp),
-                singleLine = true,
             )
             Spacer(Modifier.width(6.dp))
             ToolIcon(active = vm.briefLoading, onClick = {

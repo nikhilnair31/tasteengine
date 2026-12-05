@@ -148,7 +148,12 @@ fun FollowupsScreen(
                     selected = vm.followups.map { it.id }.toSet()
                 })
                 Spacer(Modifier.width(6.dp))
-                FlatButton("delete", danger = true, onClick = {
+                FlatButton("✓", danger = false, onClick = {
+                    selected.forEach { vm.updateFollowup(it, "done") }
+                    selected = emptySet()
+                })
+                Spacer(Modifier.width(6.dp))
+                FlatButton("✕", danger = false, onClick = {
                     selected.forEach { vm.updateFollowup(it, "dismissed") }
                     selected = emptySet()
                 })
@@ -319,7 +324,7 @@ private fun FollowupTile(
             .fillMaxWidth()
             .background(t.surface)
             .border(
-                if (selected) 2.dp else 1.dp,
+                if (selected) 1.5.dp else 1.dp,
                 if (selected) t.accentStrong else t.line,
                 RoundedCornerShape(0.dp),
             )
@@ -361,12 +366,9 @@ private fun FollowupTile(
             if (selected) {
                 Box(
                     Modifier
-                        .align(Alignment.TopEnd)
-                        .background(t.accentStrong)
-                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                ) {
-                    Text("✓", color = Color(0xFF120A0D), fontSize = 11.sp, fontFamily = AppFont)
-                }
+                        .matchParentSize()
+                        .background(t.accentStrong.copy(alpha = 0.28f)),
+                )
             }
         }
         // full-width actions: 44dp tall, half the card each, real touch targets

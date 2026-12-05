@@ -331,22 +331,27 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                             if (d.card.tags.isNotEmpty()) {
                                 var tagsOpen by remember { mutableStateOf(false) }
                                 Spacer(Modifier.height(16.dp))
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable { tagsOpen = !tagsOpen },
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    val shown = if (tagsOpen) d.card.tags else d.card.tags.take(3)
-                                    shown.forEach { tag -> SmallTag(tag) }
-                                    val hidden = d.card.tags.size - shown.size
-                                    if (hidden > 0 || tagsOpen) {
+                                // stays one row and scrolls sideways; expanding used to
+                                // wrap into a fat block and shove the layout around
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    LazyRow(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        val shown =
+                                            if (tagsOpen) d.card.tags else d.card.tags.take(3)
+                                        items(shown) { tag -> SmallTag(tag) }
+                                    }
+                                    if (d.card.tags.size > 3) {
+                                        Spacer(Modifier.width(6.dp))
                                         Text(
-                                            if (tagsOpen) "less" else "+$hidden",
+                                            if (tagsOpen) "less" else "+" + (d.card.tags.size - 3),
                                             color = t.muted,
                                             fontSize = 11.sp,
                                             fontFamily = AppFont,
+                                            modifier = Modifier
+                                                .clickable { tagsOpen = !tagsOpen }
+                                                .padding(horizontal = 4.dp, vertical = 2.dp),
                                         )
                                     }
                                 }

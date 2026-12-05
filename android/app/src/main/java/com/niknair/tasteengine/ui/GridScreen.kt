@@ -437,7 +437,7 @@ fun VaultCard(
         Modifier
             .fillMaxWidth()
             .background(t.surface)
-            .border(if (selected) 2.dp else 1.dp, if (selected) t.accentStrong else t.line, RoundedCornerShape(0.dp))
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) t.accentStrong else t.line, RoundedCornerShape(0.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongPress),
     ) {
         Box(
@@ -517,14 +517,12 @@ fun VaultCard(
                 }
             }
             if (selected) {
+                // a wash over the card, the way the website marks a selection
                 Box(
                     Modifier
-                        .align(Alignment.TopEnd)
-                        .background(t.accentStrong)
-                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                ) {
-                    Text("✓", color = Color(0xFF120A0D), fontSize = 11.sp, fontFamily = AppFont)
-                }
+                        .matchParentSize()
+                        .background(t.accentStrong.copy(alpha = 0.28f)),
+                )
             }
         }
     }
