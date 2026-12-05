@@ -4788,7 +4788,8 @@ function renderInspireGallery(jobs) {
         const thumb = j.thumb
           ? `<img class="gc-img"${aspect} src="${escHtmlAttr(mediaUrl(j.thumb))}" alt="" decoding="async" onerror="const c=this.closest('.inspire-gallery-card');this.remove();c&&c.classList.add('text-only')">`
           : "";
-        const title = String(j.title || j.about || "").trim();
+        const rawTitle = String(j.title || "").trim();
+        const title = (/^untitled( brief)?$/i.test(rawTitle) ? "" : rawTitle) || String(j.about || "").trim();
         return `<button type="button" class="inspire-gallery-card${thumb ? "" : " text-only"}" data-job="${escAttr(j.job_id)}">
           ${thumb}
           <span class="gc-body">

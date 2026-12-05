@@ -1802,7 +1802,7 @@ async fn font_lookup_route(
     }
     let target = family.trim().to_lowercase();
     let fr = std::env::var("FR_BASE").unwrap_or_else(|_| "http://172.17.0.1:8035".to_string());
-    let url = format!("{fr}/api/search?n=60&q={}", urlencode(&family));
+    let url = format!("{fr}/api/search?n=30&q={}", urlencode(&family));
     let body = tokio::task::spawn_blocking(move || {
         match ureq::get(&url).timeout(std::time::Duration::from_secs(12)).call() {
             Ok(r) => r.into_string().ok(),
