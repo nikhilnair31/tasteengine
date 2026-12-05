@@ -2902,3 +2902,11 @@ body.rail-hover #detail {
    The dither veil never animated — it lands in one frame and stays put. */
 #detail.is-opening .detail-card,
 #detail.is-closing .detail-card { animation: none !important; }
+
+/* quality read on a generated brief: named slop tells, lower is better */
+.inspire-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.brief-slop {
+  font-size: 10px; letter-spacing: 0.6px; text-transform: uppercase;
+  color: var(--accent-strong); border: 1px solid var(--line-strong);
+  padding: 2px 6px; white-space: nowrap;
+}

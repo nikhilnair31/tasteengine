@@ -21,19 +21,21 @@ code on 2026-12-05, not against intentions.
 | Save a link | yes | yes (share sheet) | yes | `save_url` | `save` | yes |
 | Save text / quick note | yes | yes | yes | `save_text` | — | yes (selection) |
 | Upload image / file | yes | yes | yes | — | — | yes (private images) |
-| Attach a note to an item | yes | — | yes | — | — | — |
-| Edit tags | yes | — | yes | — | — | — |
+| Attach a note to an item | yes | — | yes | `attach_note` | `note` | — |
+| Edit tags | yes | — | yes | `set_tags` | `tags` | — |
 | Browse grid, filters, sort | yes | yes | yes | `browse_vault` | `ls` | — |
 | Search (keyword + CLIP) | yes | yes | yes | `search_vault` | `search` | — |
-| Item detail + similar | yes | yes | yes | `get_item`, `similar_items` | — | — |
-| Regenerate explainer | yes (`refresh`) | yes (`refresh`) | yes (both) | `explain_item` | — | — |
-| Delete item (to trash) | yes | yes | yes | `delete_item` | — | — |
-| Trash: list / restore / destroy / purge | yes | yes | yes | — | — | — |
-| Cleanup: groups / delete selection | yes | yes | yes | — | — | — |
+| Item detail + similar | yes | yes | yes | `get_item`, `similar_items` | `detail` | — |
+| Regenerate explainer | yes (`refresh`) | yes (`refresh`) | yes (both) | `explain_item` | `explain`, `refresh` | — |
+| Delete item (to trash) | yes | yes | yes | `delete_item` | `delete` | — |
+| Trash: list / restore / destroy / purge | yes | yes | yes | `trash_restore`, `trash_destroy` | `trash` | — |
+| Cleanup: groups / delete selection | yes | yes | yes | `cleanup_delete` | `cleanup` | — |
 | Follow-ups: list | yes | yes | yes | `list_followups` | — | — |
-| Follow-ups: set status | yes | yes | yes | — | — | — |
+| Follow-ups: set status | yes | yes | yes | `set_followup_status` | `followup` | — |
 | Groups / clusters | yes | — | yes | `list_groups`, `get_group`, `random_group` | — | — |
-| Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status` | — | — |
+| Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status`, `brief`, `brief_status` | `inspire`, `brief` | — |
+| Slop gate on a generated brief | yes | yes | yes (in job result) | — | `brief` output | — |
+| Slop score for arbitrary markup | — | — | yes (`POST /api/slop`) | `slop_score` | `slop` | — |
 | Follow-up → wiki page | yes | — | yes | — | — | — |
 | View-panel settings (density) | yes (px slider) | yes (1–4 columns) | yes (`/api/settings`) | — | — | — |
 | Bulk CSV import | yes | — | yes | — | — | — |
@@ -42,28 +44,41 @@ code on 2026-12-05, not against intentions.
 | Preview image for a brief | yes | — | yes | — | — | — |
 | Export brief as standalone HTML | yes | — | yes | — | — | — |
 | Export `DESIGN.md` / `brief.md` | yes | — | yes | — | — | — |
-| Slop score for arbitrary HTML | — | — | yes (`POST /api/slop`) | — | — | — |
 
-## Real gaps, in order of pain
+## Slop gate in inspire
 
-1. **Slop score has no client.** `POST /api/slop` works (15 named rules,
-   weighted 0–100) and nothing calls it: not the SPA, not Android, not MCP, not
-   the CLI. The inspire export is the obvious input, and the honest first step
-   is to score every generated brief and show the fired rule names.
-2. **MCP is read-mostly.** No note attach, tag edit, follow-up status write,
-   trash ops, cleanup ops, preview/export/`DESIGN.md`, or slop. An agent can
-   save and search, then cannot clean up after itself.
-3. **Android lacks groups and CSV import**, both web/API features. It also has
-   no tag editing, no note attach, no preview/export, and settings live in local
-   prefs instead of `/api/settings`.
-4. **CLI is a thin client.** `ls`, `search`, `save`, `sources`, `gates`,
-   `origin`, `token`. No detail, delete, explain, refresh, trash, cleanup, or
-   import — the day-to-day operations still need curl or the SPA.
-5. **Web keeps the two-button inspire bar** (`brief-go` + `brief-suggest`) that
-   the Android app just merged into one action. The same confusion exists on
+A brief is scored with `slop::score_brief` right after generation: palette,
+surface language, filler copy, emoji, all-caps eyebrows, prompt depth, and any
+markup inside the prompt. A score of 31 or worse (`obvious`) triggers one rewrite
+pass carrying the fired rule labels; the lower-scoring brief wins. The job result
+carries `slop: {score, band, fired[], repaired?}`, rendered by the website and
+the Android app as `quality N/100 · band`. Scoring is a pure function, no model
+call.
+
+## Remaining gaps, in order of pain
+
+1. **Android lacks groups and CSV import**, both web/API features. It also has
+   no tag editing, no note attach, and no preview/export/`DESIGN.md`.
+2. **Web still has the two-button inspire bar** (`brief-go` + `brief-suggest`)
+   that the Android app merged into one action. The same confusion exists on
    desktop.
-6. **`docs/api.md` omitted** `/api/slop`, `/api/score`, `/api/resolve`,
-   `/api/sources*`, `/api/tokens*`, and the `.md` exports. Fixed with this doc.
+3. **MCP has no preview or export**, so an agent can generate a brief but cannot
+   fetch the rendered HTML or `DESIGN.md` for it.
+4. **CLI has no groups and no CSV import**; both are web/API only.
+5. **Android settings are local** (`SharedPreferences`) and never reach
+   `/api/settings`, so density and theme do not travel between web and phone.
+
+## Closed on 2026-12-05
+
+- Slop score had no client: it now gates every brief, prints in both clients,
+  and is exposed as MCP `slop_score` and CLI `te slop`.
+- MCP was read-mostly: added `set_followup_status`, `attach_note`, `set_tags`,
+  `trash_restore`, `trash_destroy`, `cleanup_delete`, `slop_score`.
+- CLI was `ls/search/save/sources/gates/origin/token`: added `detail`, `delete`,
+  `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`,
+  `inspire`, `brief`, `slop`.
+- `docs/api.md` missed `/api/slop`, `/api/score`, `/api/resolve`,
+  `/api/sources*`, `/api/tokens*` and the `.md` exports.
 
 ## Deliberate, not gaps
 

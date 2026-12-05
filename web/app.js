@@ -4821,7 +4821,7 @@ function renderBrief(result) {
 
   host.innerHTML = `
   <div class="inspire-output">
-    <div class="inspire-head"><h3>${esc(b.title || "build brief")}</h3></div>
+    <div class="inspire-head"><h3>${esc(b.title || "build brief")}</h3>${result.slop ? `<span class="brief-slop" title="${esc((result.slop.fired || []).map((r) => r.label).join(" · "))}">quality ${Number(result.slop.score) || 0}/100 · ${esc(result.slop.band || "")}${result.slop.repaired ? " · repaired" : ""}</span>` : ""}</div>
     ${b.kind ? `<span class="brief-kind">${esc(b.kind)}</span>` : ""}
     ${b.one_liner ? `<p class="brief-one-liner">${esc(b.one_liner)}</p>` : ""}
     ${themesHtml}

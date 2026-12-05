@@ -123,6 +123,144 @@ pub fn score(html: &str) -> Value {
     })
 }
 
+/// Scores a build brief. Same idea as `score`, but the checks read the brief's
+/// own fields instead of markup: the palette, the surface language, filler copy,
+/// emoji decoration, all-caps eyebrows, and whether the build prompt is specific
+/// enough to hand to an agent. If the prompt carries markup, that markup is
+/// scored with the HTML rules too.
+pub fn score_brief(brief: &Value) -> Value {
+    let mut blob = String::new();
+    collect_strings(brief, &mut blob);
+    let low = blob.to_lowercase();
+
+    let mut total = 0i32;
+    let mut cap = 0i32;
+    let mut fired = Vec::new();
+    let mut push = |id: &str, label: &str, weight: i32, hit: bool| {
+        cap += weight;
+        if hit {
+            total += weight;
+            fired.push(json!({ "id": id, "label": label, "weight": weight }));
+        }
+    };
+
+    // violet-to-blue defaults are the single loudest model tell in a suggestion
+    let palette_hexes: String = brief
+        .get("palette")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| s.get("hex").and_then(|h| h.as_str()))
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase()
+        })
+        .unwrap_or_default();
+    push(
+        "ai-palette",
+        "violet-to-blue default palette",
+        6,
+        !palette_hexes.is_empty() && has_ai_palette(&palette_hexes),
+    );
+    push(
+        "soft-surface",
+        "gradient, glow, glass or blur surface suggestion",
+        5,
+        count_any(&low, &["gradient", "glow", "glassmorph", "frosted", "backdrop-filter", "neon"]) >= 1,
+    );
+    push(
+        "filler-copy",
+        "filler copy such as seamless, robust, elevate, unlock",
+        5,
+        count_any(&low, &["seamless", "robust", "cutting-edge", "empower", "elevate", "unlock", "supercharge", "effortless"]) >= 2,
+    );
+    push(
+        "emoji-decor",
+        "emoji used as interface decoration",
+        4,
+        count_emoji(&blob) >= 2,
+    );
+    push(
+        "caps-eyebrow",
+        "all-caps eyebrow labels",
+        4,
+        has_caps_label(brief),
+    );
+    let prompt = brief.get("build_prompt").and_then(|v| v.as_str()).unwrap_or("");
+    push(
+        "thin-prompt",
+        "build prompt too thin to hand to an agent",
+        5,
+        !prompt.is_empty() && prompt.trim().len() < 200,
+    );
+    let markup = prompt.contains('<') && prompt.contains('>');
+    push(
+        "inline-css-slop",
+        "markup in the prompt carries slop patterns",
+        6,
+        markup && score(prompt).get("score").and_then(|v| v.as_i64()).unwrap_or(0) >= 20,
+    );
+
+    let pct = if cap == 0 { 0 } else { (total * 100 / cap).min(100) };
+    let mut out = json!({
+        "score": pct,
+        "band": band_for(pct as i64),
+        "fired": fired,
+        "rules": 7,
+        "kind": "brief",
+    });
+    if markup {
+        let html = score(prompt);
+        out.as_object_mut()
+            .unwrap()
+            .insert("html".into(), html);
+    }
+    out
+}
+
+fn collect_strings(v: &Value, out: &mut String) {
+    match v {
+        Value::String(s) => {
+            out.push_str(s);
+            out.push('\n');
+        }
+        Value::Array(a) => a.iter().for_each(|x| collect_strings(x, out)),
+        Value::Object(o) => {
+            for (k, x) in o {
+                // skip reference plumbing, it is not authored copy
+                if ["hex", "id", "thumb", "b64", "ref", "url"].contains(&k.as_str()) {
+                    continue;
+                }
+                collect_strings(x, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// True when any eyebrow-ish label (kind, theme name, part name) is fully
+/// uppercase: "PRODUCT", "KIT", "THE SYSTEM".
+fn has_caps_label(brief: &Value) -> bool {
+    fn caps(s: &str) -> bool {
+        let letters = s.chars().filter(|c| c.is_alphabetic()).count();
+        letters >= 3 && s == s.to_uppercase() && s.chars().any(|c| c.is_alphabetic())
+    }
+    let mut labels: Vec<String> = Vec::new();
+    if let Some(k) = brief.get("kind").and_then(|v| v.as_str()) {
+        labels.push(k.to_string());
+    }
+    for key in ["themes", "parts"] {
+        if let Some(a) = brief.get(key).and_then(|v| v.as_array()) {
+            for o in a {
+                if let Some(n) = o.get("name").and_then(|v| v.as_str()) {
+                    labels.push(n.to_string());
+                }
+            }
+        }
+    }
+    labels.iter().any(|l| caps(l.trim()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

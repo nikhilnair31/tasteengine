@@ -12,6 +12,7 @@ use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
 use crate::mediaio;
+use crate::slop;
 use crate::vault;
 use crate::write;
 use crate::lock::LockExt;
@@ -1241,6 +1242,42 @@ fn item_evidence(conn: &Connection, item_id: &str) -> String {
     out
 }
 
+/// One rewrite pass over a brief that scored obvious slop. Returns the model's
+/// clean JSON; the caller keeps it only if the score actually improved.
+fn repair_brief(brief: &Value, slop: &Value) -> Result<Value, String> {
+    let labels: Vec<String> = slop
+        .get("fired")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|r| r.get("label").and_then(|v| v.as_str()))
+                .map(|s| format!("- {s}"))
+                .collect()
+        })
+        .unwrap_or_default();
+    let score = slop.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
+    let labels = labels.join("\n");
+    let content = format!(
+        "This build brief scored {score} out of 100 on AI-slop tells (lower is better). Fired rules:\n{labels}\n\nRewrite the SAME brief with the SAME schema and the SAME references, but remove every one of those tells:\n- palette must not default to violet or blue SaaS hues; derive it from the reference palettes and dominant colours\n- no gradient, glow, glass, frosted or blur surface language\n- no filler words (seamless, robust, elevate, unlock, empower, cutting-edge)\n- no emoji\n- no all-caps eyebrow labels; sentence case\n- build_prompt must be at least 200 characters of concrete, specific instructions\nReturn only the JSON object.\n\nBRIEF:\n{brief}",
+        brief = brief
+    );
+    let model = std::env::var("BRIEF_MODEL")
+        .or_else(|_| std::env::var("EXPLAINER_MODEL"))
+        .unwrap_or_else(|_| "google/gemini-2.5-flash".into());
+    let payload = json!({
+        "model": model,
+        "messages": [
+            {"role": "system", "content": brief_system_prompt()},
+            {"role": "user", "content": content},
+        ],
+        "temperature": 0.2,
+        "max_tokens": 4000,
+        "reasoning": {"enabled": false},
+    });
+    let data = openrouter_chat(&payload, 180)?;
+    parse_direction(&chat_content(&data)?)
+}
+
 fn call_brief(goal: &str, payload_refs: &[(Value, String)]) -> Result<Value, String> {
     let mut content: Vec<Value> = Vec::new();
     content.push(json!({
@@ -1388,7 +1425,25 @@ fn run_brief_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<Va
 
     let goal = build_goal(conn, params);
     let vision = call_brief(&goal, &pairs)?;
-    let brief = parse_direction(&chat_content(&vision)?)?;
+    let mut brief = parse_direction(&chat_content(&vision)?)?;
+    // A suggestion that reads like every other model's output is not worth
+    // showing. Score it on the named slop tells; if it is obvious (>= 31), one
+    // rewrite pass tries to clean it, and the lower-scoring brief wins.
+    let mut slop = slop::score_brief(&brief);
+    if slop.get("score").and_then(|v| v.as_i64()).unwrap_or(0) >= 31 {
+        if let Ok(clean) = repair_brief(&brief, &slop) {
+            let clean_slop = slop::score_brief(&clean);
+            let before = slop.get("score").and_then(|v| v.as_i64()).unwrap_or(100);
+            let after = clean_slop.get("score").and_then(|v| v.as_i64()).unwrap_or(100);
+            if after < before {
+                brief = clean;
+                slop = clean_slop;
+                if let Some(obj) = slop.as_object_mut() {
+                    obj.insert("repaired".into(), json!(true));
+                }
+            }
+        }
+    }
 
     let mut refs: Vec<Value> = Vec::new();
     for (i, (candidate, _)) in pairs.iter().enumerate() {
@@ -1403,6 +1458,7 @@ fn run_brief_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<Va
         "mode": "brief",
         "query": query,
         "brief": brief,
+        "slop": slop,
         "refs": refs,
         "brainstorm": params.get("brainstorm_lens").cloned().unwrap_or(Value::Null),
         "seed_ids": if seed_ids.is_empty() { Value::Null } else { json!(seed_ids) },

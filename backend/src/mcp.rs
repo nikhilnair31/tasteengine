@@ -19,6 +19,7 @@ use crate::explain;
 use crate::inspire;
 use crate::maintain;
 use crate::mediaio;
+use crate::slop;
 use crate::vault;
 use crate::write;
 
@@ -49,7 +50,14 @@ fn tool_defs() -> Value {
             {"name": "brief_status", "description": "Check a running build-brief job. Returns state plus the brief when done. The result carries a ready build_prompt and the reference items.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}}, "required": ["job_id"]}},
             {"name": "list_groups", "description": "List the vault's similarity groups (k-means clusters of the fused image+text vectors), biggest first, with a label, size, cohesion, dominant hue, and cover item ids. No model call. Use get_group or random_group to open one.", "inputSchema": {"type": "object", "properties": {"min_size": {"type": "integer", "default": 4}, "limit": {"type": "integer", "default": 60}}}},
             {"name": "random_group", "description": "Return one coherent similarity group the caller has not seen lately, with its items. No model call, no job. Use this for serendipity: 'show me something related I forgot about'. Pass exclude with group ids already shown to keep it fresh.", "inputSchema": {"type": "object", "properties": {"min_size": {"type": "integer", "default": 6}, "limit": {"type": "integer", "default": 24}, "exclude": {"type": "array", "items": {"type": "integer"}}, "kind": {"type": "string", "default": ""}, "source": {"type": "string", "default": ""}, "hue": {"type": "string", "default": ""}, "tag": {"type": "string", "default": ""}}}},
-            {"name": "get_group", "description": "Open one similarity group by id: label, size, cohesion, hue, kinds, and its items as cards ordered by how close each item sits to the group center.", "inputSchema": {"type": "object", "properties": {"group_id": {"type": "integer"}, "limit": {"type": "integer", "default": 48}, "kind": {"type": "string", "default": ""}, "source": {"type": "string", "default": ""}, "hue": {"type": "string", "default": ""}, "tag": {"type": "string", "default": ""}}, "required": ["group_id"]}}
+            {"name": "get_group", "description": "Open one similarity group by id: label, size, cohesion, hue, kinds, and its items as cards ordered by how close each item sits to the group center.", "inputSchema": {"type": "object", "properties": {"group_id": {"type": "integer"}, "limit": {"type": "integer", "default": 48}, "kind": {"type": "string", "default": ""}, "source": {"type": "string", "default": ""}, "hue": {"type": "string", "default": ""}, "tag": {"type": "string", "default": ""}}, "required": ["group_id"]}},
+            {"name": "set_followup_status", "description": "Mark a follow-up open, done or dismissed.", "inputSchema": {"type": "object", "properties": {"followup_id": {"type": "string"}, "status": {"type": "string"}}, "required": ["followup_id", "status"]}},
+            {"name": "attach_note", "description": "Set or replace the free-text note on a saved item.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}, "note": {"type": "string"}}, "required": ["item_id", "note"]}},
+            {"name": "set_tags", "description": "Replace an item's tags (lowercased, max 12).", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}, "required": ["item_id"]}},
+            {"name": "trash_restore", "description": "Restore one trashed item.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}}, "required": ["item_id"]}},
+            {"name": "trash_destroy", "description": "Permanently delete one trashed item and its media. Irreversible.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}}, "required": ["item_id"]}},
+            {"name": "cleanup_delete", "description": "Delete a selection from cleanup: moves the given item ids to trash, keeping group leaders. Max 200 ids.", "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "string"}}}, "required": ["ids"]}},
+            {"name": "slop_score", "description": "Score a page's markup for AI-made design tells. Returns 0-100 (lower is better), a band, and every fired rule by name.", "inputSchema": {"type": "object", "properties": {"html": {"type": "string"}}, "required": ["html"]}}
         ]
     })
 }
@@ -407,6 +415,55 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
                           "editorial", "organic", "techy", "glassy", "noisy"],
             }))
         }
+        "set_followup_status" => {
+            let body = json!({"status": astr("status")});
+            match write::update_followup(&conn, &astr("followup_id"), &body) {
+                Ok(v) => tool_text(&v),
+                Err((code, msg)) => tool_error(&format!("update failed ({code}): {msg}")),
+            }
+        }
+        "attach_note" => {
+            let body = json!({"note": astr("note")});
+            match write::set_note(&conn, &astr("item_id"), &body) {
+                Ok(v) => tool_text(&v),
+                Err((code, msg)) => tool_error(&format!("note failed ({code}): {msg}")),
+            }
+        }
+        "set_tags" => {
+            let body = json!({"tags": arg("tags").as_array().cloned().unwrap_or_default()});
+            match write::add_tags(&conn, &astr("item_id"), &body) {
+                Ok(v) => tool_text(&v),
+                Err((code, msg)) => tool_error(&format!("tags failed ({code}): {msg}")),
+            }
+        }
+        "trash_restore" => match write::trash_restore(&conn, &astr("item_id")) {
+            Ok(v) => tool_text(&v),
+            Err((code, msg)) => tool_error(&format!("restore failed ({code}): {msg}")),
+        },
+        "trash_destroy" => match write::trash_destroy(&conn, &astr("item_id")) {
+            Ok(v) => tool_text(&v),
+            Err((code, msg)) => tool_error(&format!("destroy failed ({code}): {msg}")),
+        },
+        "cleanup_delete" => {
+            let ids: Vec<String> = arg("ids")
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .map(|v| match v {
+                    Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                })
+                .collect();
+            if ids.is_empty() {
+                tool_error("ids must be a non-empty list")
+            } else if ids.len() > write::MAX_IDS_PUBLIC {
+                tool_error(&format!("delete at most {} at once", write::MAX_IDS_PUBLIC))
+            } else {
+                tool_text(&maintain::delete_similar(&conn, &ids))
+            }
+        }
+        "slop_score" => tool_text(&slop::score(&astr("html"))),
         _ => tool_error(&format!("unknown tool: {name}")),
     }
 }

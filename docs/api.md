@@ -75,6 +75,8 @@ the route reads it.
 ## Slop score (AI-made design features)
 
 Pure function over markup, no model call. Body is the raw HTML string.
+Every generated build brief is also scored with `score_brief`; the result lands
+in the inspire job payload as `slop` and is rendered as `quality N/100`.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -93,10 +95,6 @@ judged.
 |---|---|---|
 | GET | `/api/score?text=` | TF-IDF taste score against `data/taste.json` |
 | GET | `/api/resolve?url=` | X post resolver used by Trawl |
-
-Note on `/api/score`: the deployed TF-IDF model is circular in-sample. Honest
-leave-one-out AUC measured 0.4274 (worse than chance), so treat this score as a
-lookup, not as a measure of taste. See `scripts/taste_benchmark_report.md`.
 
 ## Sources, gates and tokens
 

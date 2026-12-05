@@ -250,6 +250,218 @@ fn main() {
                 }
             }
         }
+        "detail" => {
+            let id = pos.get(1).cloned().unwrap_or_default();
+            if id.is_empty() {
+                eprintln!("usage: te detail <item_id>");
+                exit(2);
+            }
+            let (code, body) = req("GET", &format!("/api/items/{id}"), None);
+            pretty(&body);
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "delete" => {
+            let id = pos.get(1).cloned().unwrap_or_default();
+            if id.is_empty() {
+                eprintln!("usage: te delete <item_id>");
+                exit(2);
+            }
+            let (code, body) = req("DELETE", &format!("/api/items/{id}"), None);
+            pretty(&body);
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "explain" | "refresh" => {
+            let id = pos.get(1).cloned().unwrap_or_default();
+            if id.is_empty() {
+                eprintln!("usage: te {cmd} <item_id>");
+                exit(2);
+            }
+            let (code, body) = req("POST", &format!("/api/items/{id}/{cmd}"), None);
+            pretty(&body);
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "note" => {
+            let id = pos.get(1).cloned().unwrap_or_default();
+            let note = pos.get(2..).map(|s| s.join(" ")).unwrap_or_default();
+            if id.is_empty() || note.trim().is_empty() {
+                eprintln!("usage: te note <item_id> <text>");
+                exit(2);
+            }
+            let body = serde_json::json!({ "note": note }).to_string();
+            let (code, out) = req("POST", &format!("/api/items/{id}/note"), Some(body));
+            pretty(&out);
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "tags" => {
+            let id = pos.get(1).cloned().unwrap_or_default();
+            let tags: Vec<String> = pos
+                .get(2)
+                .map(|s| {
+                    s.split(',')
+                        .map(|t| t.trim().to_string())
+                        .filter(|t| !t.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
+            if id.is_empty() {
+                eprintln!("usage: te tags <item_id> tag1,tag2   (no tags = clear)");
+                exit(2);
+            }
+            let body = serde_json::json!({ "tags": tags }).to_string();
+            let (code, out) = req("POST", &format!("/api/items/{id}/tags"), Some(body));
+            pretty(&out);
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "followup" => {
+            let id = pos.get(1).cloned().unwrap_or_default();
+            let status = pos.get(2).cloned().unwrap_or_else(|| "open".to_string());
+            if id.is_empty() {
+                eprintln!("usage: te followup <followup_id> [open|done|dismissed]");
+                exit(2);
+            }
+            let body = serde_json::json!({ "status": status }).to_string();
+            let (code, out) = req("POST", &format!("/api/followups/{id}"), Some(body));
+            pretty(&out);
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "trash" => {
+            let sub = pos.get(1).map(|s| s.as_str()).unwrap_or("list");
+            let (method, path) = match sub {
+                "list" => ("GET", "/api/trash".to_string()),
+                "purge" => ("POST", "/api/trash/purge".to_string()),
+                "restore-all" => ("POST", "/api/trash/restore-all".to_string()),
+                "restore" | "destroy" => {
+                    let id = pos.get(2).cloned().unwrap_or_default();
+                    if id.is_empty() {
+                        eprintln!("usage: te trash {sub} <item_id>");
+                        exit(2);
+                    }
+                    ("POST", format!("/api/trash/{id}/{sub}"))
+                }
+                _ => {
+                    eprintln!("usage: te trash [list|restore <id>|destroy <id>|purge|restore-all]");
+                    exit(2);
+                }
+            };
+            let (code, body) = req(method, &path, None);
+            if sub == "list" && code == 200 {
+                let v: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+                let items = v.get("items").and_then(|i| i.as_array()).cloned().unwrap_or_default();
+                println!("{} trashed", items.len());
+                for it in items {
+                    println!(
+                        "{}  {}",
+                        it.get("id").and_then(|x| x.as_str()).unwrap_or(""),
+                        it.get("title").and_then(|x| x.as_str()).unwrap_or("").chars().take(70).collect::<String>(),
+                    );
+                }
+            } else {
+                pretty(&body);
+            }
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "cleanup" => {
+            let sub = pos.get(1).map(|s| s.as_str()).unwrap_or("groups");
+            match sub {
+                "groups" => {
+                    let (code, body) = req("GET", "/api/cleanup/groups", None);
+                    if code != 200 {
+                        pretty(&body);
+                        exit(1);
+                    }
+                    let v: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+                    let groups = v.get("groups").and_then(|g| g.as_array()).cloned().unwrap_or_default();
+                    println!("{} groups, scanned {}", groups.len(), v.get("scanned").and_then(|x| x.as_i64()).unwrap_or(0));
+                    for g in groups {
+                        println!(
+                            "{} x{}  {}",
+                            g.get("evidence").and_then(|e| e.as_array()).map(|e| e.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join("+")).unwrap_or_default(),
+                            g.get("size").and_then(|x| x.as_i64()).unwrap_or(0),
+                            g.get("leader").and_then(|x| x.as_str()).unwrap_or(""),
+                        );
+                    }
+                }
+                "delete" => {
+                    let ids: Vec<String> = pos.get(2..).unwrap_or(&[]).to_vec();
+                    if ids.is_empty() {
+                        eprintln!("usage: te cleanup delete <item_id>...");
+                        exit(2);
+                    }
+                    let body = serde_json::json!({ "ids": ids }).to_string();
+                    let (code, out) = req("POST", "/api/cleanup/delete", Some(body));
+                    pretty(&out);
+                    if code >= 400 {
+                        exit(1);
+                    }
+                }
+                _ => {
+                    eprintln!("usage: te cleanup [groups|delete <item_id>...]");
+                    exit(2);
+                }
+            }
+        }
+        "inspire" | "brief" => {
+            let about = pos.get(1..).map(|s| s.join(" ")).unwrap_or_default();
+            let body = serde_json::json!({
+                "mode": if cmd == "brief" { "brief" } else { "direction" },
+                "about": about,
+            })
+            .to_string();
+            let (code, out) = req("POST", "/api/inspire", Some(body));
+            if code >= 400 {
+                pretty(&out);
+                exit(1);
+            }
+            let v: serde_json::Value = serde_json::from_str(&out).unwrap_or_default();
+            let job = v.get("job_id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            eprintln!("job {job} queued; polling");
+            for _ in 0..180 {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                let (_, st) = req("GET", &format!("/api/inspire/{job}"), None);
+                let s: serde_json::Value = serde_json::from_str(&st).unwrap_or_default();
+                match s.get("state").and_then(|x| x.as_str()).unwrap_or("") {
+                    "done" => {
+                        pretty(&st);
+                        return;
+                    }
+                    "error" | "missing" => {
+                        pretty(&st);
+                        exit(1);
+                    }
+                    _ => {}
+                }
+            }
+            eprintln!("timed out waiting for {job}");
+            exit(1);
+        }
+        "slop" => {
+            use std::io::Read as _;
+            let mut html = String::new();
+            std::io::stdin().read_to_string(&mut html).ok();
+            if html.trim().is_empty() {
+                eprintln!("usage: cat page.html | te slop");
+                exit(2);
+            }
+            let (code, out) = req("POST", "/api/slop", Some(html));
+            pretty(&out);
+            if code >= 400 {
+                exit(1);
+            }
+        }
         other => {
             eprintln!("unknown command: {other}");
             exit(2);

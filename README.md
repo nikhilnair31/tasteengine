@@ -20,7 +20,7 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 20 tools, documented in `docs/mcp.md` |
 | Browser extensions | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
 | Android app | `android/` | `./gradlew :app:assembleDebug` |
-| CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` |
+| CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `slop`, `sources`, `gates`, `origin`, `token` |
 | Slop score | `backend/src/slop/` | `POST /api/slop` with raw HTML |
 
 Every piece talks to the one backend with HTTP Basic (`TV_USER` / `TV_PASS`) or a
@@ -292,11 +292,12 @@ port, so one URL serves the app and the agent:
 }
 ```
 
-20 tools: `save_url`, `save_text`, `search_vault`, `browse_vault`,
-`retrieve_vault_context`, `get_vault_images`, `get_item`, `similar_items`,
-`explain_item`, `vault_meta`, `list_followups`, `delete_item`, `inspire`,
-`inspire_status`, `inspire_styles`, `brief`, `brief_status`, `list_groups`,
-`random_group`, `get_group`.
+27 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
+`get_vault_images`, `get_item`, `similar_items`, `vault_meta`, `list_followups`,
+`list_groups`, `random_group`, `get_group`, `inspire_styles`. Jobs: `inspire`,
+`inspire_status`, `brief`, `brief_status`, `explain_item`. Write: `save_url`,
+`save_text`, `delete_item`, `set_followup_status`, `attach_note`, `set_tags`,
+`trash_restore`, `trash_destroy`, `cleanup_delete`. Pure: `slop_score`.
 
 `browse_vault` answers with one numbered contact sheet instead of N image
 round trips. Tools and REST routes share one code path, so search results never
@@ -304,17 +305,21 @@ disagree.
 
 ## Slop score
 
-`POST /api/slop` with a page's HTML as the request body returns `score` (0–100,
-lower is better), `band` (`human-looking`, `mild`, `obvious`, `template`) and
-every rule that fired by name. The rules follow the named AI-slop dimensions
-published with Contra Labs' Frontier Design Benchmark — all-caps eyebrows above
-headings, an italic word in the headline, a blurred hero glow, an arrow on every
-link, gradient headline text, pill buttons, frosted glass, violet-to-blue
-palettes, filler copy, and so on. Fifteen rules, weighted; the score is the
-fired weight as a percentage of the total. Pure function, no model call.
+An idea is only worth showing if it does not read like every other model's
+output. Every build brief is scored against named AI-made design tells before it
+reaches a client: violet-to-blue default palettes, gradient/glow/glass surface
+language, filler copy ("seamless", "robust", "elevate"), emoji decoration,
+all-caps eyebrows, and a build prompt too thin to hand to an agent.
 
-The endpoint exists and is tested, but no client surfaces it yet: see
-[`docs/feature-parity.md`](docs/feature-parity.md).
+If a brief scores 31 or worse (`obvious`), one rewrite pass tries to clean it and
+the lower-scoring version wins. The score travels in the job result as `slop`,
+and both the website and the Android app print `quality N/100 · band` with every
+rule that fired. `POST /api/slop` scores arbitrary markup with the same named
+rules (0–100, lower is better). Pure functions, no model call.
+
+The rules follow the named AI-slop dimensions published with Contra Labs' Frontier
+Design Benchmark. It is an audit gate, not a benchmark: fifteen weighted rules,
+each one named, so a generated page can be fixed instead of just judged.
 
 ## Documentation
 

@@ -378,6 +378,18 @@ private fun BriefHead(brief: Brief, about: String) {
         if (brief.kind.isNotEmpty()) {
             Mark(brief.kind, color = t.accentStrong)
         }
+        if (brief.slopScore >= 0) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "quality ${brief.slopScore}/100 · ${brief.slopBand}" +
+                    (if (brief.slopRepaired) " · repaired" else "") +
+                    (if (brief.slopFired.isNotEmpty()) "\n" + brief.slopFired.joinToString(" · ") else ""),
+                color = t.muted,
+                fontSize = 10.sp,
+                fontFamily = AppFont,
+                lineHeight = 14.sp,
+            )
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             brief.title.ifEmpty { "build brief" },

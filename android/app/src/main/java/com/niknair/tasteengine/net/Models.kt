@@ -408,6 +408,10 @@ data class Brief(
     val buildPrompt: String = "",
     val refs: List<BriefRef> = emptyList(),
     val lensName: String = "",
+    val slopScore: Int = -1,
+    val slopBand: String = "",
+    val slopFired: List<String> = emptyList(),
+    val slopRepaired: Boolean = false,
 )
 
 object BriefParse {
@@ -485,6 +489,13 @@ object BriefParse {
                 refs.add(BriefRef(o.optString("ref"), id, thumb, o.optString("title")))
             }
         }
+        val slop = result.optJSONObject("slop")
+        val slopFired = mutableListOf<String>()
+        slop?.optJSONArray("fired")?.let { a ->
+            for (i in 0 until a.length()) {
+                a.optJSONObject(i)?.optString("label")?.takeIf { it.isNotEmpty() }?.let { slopFired.add(it) }
+            }
+        }
         return Brief(
             kind = b.optString("kind"),
             title = b.optString("title"),
@@ -500,6 +511,10 @@ object BriefParse {
             buildPrompt = b.optString("build_prompt"),
             refs = refs,
             lensName = result.optJSONObject("brainstorm")?.optString("name") ?: "",
+            slopScore = slop?.optInt("score", -1) ?: -1,
+            slopBand = slop?.optString("band") ?: "",
+            slopFired = slopFired,
+            slopRepaired = slop?.optBoolean("repaired", false) ?: false,
         )
     }
 }

@@ -1,6 +1,6 @@
 # MCP server — `/mcp` on :8770
 
-Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 20 tools.
+Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 27 tools.
 Registered in Hermes as `taste-engine` (`hermes mcp test taste-engine`).
 
 **Rule: MCP tools and REST routes share one code path.** `search_vault` calls
@@ -23,6 +23,13 @@ re-implement search or similar inside `mcp.rs`.
 | `vault_meta` | counts by source, platform, hue, tag, kind |
 | `list_followups` | open follow-up actions with product links |
 | `delete_item` | delete an item and its media |
+| `set_followup_status` | mark a follow-up open, done or dismissed |
+| `attach_note` | set or replace an item's free-text note |
+| `set_tags` | replace an item's tags |
+| `trash_restore` | restore one trashed item |
+| `trash_destroy` | permanently delete one trashed item and its media |
+| `cleanup_delete` | delete a cleanup selection (moves to trash, keeps group leaders) |
+| `slop_score` | score arbitrary markup for AI-made design tells, 0–100, fired rules named |
 | `brief` / `brief_status` | BUILD BRIEF: one concrete thing to make (any kind), with themes, palette, type, parts, steps, a steal list, and a ready `build_prompt`. Empty `about` = the server invents an idea |
 | `list_groups` | similarity groups with a label, size, cohesion and cover ids |
 | `random_group` | one coherent group the caller has not seen lately, with its items. No model call |
@@ -55,7 +62,7 @@ Tool schemas are hand-written JSON in `backend/src/mcp.rs`. Every
 "Connecting…" forever.
 
 After any `mcp.rs` edit: rebuild, restart the container, then
-`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 21`.
+`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 27`.
 
 ## Transport notes
 
