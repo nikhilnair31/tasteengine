@@ -1,5 +1,6 @@
-package com.niknair.tasteengine.ui
-
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.Icon
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
