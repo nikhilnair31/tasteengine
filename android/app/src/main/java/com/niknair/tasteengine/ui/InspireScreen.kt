@@ -114,6 +114,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             brief = brief,
             about = vm.briefAbout,
             loading = brief == null && vm.briefLoading,
+            error = vm.briefError,
             recent = filteredRecent,
             onOpenRecent = vm::openBriefJob,
             openDetail = openDetail,
@@ -156,7 +157,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     .height(38.dp),
             )
             Spacer(Modifier.width(6.dp))
-            if (brief == null) {
+            if (brief == null && vm.briefError == null) {
                 // the posts tab's furniture: one search, one hamburger
                 ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {
                     HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
@@ -217,6 +218,7 @@ private fun BriefBody(
     brief: Brief?,
     about: String,
     loading: Boolean,
+    error: String?,
     recent: List<RecentBrief>,
     onOpenRecent: (String) -> Unit,
     openDetail: (String) -> Unit,
@@ -225,6 +227,10 @@ private fun BriefBody(
 ) {
     val t = LocalTaste.current
     when {
+        brief == null && !loading && error != null -> NoteBlock(
+            error + "\n\ntap x to go back to the list",
+            modifier = modifier.fillMaxSize(),
+        )
         brief == null && !loading -> InspireGallery(
             vm = vm,
             recent = recent,

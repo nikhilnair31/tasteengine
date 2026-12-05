@@ -4594,6 +4594,24 @@ const inspireTab = (e) => {
   setInspireGalleryVisible(true);
 };
 $("btn-inspire-nav").addEventListener("click", inspireTab);
+
+// Back inside Inspire closes the open brief and stays here; only a second back
+// (with no brief on screen) leaves the tab.
+window.addEventListener("popstate", () => {
+  const main = $("main");
+  if (!main || !main.classList.contains("inspire-open")) return;
+  const results = $("inspire-results");
+  if (results && !results.classList.contains("hidden")) {
+    results.classList.add("hidden");
+    results.innerHTML = "";
+    resetInspireControls();
+    resetInspirePreview();
+    setInspireGalleryVisible(true);
+    const s = $("insp-status");
+    if (s) { s.className = "import-status"; s.textContent = ""; }
+    
+  }
+});
 $("cmd-inspire").addEventListener("click", inspireTab);
 
 function runInspire(about, seedId = "", seedIds = []) {
@@ -4765,6 +4783,10 @@ function contrastText(hex) {
 /* ---------- inspire gallery: every finished brief, newest first ---------- */
 
 let galleryLoaded = 0;
+let galleryJobs = [];
+let inspireSort = "newest";
+let inspireKind = "";
+let inspireCols = 4;
 
 function setInspireGalleryVisible(show) {
   const host = $("inspire-gallery");
@@ -4774,12 +4796,19 @@ function setInspireGalleryVisible(show) {
 function renderInspireGallery(jobs) {
   const host = $("inspire-gallery");
   if (!host) return;
+  galleryJobs = Array.isArray(jobs) ? jobs.slice() : [];
+  if (inspireKind) jobs = jobs.filter((j) => String(j.kind || "").toLowerCase() === inspireKind);
+  jobs = (jobs || []).slice().sort((a, b) => {
+    if (inspireSort === "oldest") return String(a.updated_at).localeCompare(String(b.updated_at));
+    if (inspireSort === "best") return (Number(b.slop && b.slop.score) || -1) - (Number(a.slop && a.slop.score) || -1);
+    return String(b.updated_at).localeCompare(String(a.updated_at));
+  });
   if (!jobs || !jobs.length) {
     host.innerHTML = "";
     return;
   }
   host.innerHTML = `
-    <div class="inspire-gallery-grid">
+    <div class="inspire-gallery-grid" style="column-width:${Math.max(150, Math.floor(1100 / inspireCols))}px">
       ${jobs.map((j) => {
         const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
         const band = j.slop ? j.slop.band || "" : "";
@@ -4803,6 +4832,36 @@ function renderInspireGallery(jobs) {
   host.querySelectorAll(".inspire-gallery-card").forEach((card) => {
     card.addEventListener("click", () => openInspireJob(card.dataset.job));
   });
+  bindInspireControls();
+}
+
+function bindInspireControls() {
+  const sort = $("brief-sort");
+  const kind = $("brief-kind-filter");
+  const cols = $("brief-cols");
+  if (sort) {
+    sort.title = "sort: " + inspireSort;
+    sort.onclick = () => {
+      inspireSort = inspireSort === "newest" ? "oldest" : inspireSort === "oldest" ? "best" : "newest";
+      renderInspireGallery(galleryJobs);
+    };
+  }
+  if (kind) {
+    const kinds = [...new Set(galleryJobs.map((j) => String(j.kind || "").toLowerCase()).filter(Boolean))];
+    kind.title = "kind: " + (inspireKind || "all");
+    kind.onclick = () => {
+      const next = ["", ...kinds];
+      inspireKind = next[(next.indexOf(inspireKind) + 1) % next.length];
+      renderInspireGallery(galleryJobs);
+    };
+  }
+  if (cols) {
+    cols.title = "columns: " + inspireCols;
+    cols.onclick = () => {
+      inspireCols = inspireCols === 4 ? 3 : inspireCols === 3 ? 2 : 4;
+      renderInspireGallery(galleryJobs);
+    };
+  }
 }
 
 async function loadInspireGallery() {
@@ -4817,6 +4876,7 @@ async function loadInspireGallery() {
 
 async function openInspireJob(jobId) {
   if (!jobId) return;
+  try { history.pushState({ view: "inspire", job: jobId }, "", "/inspire"); } catch (_) {}
   const status = $("insp-status");
   if (status) {
     status.className = "import-status";

@@ -3018,3 +3018,6 @@ body.rail-hover #detail {
 .inspire-gallery-card .gc-when { font-size: .66rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; margin-left: auto; }
 .inspire-gallery-card .brief-chip { font-size: .66rem; padding: 2px 8px; border-radius: 0; }
 .brief-chip.untitled { color: var(--muted); border-color: var(--line-strong); background: transparent; }
+.brief-bar { gap: 10px; align-items: center; padding: 8px 24px; }
+.brief-bar .tool-actions { display: flex; gap: 8px; flex: none; }
+.brief-bar .tool-btn { width: 52px; height: 52px; }

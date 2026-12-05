@@ -555,7 +555,7 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                 val job = Api.inspireStatus(jobId)
                 if (job.optString("state") != "done") throw IllegalStateException("that brief is not ready")
                 val b = BriefParse.fromJob(job)
-                if (b == null) throw IllegalStateException("the server returned no brief")
+                if (b == null) throw IllegalStateException("this run is too old to reopen as a build brief")
                 val about = job.optJSONObject("result")?.optString("about") ?: ""
                 briefAbout = about
                 briefJobId = jobId
