@@ -115,9 +115,9 @@ fun CleanupScreen(vm: VaultVm, openDetail: (String) -> Unit, onBack: () -> Unit)
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(BottomBarHeight)
                         .background(t.surface)
                         .navigationBarsPadding()
+                        .height(BottomBarHeight)
                         .padding(start = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

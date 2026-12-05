@@ -106,9 +106,9 @@ fun TrashScreen(vm: VaultVm, onBack: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(BottomBarHeight)
                 .background(t.surface)
                 .navigationBarsPadding()
+                .height(BottomBarHeight)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
