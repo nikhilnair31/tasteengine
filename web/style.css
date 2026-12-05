@@ -2974,7 +2974,7 @@ body.rail-hover #detail {
 /* Inspire tab: it owns the screen, so no second search box, no floating close,
    no rounded edges — Taste Engine is a sharp-cornered surface. */
 #main.inspire-open #toolbar { display: none !important; }
-#main.inspire-open .searchbox { display: none !important; }
+#main.inspire-open #toolbar .searchbox { display: none !important; }
 .inspire-gallery { padding: 6px 24px 48px; }
 .inspire-results { padding: 0 24px; }
 .inspire-gallery-grid { gap: 8px; }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -205,7 +206,6 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             }
         }
     }
-}
 }
 
 private fun promptOnly(brief: Brief?): String = brief?.buildPrompt ?: ""
