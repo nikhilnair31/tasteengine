@@ -3030,3 +3030,22 @@ body.rail-hover #detail {
 .brief-bar .searchbox button,
 .brief-bar .tool-btn { height: 52px; min-height: 52px; width: 52px; }
 .brief-bar .searchbox input { width: auto; flex: 1; }
+/* identical chrome to the posts toolbar */
+.brief-bar .tool-actions { display: flex; gap: 8px; flex: none; }
+.brief-bar .tool-actions .tool-btn {
+  width: 52px; height: 52px; min-width: 52px; min-height: 52px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface2); border: 1px solid var(--line-strong); color: var(--text);
+}
+.brief-bar .tool-actions .tool-btn:hover { border-color: var(--accent-strong); color: var(--accent-strong); }
+.brief-bar .tool-actions .tool-btn .ic svg { width: 18px; height: 18px; }
+.brief-bar .searchbox { flex: 1; }
+.brief-bar .searchbox input {
+  height: 52px; min-height: 52px; background: var(--surface); border: 1px solid var(--line-strong);
+  color: var(--text); padding: 0 16px; font-size: .92rem;
+}
+.brief-bar .searchbox button.submit {
+  width: 52px; min-width: 52px; height: 52px; min-height: 52px;
+  background: var(--surface2); border: 1px solid var(--line-strong); color: var(--text);
+}
+.brief-bar .searchbox button.submit:hover { border-color: var(--accent-strong); color: var(--accent-strong); }
