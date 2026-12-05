@@ -121,7 +121,8 @@ the boot fitter when the vault grows more than 10% or on demand.
 | POST | `/api/admin/recompute-clusters` | refit now; `{ "k": 400 }` overrides the default `n/13` |
 | POST | `/api/admin/recompute-fused` | rewrite item vectors with the image+text blend; `limit` defaults to 400, `refit` defaults to true |
 
-`/api/clusters` and `/api/clusters/random` are aliases.
+`/api/groups`, `/api/groups/{id}` and `/api/groups/random` are kept as
+aliases of the `/api/clusters*` routes: the SPA still calls them.
 
 `item_embeds` holds `0.7 * mean(image vectors) + 0.3 * CLIP(title + body)`, so a
 caption joins the same space as its picture. `POST /api/admin/recompute-fused`

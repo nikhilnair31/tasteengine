@@ -1628,6 +1628,11 @@ async fn main() {
         .route("/api/clusters", get(clusters_list_route))
         .route("/api/clusters/random", get(clusters_random_route))
         .route("/api/clusters/{group_id}", get(clusters_get_route))
+        // The SPA's Groups view still calls the old /api/groups paths. Keep the
+        // alias instead of shipping a frontend change for one word.
+        .route("/api/groups", get(clusters_list_route))
+        .route("/api/groups/random", get(clusters_random_route))
+        .route("/api/groups/{group_id}", get(clusters_get_route))
         .route("/api/admin/recompute-clusters", post(admin_recompute_clusters))
         .route("/api/admin/recompute-fused", post(admin_recompute_fused))
         // A mistyped /api path used to fall through to the SPA and answer

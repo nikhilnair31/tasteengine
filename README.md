@@ -17,7 +17,7 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | Backend: REST API, pipeline, CLIP search, MCP | `backend/` | one Docker container (`make image && make up`) |
 | Website | `web/` | served by the backend, no build step |
 | REST API | `backend/src/main.rs` | `http://localhost:8770/api/*`, documented in `docs/api.md` |
-| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 20 tools, documented in `docs/mcp.md` |
+| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 27 tools, documented in `docs/mcp.md` |
 | Browser extensions | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
 | Android app | `android/` | `./gradlew :app:assembleDebug` |
 | CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `slop`, `sources`, `gates`, `origin`, `token` |
@@ -209,7 +209,7 @@ browser extension / android app / CLI / any HTTP client
                    ├── media       data/media/   (originals, never re-encoded)
                    ├── CLIP        backend/models/*.onnx (text + vision)
                    ├── pipeline    ingest → media → embed → colors → OCR → explainer
-                   └── MCP         POST /mcp (20 tools, same code path as REST)
+                   └── MCP         POST /mcp (27 tools, same code path as REST)
 ```
 
 `/healthz` and the SPA assets are open. Every API, media and MCP call needs
