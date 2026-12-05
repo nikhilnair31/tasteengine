@@ -879,7 +879,8 @@ fn call_vision(goal: &str, candidates: &[Value]) -> Result<Value, String> {
             {"role": "user", "content": content},
         ],
         "temperature": 0.5,
-        "max_tokens": 1600,
+        "max_tokens": 4000,
+        "reasoning": {"enabled": false},
     });
     openrouter_chat(&payload, 180)
 }
@@ -1290,7 +1291,8 @@ fn call_brief(goal: &str, payload_refs: &[(Value, String)]) -> Result<Value, Str
             {"role": "user", "content": content},
         ],
         "temperature": 0.7,
-        "max_tokens": 2600,
+        "max_tokens": 4000,
+        "reasoning": {"enabled": false},
     });
     openrouter_chat(&payload, 180)
 }
@@ -2082,3 +2084,108 @@ mod direction_tests {
 }
 
 
+
+/// DESIGN.md in the VoltAgent/awesome-design-md schema: YAML frontmatter
+/// (colors by semantic role, typography scale) followed by the brief body.
+/// A coding agent drops this file into a project and builds the matching UI.
+pub fn design_markdown(conn: &Connection, job_id: &str) -> Result<String, String> {
+    let st = status(conn, job_id);
+    let result = st.get("result").cloned().unwrap_or(Value::Null);
+    let brief = result.get("brief").cloned().unwrap_or(Value::Null);
+    if brief.is_null() {
+        let state = st.get("state").and_then(|v| v.as_str()).unwrap_or("missing");
+        return Err(format!("no brief for {job_id} (state {state})"));
+    }
+    let g = |k: &str| brief.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let mut out = String::new();
+    out.push_str("---\nversion: alpha\n");
+    out.push_str(&format!("name: {}\n", yaml_scalar(&g("title"))));
+    let one = g("one_liner");
+    if !one.is_empty() {
+        out.push_str(&format!("description: {}\n", yaml_scalar(&one)));
+    }
+    out.push_str("colors:\n");
+    if let Some(ps) = brief.get("palette").and_then(|v| v.as_array()) {
+        for p in ps {
+            let hex = p.get("hex").and_then(|v| v.as_str()).unwrap_or("");
+            let role = p.get("role").and_then(|v| v.as_str()).unwrap_or("support");
+            if hex.is_empty() {
+                continue;
+            }
+            out.push_str(&format!("  {}: \"{}\"\n", yaml_key(role), hex));
+        }
+    }
+    out.push_str("typography:\n");
+    if let Some(fams) = brief
+        .get("type_system")
+        .and_then(|v| v.get("families"))
+        .and_then(|v| v.as_array())
+    {
+        for f in fams {
+            let role = f.get("role").and_then(|v| v.as_str()).unwrap_or("body");
+            let fam = f.get("family").and_then(|v| v.as_str()).unwrap_or("");
+            if fam.is_empty() {
+                continue;
+            }
+            out.push_str(&format!(
+                "  {}:\n    fontFamily: {}\n",
+                yaml_key(role),
+                yaml_scalar(fam)
+            ));
+            let why = f.get("why").and_then(|v| v.as_str()).unwrap_or("");
+            if !why.is_empty() {
+                out.push_str(&format!("    note: {}\n", yaml_scalar(why)));
+            }
+        }
+    }
+    let note = brief
+        .get("type_system")
+        .and_then(|v| v.get("scale_note"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if !note.is_empty() {
+        out.push_str(&format!("scale_note: {}\n", yaml_scalar(note)));
+    }
+    out.push_str("---\n\n");
+    out.push_str(&brief_markdown(conn, job_id)?);
+    Ok(out)
+}
+
+/// Frontmatter keys must be bare: lowercase, digits and dashes only.
+fn yaml_key(raw: &str) -> String {
+    let mut k = String::new();
+    for c in raw.trim().to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            k.push(c);
+        } else if c == ' ' || c == '_' || c == '/' || c == '-' {
+            if !k.ends_with('-') {
+                k.push('-');
+            }
+        }
+    }
+    let k = k.trim_matches('-').to_string();
+    if k.is_empty() {
+        "support".into()
+    } else {
+        k
+    }
+}
+
+/// One-line YAML scalar. Quote when the text can break the parse.
+fn yaml_scalar(raw: &str) -> String {
+    let t = raw.replace(['\n', '\r'], " ");
+    let t = t.trim();
+    let risky = t.contains(':')
+        || t.contains('#')
+        || t.contains('"')
+        || t.contains('\'')
+        || t.contains('*')
+        || t.contains('[')
+        || t.contains('{')
+        || t.starts_with('-');
+    if risky {
+        format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\""))
+    } else {
+        t.to_string()
+    }
+}

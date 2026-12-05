@@ -35,3 +35,4 @@ android/local.properties
 
 # Personal verification screenshots
 docs/verify/
+docker-compose.override.yml

@@ -30,6 +30,7 @@ mod inspire_export;
 mod lock;
 mod gate;
 mod mediaio;
+mod slop;
 mod sources;
 mod tokens;
 mod mt;
@@ -182,6 +183,16 @@ async fn api_not_found() -> Response {
 
 async fn healthz() -> Json<serde_json::Value> {
     Json(serde_json::json!({"ok": true}))
+}
+
+/// Scores pasted markup for AI-made design tells. Body is the page source,
+/// either raw or as {"html": "..."}. Returns 0..100 plus the rules that fired.
+async fn slop_handler(body: String) -> Json<serde_json::Value> {
+    let html = match serde_json::from_str::<Value>(&body) {
+        Ok(v) => v.get("html").and_then(|h| h.as_str()).unwrap_or(&body).to_string(),
+        Err(_) => body,
+    };
+    Json(slop::score(&html))
 }
 
 /// verification-only endpoint (rust side): returns the CLIP text embedding
@@ -1559,6 +1570,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/healthz", get(healthz))
+        .route("/api/slop", post(slop_handler))
         .route("/.well-known/assetlinks.json", get(assetlinks_handler))
         .route("/debug/embed", get(debug_embed))
         .route("/api/items", get(vault_list).post(items_save))
@@ -1611,6 +1623,7 @@ async fn main() {
         .route("/api/inspire/preview/{job_id}", get(inspire_preview_status_route))
         .route("/api/inspire/{job_id}/export", get(inspire_export_route))
         .route("/api/inspire/{job_id}/brief.md", get(inspire_brief_md_route))
+        .route("/api/inspire/{job_id}/design.md", get(inspire_design_md_route))
         .route("/api/inspire/{job_id}", get(inspire_status_route))
         .route("/api/clusters", get(clusters_list_route))
         .route("/api/clusters/random", get(clusters_random_route))
@@ -1846,6 +1859,21 @@ async fn inspire_export_route(
     })
 }
 
+
+async fn inspire_design_md_route(
+    axum::extract::State(state): axum::extract::State<Arc<App>>,
+    axum::extract::Path(job_id): axum::extract::Path<String>,
+) -> Response {
+    with_conn(&state, |conn| match inspire::design_markdown(conn, &job_id) {
+        Ok(doc) => (
+            StatusCode::OK,
+            [("content-type", "text/markdown; charset=utf-8")],
+            doc,
+        )
+            .into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"detail": e}))).into_response(),
+    })
+}
 
 async fn inspire_brief_md_route(
     axum::extract::State(state): axum::extract::State<Arc<App>>,
