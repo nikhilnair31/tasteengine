@@ -533,7 +533,7 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                             score = slop?.optInt("score", -1) ?: -1,
                             band = slop?.optString("band") ?: "",
                             thumb = j.optString("thumb"),
-                            when = j.optString("updated_at"),
+                            updatedAt = j.optString("updated_at"),
                         )
                     )
                 }
@@ -602,5 +602,5 @@ data class RecentBrief(
     val score: Int,
     val band: String,
     val thumb: String,
-    val when: String,
+    val updatedAt: String,
 )
