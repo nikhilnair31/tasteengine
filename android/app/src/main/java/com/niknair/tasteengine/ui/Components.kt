@@ -561,6 +561,23 @@ fun GridGlyph(columns: Int, tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/** Three flat bars: opens the view/filter sheet. */
+@Composable
+fun HamburgerGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(19.dp)) {
+        val w = size.width
+        val bar = 1.8f.dp.toPx()
+        val gap = (size.height - bar * 3) / 2f
+        for (i in 0 until 3) {
+            drawRect(
+                color = tint,
+                topLeft = Offset(0f, i * (bar + gap)),
+                size = Size(w, bar),
+            )
+        }
+    }
+}
+
 /** Contrast-disc glyph: hemisphere filled on the side of the active theme. */
 @Composable
 fun ThemeGlyph(dark: Boolean, tint: Color, modifier: Modifier = Modifier) {
@@ -621,16 +638,6 @@ fun PageHeader(
         Modifier
             .fillMaxWidth()
             .background(if (field) t.field else t.canvas)
-            .then(
-                if (field) Modifier else Modifier.drawBehind {
-                    drawLine(
-                        color = t.lineSoft,
-                        start = Offset(0f, size.height),
-                        end = Offset(size.width, size.height),
-                        strokeWidth = 1.dp.toPx(),
-                    )
-                },
-            )
             .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

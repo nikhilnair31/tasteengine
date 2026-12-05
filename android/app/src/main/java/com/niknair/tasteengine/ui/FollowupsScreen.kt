@@ -60,10 +60,15 @@ import com.niknair.tasteengine.vm.VaultVm
  * with a small scrim for the title. The done/dismiss actions sit on the card itself.
  */
 @Composable
-fun FollowupsScreen(vm: VaultVm, openDetail: (String) -> Unit) {
+fun FollowupsScreen(
+    vm: VaultVm,
+    openDetail: (String) -> Unit,
+    openSettings: () -> Unit = {},
+) {
     val t = LocalTaste.current
     LaunchedEffect(Unit) { vm.loadFollowups() }
     var showFilter by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -124,8 +129,14 @@ fun FollowupsScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 FunnelGlyph(if (vm.followupStatus != "open") t.accentStrong else t.text)
             }
             Spacer(Modifier.weight(1f))
-            ViewControls(vm)
+            ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "view and filters") {
+                HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
+            }
         }
+    }
+
+    if (showSheet) {
+        ViewSheet(vm = vm, onDismiss = { showSheet = false }, onSettings = openSettings)
     }
 
     if (showFilter) {
@@ -206,7 +217,7 @@ private fun FollowupFilterSheet(
 @Composable
 private fun FollowupTile(f: Followup, vm: VaultVm, openDetail: (String) -> Unit) {
     val t = LocalTaste.current
-    Box(
+    Column(
         Modifier
             .fillMaxWidth()
             .background(t.surface)
@@ -237,23 +248,43 @@ private fun FollowupTile(f: Followup, vm: VaultVm, openDetail: (String) -> Unit)
                     modifier = Modifier.padding(9.dp),
                 )
             }
+            // solid marks, no veil: the translucent chips read as a different app
             Box(
                 Modifier
                     .align(Alignment.TopStart)
-                    .background(t.surface, RoundedCornerShape(0.dp))
+                    .background(t.surface)
                     .border(1.dp, t.line, RoundedCornerShape(0.dp))
                     .padding(horizontal = 5.dp, vertical = 3.dp),
             ) {
-                Mark(f.kind, color = t.text)
+                Mark(f.kind, color = t.accentStrong)
             }
-            Row(Modifier.align(Alignment.TopEnd)) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 if (f.status == "open") {
-                    TileAction(Icons.Default.Done, "mark done", t.ok) { vm.updateFollowup(f.id, "done") }
+                    TileAction(Icons.Default.Done, "mark done", t.accentStrong) { vm.updateFollowup(f.id, "done") }
                     TileAction(Icons.Default.Close, "dismiss", t.text) { vm.updateFollowup(f.id, "dismissed") }
                 } else {
                     TileAction(Icons.Default.Refresh, "reopen", t.text) { vm.updateFollowup(f.id, "open") }
                 }
             }
+        }
+        if (f.title.isNotBlank()) {
+            Text(
+                f.title.trim().take(90),
+                color = t.text,
+                fontSize = 11.sp,
+                fontFamily = AppFont,
+                lineHeight = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
+            )
         }
     }
 }

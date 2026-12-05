@@ -9,10 +9,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,6 +92,8 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
     var showNote by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     var searchFocused by remember { mutableStateOf(false) }
+    // press-and-hold starts a selection, tap toggles while one is open
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     // load-more watch: read scroll state inside snapshotFlow, NOT in composition —
     // reading layoutInfo during composition recomposed the whole screen on every
@@ -145,10 +149,21 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
                             if (item.cover != null && item.cover.best.isNotEmpty()) "cover" else "text"
                         },
                     ) { item ->
-                        VaultCard(item) {
-                            vm.interact(item.id)
-                            openDetail(item.id)
-                        }
+                        VaultCard(
+                            item = item,
+                            selected = item.id in selected,
+                            onClick = {
+                                if (selected.isEmpty()) {
+                                    vm.interact(item.id)
+                                    openDetail(item.id)
+                                } else {
+                                    selected = if (item.id in selected) selected - item.id else selected + item.id
+                                }
+                            },
+                            onLongPress = {
+                                selected = if (item.id in selected) selected - item.id else selected + item.id
+                            },
+                        )
                     }
                     if (g.loading && g.items.isNotEmpty()) {
                         item(span = StaggeredGridItemSpan.FullLine) {
@@ -173,7 +188,41 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
         }
 
         // ------------------------------------------------------------ bottom bar
-        Row(
+        if (selected.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(BottomBarHeight)
+                    .background(t.surface)
+                    .padding(start = 14.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${selected.size} selected",
+                    color = t.accentStrong,
+                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                )
+                Spacer(Modifier.weight(1f))
+                FlatButton("copy links", ghost = true, onClick = {
+                    val links = vm.grid.items.filter { it.id in selected }
+                        .map { it.url }.filter { it.isNotBlank() }
+                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                    cm?.setPrimaryClip(
+                        android.content.ClipData.newPlainText("taste engine", links.joinToString("\n")),
+                    )
+                    Toast.makeText(context, "${links.size} links copied", Toast.LENGTH_SHORT).show()
+                })
+                Spacer(Modifier.width(6.dp))
+                FlatButton("delete", danger = true, onClick = {
+                    selected.forEach { vm.deleteItem(it) }
+                    Toast.makeText(context, "${selected.size} deleted", Toast.LENGTH_SHORT).show()
+                    selected = emptySet()
+                })
+                Spacer(Modifier.width(6.dp))
+                FlatButton("x", ghost = true, onClick = { selected = emptySet() })
+            }
+        } else Row(
             Modifier
                 .fillMaxWidth()
                 .height(BottomBarHeight)
@@ -201,8 +250,8 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
                     .height(44.dp),
             )
             Spacer(Modifier.width(6.dp))
-            ToolIcon(active = showSheet || vm.activeFilterCount() > 0, onClick = { showSheet = true }, desc = "filters and view") {
-                GridGlyph(vm.gridColumns, if (showSheet || vm.activeFilterCount() > 0) t.accentStrong else t.text)
+            ToolIcon(active = showSheet || vm.activeFilterCount() > 0, onClick = { showSheet = true }, desc = "view and filters") {
+                HamburgerGlyph(if (showSheet || vm.activeFilterCount() > 0) t.accentStrong else t.text)
             }
         }
     }
@@ -233,7 +282,7 @@ private val sortOptions = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit, onSettings: () -> Unit) {
+fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit, onSettings: () -> Unit) {
     val t = LocalTaste.current
     var filtersOpen by remember { mutableStateOf(false) }
     ModalBottomSheet(
@@ -253,11 +302,13 @@ private fun ViewSheet(vm: VaultVm, onDismiss: () -> Unit, onNewSave: () -> Unit,
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel("view")
                 Spacer(Modifier.weight(1f))
-                FlatButton("new save", onClick = {
-                    onDismiss()
-                    onNewSave()
-                })
-                Spacer(Modifier.width(8.dp))
+                if (onNewSave != null) {
+                    FlatButton("new save", onClick = {
+                        onDismiss()
+                        onNewSave()
+                    })
+                    Spacer(Modifier.width(8.dp))
+                }
                 FlatButton("settings", ghost = true, onClick = {
                     onDismiss()
                     onSettings()
@@ -368,7 +419,14 @@ private fun activeFilters(vm: VaultVm): List<Pair<String, Int>> = buildList {
 
 /** Card mirrors the website: the media (or the post text) IS the card — no title strip. */
 @Composable
-fun VaultCard(item: ItemCard, onClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun VaultCard(
+    item: ItemCard,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+) {
     val t = LocalTaste.current
     val cover = item.cover
     val ratio = if (cover != null) 1f / cover.aspect else 1f
@@ -379,8 +437,8 @@ fun VaultCard(item: ItemCard, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .background(t.surface)
-            .border(1.dp, t.line, RoundedCornerShape(0.dp))
-            .clickable { onClick() },
+            .border(if (selected) 2.dp else 1.dp, if (selected) t.accentStrong else t.line, RoundedCornerShape(0.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongPress),
     ) {
         Box(
             Modifier
@@ -456,6 +514,16 @@ fun VaultCard(item: ItemCard, onClick: () -> Unit) {
                         letterSpacing = 1.5.sp,
                         modifier = Modifier.align(Alignment.Center),
                     )
+                }
+            }
+            if (selected) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .background(t.accentStrong)
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                ) {
+                    Text("✓", color = Color(0xFF120A0D), fontSize = 11.sp, fontFamily = AppFont)
                 }
             }
         }

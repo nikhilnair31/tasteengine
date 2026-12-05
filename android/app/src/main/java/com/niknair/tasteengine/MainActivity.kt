@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
                                     AppTab.FOLLOWUPS -> FollowupsScreen(
                                         vm = vm,
                                         openDetail = { vm.primeDetailStub(it); stack.add(Screen.Detail(it)) },
+                                        openSettings = { stack.add(Screen.Settings) },
                                     )
                                     AppTab.INSPIRE -> InspireScreen(
                                         vm = vm,
@@ -95,7 +96,7 @@ class MainActivity : ComponentActivity() {
                                 current = tab,
                                 onSelect = { tab = it },
                                 // followups draw their own toolbar; a second hairline stacked a grey seam above the tab bar
-                                hairline = tab == AppTab.INSPIRE || tab == AppTab.POSTS,
+                                hairline = false,
                             )
                         }
                         is Screen.Detail -> DetailScreen(
