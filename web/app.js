@@ -4562,7 +4562,7 @@ function resetInspireControls() {
   }
 }
 
-$("inspire-close").addEventListener("click", closeInspireView);
+// no close button: the sidebar tabs are the way out of a full-page view
 
 // brief bar: one input, one go. Blank means "pick something from the vault".
 const briefAsk = () => {
@@ -4679,8 +4679,13 @@ function inspRefChips(refs, candidates) {
     const id = resolveInspRef(ref, candidates);
     if (!id || seen.has(id)) return "";
     seen.add(id);
-    const raw = String(ref == null ? "" : ref);
-    const label = /^r\d{1,2}$/i.test(raw) ? raw : "ref " + id.slice(0, 6);
+    const rawRef = String(ref == null ? "" : ref);
+    const idxMatch = rawRef.match(/^r(\d{1,2})$/i);
+    const item = idxMatch
+      ? (candidates || [])[Number(idxMatch[1])]
+      : (candidates || []).find((c) => c && c.id === id);
+    const title = String((item && (item.title || item.text)) || "").trim().replace(/\s+/g, " ").slice(0, 26);
+    const label = title || ("saved #" + id.slice(0, 6));
     return `<button type="button" class="chip inspire-ref-chip" data-ref-id="${escAttr(id)}" title="open this saved item">${esc(label)}</button>`;
   }).join("");
 }
@@ -4774,7 +4779,6 @@ function renderInspireGallery(jobs) {
     return;
   }
   host.innerHTML = `
-    <h4 class="brief-section-title">earlier briefs</h4>
     <div class="inspire-gallery-grid">
       ${jobs.map((j) => {
         const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
@@ -4888,8 +4892,14 @@ function renderBrief(result) {
     ? `<h4 class="brief-section-title">make</h4><ol class="brief-steps">${make.map((s) => `<li>${esc(s.step || "")}${s.detail ? `<em>${esc(s.detail)}</em>` : ""}</li>`).join("")}</ol>`
     : "";
 
+  const stealLine = (s) => (s && typeof s === "object" ? String(s.line || s.what || s.why || "") : String(s || ""));
   const stealHtml = steal.length
-    ? `<h4 class="brief-section-title">steal</h4><ul class="brief-steal">${steal.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>`
+    ? `<h4 class="brief-section-title">steal</h4><ul class="brief-steal">${steal.map((s) => {
+        const line = stealLine(s).trim();
+        if (!line) return "";
+        const ref = s && typeof s === "object" && s.ref ? inspRefChips([s.ref], refs) : "";
+        return `<li>${esc(line)}${ref ? ` <span class="brief-steal-ref">${ref}</span>` : ""}</li>`;
+      }).join("")}</ul>`
     : "";
 
   const promptHtml = b.build_prompt

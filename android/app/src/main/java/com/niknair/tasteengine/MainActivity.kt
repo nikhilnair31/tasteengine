@@ -64,9 +64,12 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     LaunchedEffect(Unit) { vm.bootstrap() }
-                    BackHandler(enabled = stack.isNotEmpty() || tab != AppTab.POSTS) {
+                    BackHandler(enabled = stack.isNotEmpty() || vm.brief != null || vm.briefError != null || tab != AppTab.POSTS) {
                         if (stack.isNotEmpty()) {
                             stack.removeAt(stack.lastIndex)
+                        } else if (vm.brief != null || vm.briefError != null) {
+                            // close the open brief, stay on the inspire list
+                            vm.clearBrief()
                         } else {
                             tab = AppTab.POSTS
                         }

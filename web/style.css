@@ -2970,3 +2970,18 @@ body.rail-hover #detail {
 .inspire-gallery-card.text-only .gc-title { padding-top: 0; font-size: .9rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .inspire-gallery-card.text-only .gc-foot { padding-top: 8px; }
 .inspire-gallery .brief-section-title { color: color-mix(in srgb, var(--text) 78%, transparent); }
+
+/* Inspire tab: it owns the screen, so no second search box, no floating close,
+   no rounded edges — Taste Engine is a sharp-cornered surface. */
+#main.inspire-open .searchbox { display: none !important; }
+.inspire-gallery { padding: 6px 24px 48px; }
+.inspire-results { padding: 0 24px; }
+.inspire-gallery-grid { gap: 8px; }
+.inspire-gallery-card { border-radius: 0; background: transparent; border: 1px solid rgba(255, 255, 255, .16); }
+.inspire-gallery-card:hover { border-color: rgba(255, 255, 255, .38); }
+.inspire-gallery-card img { border-bottom: 1px solid rgba(255, 255, 255, .12); }
+.brief-chip { border-radius: 0; }
+.brief-chip.quality.mild { color: #ffd9e3; border-color: var(--accent-strong); background: rgba(228, 98, 139, .28); }
+.brief-chip.quality.obvious, .brief-chip.quality.template { color: #fff; border-color: #ff5470; background: rgba(255, 84, 112, .32); }
+.brief-steal-ref { display: inline-block; margin-left: 6px; }
+.brief-steal-ref .inspire-ref-chip { padding: 1px 6px; font-size: .64rem; }

@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -82,6 +85,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         // no tab label up top: the other tabs do not carry one either, and the
         // prompt bar belongs at the bottom with every other control
         BriefBody(
+            vm = vm,
             brief = brief,
             about = vm.briefAbout,
             loading = brief == null && vm.briefLoading,
@@ -152,6 +156,7 @@ private fun promptOnly(brief: Brief?): String = brief?.buildPrompt ?: ""
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BriefBody(
+    vm: VaultVm,
     brief: Brief?,
     about: String,
     loading: Boolean,
@@ -164,6 +169,7 @@ private fun BriefBody(
     val t = LocalTaste.current
     when {
         brief == null && !loading -> InspireGallery(
+            vm = vm,
             recent = recent,
             onOpen = onOpenRecent,
             modifier = modifier.fillMaxSize(),
@@ -436,19 +442,17 @@ private fun MetaChip(
     modifier: Modifier = Modifier,
     filled: Boolean = false,
 ) {
-    // One shape for background AND border, otherwise the fill paints a square
-    // box behind the rounded outline.
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(0.dp)
     Row(
         modifier
-            .background(if (filled) color.copy(alpha = 0.13f) else Color.Transparent, shape)
-            .border(1.dp, color.copy(alpha = if (filled) 0.45f else 0.22f), shape)
+            .background(if (filled) color.copy(alpha = 0.26f) else Color.Transparent, shape)
+            .border(1.dp, color.copy(alpha = if (filled) 0.85f else 0.3f), shape)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text,
-            color = color,
+            color = if (filled) t.text else color,
             fontSize = 10.sp,
             fontFamily = AppFont,
             maxLines = 1,
@@ -458,150 +462,176 @@ private fun MetaChip(
 }
 
 @Composable
-private fun InspireGallery(recent: List<RecentBrief>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun InspireGallery(
+    vm: VaultVm,
+    recent: List<RecentBrief>,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val t = LocalTaste.current
-    if (recent.isEmpty()) {
-        NoteBlock(
-            "type an idea, or leave it empty and the vault picks one\n\nthe brief comes from what you already saved",
-            modifier = modifier,
-        )
-        return
-    }
-    LazyColumn(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-    ) {
-        item {
-            Text(
-                "ask above, or reopen one",
-                color = t.muted,
-                fontSize = 11.sp,
-                fontFamily = AppFont,
-                modifier = Modifier.padding(bottom = 8.dp),
+    var query by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf("newest") }
+    var kind by remember { mutableStateOf("") }
+    var showSheet by remember { mutableStateOf(false) }
+    val kinds = remember(recent) { recent.map { it.kind.lowercase() }.filter { it.isNotBlank() }.distinct().sorted() }
+
+    val filtered = remember(recent, query, sort, kind) {
+        val q = query.trim().lowercase()
+        recent
+            .filter { kind.isBlank() || it.kind.equals(kind, ignoreCase = true) }
+            .filter {
+                q.isBlank() ||
+                    it.title.lowercase().contains(q) ||
+                    it.about.lowercase().contains(q) ||
+                    it.kind.lowercase().contains(q)
+            }
+            .sortedWith(
+                when (sort) {
+                    "oldest" -> compareBy { it.updatedAt }
+                    "best" -> compareByDescending { it.score }
+                    "worst" -> compareBy { it.score }
+                    else -> compareByDescending { it.updatedAt }
+                }
             )
+    }
+
+    Column(modifier.fillMaxWidth()) {
+        // Same furniture as the posts tab: a search box and a hamburger sheet.
+        Row(
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SearchRow(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "search past briefs…",
+                focused = false,
+                onFocusChange = { },
+                onSubmit = { },
+                onClear = { query = "" },
+                modifier = Modifier.weight(1f).height(38.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {
+                HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
+            }
         }
-        items(recent.size) { i ->
-            val b = recent[i]
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(b.jobId) }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        if (recent.isEmpty()) {
+            NoteBlock(
+                "type an idea above, or leave it empty and the vault picks one\n\nevery brief you ask for lands here",
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (filtered.isEmpty()) {
+            NoteBlock("nothing matches that.\n\ntry a different word, or clear the filter", modifier = Modifier.fillMaxSize())
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(vm.gridColumns.coerceIn(1, 4)),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(
-                    Modifier
-                        .size(56.dp)
-                        .background(t.surface2)
-                        .border(1.dp, t.line, RoundedCornerShape(0.dp)),
-                ) {
-                    if (b.thumb.isNotEmpty()) {
-                        AsyncImage(
-                            model = Api.mediaUrl(b.thumb),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
+                gridItems(filtered.size) { i ->
+                    val b = filtered[i]
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(t.surface)
+                            .border(1.dp, t.line, RoundedCornerShape(0.dp))
+                            .clickable { onOpen(b.jobId) }
+                            .padding(8.dp),
+                    ) {
+                        if (b.thumb.isNotEmpty() && vm.gridColumns <= 2) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(96.dp)
+                                    .background(t.surface2)
+                                    .border(1.dp, t.line, RoundedCornerShape(0.dp)),
+                            ) {
+                                AsyncImage(
+                                    model = Api.mediaUrl(b.thumb),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        Text(
+                            b.title.ifEmpty { b.about.ifEmpty { "untitled brief" } },
+                            color = t.text,
+                            fontSize = 13.sp,
+                            fontFamily = AppFont,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (b.about.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                b.about.lowercase(),
+                                color = t.muted,
+                                fontSize = 10.sp,
+                                fontFamily = AppFont,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (b.score >= 0) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "${b.score} · ${b.band.lowercase()}",
+                                color = when (b.band.lowercase()) {
+                                    "obvious", "template" -> t.danger
+                                    "mild" -> t.accentStrong
+                                    else -> t.muted
+                                },
+                                fontSize = 10.sp,
+                                fontFamily = AppFont,
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        b.title.ifEmpty { "untitled brief" },
-                        color = t.text,
-                        fontSize = 14.sp,
-                        fontFamily = AppFont,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        (b.about.ifEmpty { b.kind }).lowercase(),
-                        color = t.muted,
-                        fontSize = 11.sp,
-                        fontFamily = AppFont,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            }
+        }
+    }
+
+    if (showSheet) {
+        GridMenuSheet(vm = vm, onDismiss = { showSheet = false }) {
+            SectionLabel("sort")
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("newest" to "newest", "oldest" to "oldest", "best" to "best quality", "worst" to "worst quality").forEach { (value, label) ->
+                    Chip(label, active = sort == value, count = null) {
+                        sort = value
+                        showSheet = false
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                if (b.score >= 0) {
-                    Text(
-                        "${b.score}",
-                        color = when (b.band.lowercase()) {
-                            "obvious", "template" -> t.danger
-                            "mild" -> t.accentStrong
-                            else -> t.muted
-                        },
-                        fontSize = 11.sp,
-                        fontFamily = AppFont,
-                    )
+            }
+            if (kinds.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                SectionLabel("kind")
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Chip("all", active = kind.isBlank(), count = null) {
+                        kind = ""
+                        showSheet = false
+                    }
+                    kinds.forEach { k ->
+                        Chip(k, active = kind == k, count = null) {
+                            kind = k
+                            showSheet = false
+                        }
+                    }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun BriefTitle(text: String) {
-    SectionLabel(text, Modifier.padding(top = 16.dp, bottom = 6.dp))
-}
-
-@Composable
-private fun BriefCard(content: @Composable () -> Unit) {
-    val t = LocalTaste.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 6.dp)
-            .background(t.surface2)
-            .border(1.dp, t.lineSoft, RoundedCornerShape(0.dp))
-            .padding(10.dp),
-    ) {
-        content()
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PaletteRow(brief: Brief) {
-    val t = LocalTaste.current
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        brief.palette.forEach { sw ->
-            val c = hexColor(sw.hex)
-            Column(Modifier.width(78.dp)) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .background(c ?: t.surface2)
-                        .border(1.dp, t.line, RoundedCornerShape(0.dp)),
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    sw.hex.lowercase(),
-                    color = t.text,
-                    fontSize = 10.sp,
-                    fontFamily = AppFont,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    sw.role.ifEmpty { sw.name },
-                    color = t.muted,
-                    fontSize = 9.sp,
-                    fontFamily = AppFont,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-private fun hexColor(hex: String): Color? = runCatching {
-    Color(android.graphics.Color.parseColor(hex.trim()))
-}.getOrNull()

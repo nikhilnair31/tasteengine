@@ -425,6 +425,19 @@ object BriefParse {
         return out
     }
 
+    /** Newer briefs carry steal entries as {line, ref}; older ones are plain strings. */
+    private fun stealLines(a: JSONArray?): List<String> {
+        if (a == null) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until a.length()) {
+            val obj = a.optJSONObject(i)
+            val v = obj?.let { it.optString("line").ifEmpty { it.optString("what").ifEmpty { it.optString("why") } } }
+                ?: a.optString(i)
+            if (v.isNotEmpty()) out.add(v)
+        }
+        return out
+    }
+
     /** job = the inspire_status payload: { state, result: { brief, refs, brainstorm } } */
     fun fromJob(job: JSONObject?): Brief? {
         if (job == null) return null
@@ -507,7 +520,7 @@ object BriefParse {
             shape = build?.optString("shape") ?: "",
             parts = parts,
             make = make,
-            steal = strings(b.optJSONArray("steal")),
+            steal = stealLines(b.optJSONArray("steal")),
             buildPrompt = b.optString("build_prompt"),
             refs = refs,
             lensName = result.optJSONObject("brainstorm")?.optString("name") ?: "",
