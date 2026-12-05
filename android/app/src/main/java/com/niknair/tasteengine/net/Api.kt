@@ -253,7 +253,8 @@ object Api {
         }
 
     suspend fun inspireRecent(limit: Int = 30): JSONObject = withContext(Dispatchers.IO) {
-        exec(buildRequest("api/inspire/recent?limit=$limit"))
+        // query goes through the builder: encodedPath() would escape a "?" inside path
+        exec(buildRequest("api/inspire/recent", query = mapOf("limit" to limit.toString())))
     }
 
     suspend fun inspireStatus(jobId: String): JSONObject = withContext(Dispatchers.IO) {

@@ -4591,6 +4591,7 @@ const inspireTab = (e) => {
   $("inspire-results").classList.add("hidden");
   const status = $("insp-status");
   if (status) { status.className = "import-status"; status.textContent = ""; }
+  setInspireGalleryVisible(true);
 };
 $("btn-inspire-nav").addEventListener("click", inspireTab);
 $("cmd-inspire").addEventListener("click", inspireTab);
@@ -4609,6 +4610,7 @@ function runInspire(about, seedId = "", seedIds = []) {
       ? "using this post as the visual seed…"
       : about ? "building a brief for: " + about : "picking an idea from the vault…";
   $("inspire-results").classList.add("hidden");
+  setInspireGalleryVisible(false);
   const body = { mode: "brief", project: "mixed", platform: "any", about, seed_id: seedId, seed_ids: seedIds };
   api("/api/inspire", { method: "POST", body })
     .then((started) => watchInspireJob(started.job_id, status))
@@ -4759,6 +4761,11 @@ function contrastText(hex) {
 
 let galleryLoaded = 0;
 
+function setInspireGalleryVisible(show) {
+  const host = $("inspire-gallery");
+  if (host) host.classList.toggle("hidden", !show);
+}
+
 function renderInspireGallery(jobs) {
   const host = $("inspire-gallery");
   if (!host) return;
@@ -4773,8 +4780,8 @@ function renderInspireGallery(jobs) {
         const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
         const band = j.slop ? j.slop.band || "" : "";
         const when = String(j.updated_at || "").slice(5, 16).replace("T", " ");
-        const thumb = j.thumb ? `<img src="${escAttr(j.thumb)}" alt="" loading="lazy">` : `<div class="inspire-gallery-blank"></div>`;
-        return `<button type="button" class="inspire-gallery-card" data-job="${escAttr(j.job_id)}">
+        const thumb = j.thumb ? `<img src="${escAttr(j.thumb)}" alt="" loading="lazy">` : "";
+        return `<button type="button" class="inspire-gallery-card${thumb ? "" : " text-only"}" data-job="${escAttr(j.job_id)}">
           ${thumb}
           <span class="gc-title">${esc(j.title || j.about || "untitled brief")}</span>
           <span class="gc-meta">${esc(j.about || j.kind || "")}</span>
@@ -4895,6 +4902,7 @@ function renderBrief(result) {
     ? `<p class="inspire-refs-note">open brainstorm · lens: ${esc(result.brainstorm.name)}</p>`
     : "";
 
+  setInspireGalleryVisible(false);
   const about = (result.about || "").trim();
   const chips = [
     b.kind ? `<span class="brief-chip">${esc(b.kind)}</span>` : "",
@@ -4951,6 +4959,7 @@ function renderBrief(result) {
 }
 
 function renderInspireResult(result) {
+  setInspireGalleryVisible(false);
   const host = $("inspire-results");
   if (!host) return;
   const direction = result.direction || {};
