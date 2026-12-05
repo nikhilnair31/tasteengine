@@ -18,6 +18,7 @@ import com.niknair.tasteengine.net.ItemCard
 import com.niknair.tasteengine.net.Parse
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import kotlin.random.Random
@@ -505,6 +506,68 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- inspire gallery: finished briefs, newest first
+
+    var recentBriefs by mutableStateOf<List<RecentBrief>>(emptyList())
+        private set
+    var recentLoading by mutableStateOf(false)
+        private set
+
+    fun loadRecentBriefs() {
+        if (recentLoading) return
+        recentLoading = true
+        viewModelScope.launch {
+            try {
+                val data = Api.inspireRecent(30)
+                val arr = data.optJSONArray("jobs") ?: JSONArray()
+                val out = mutableListOf<RecentBrief>()
+                for (i in 0 until minOf(arr.length(), 30)) {
+                    val j = arr.optJSONObject(i) ?: continue
+                    val slop = j.optJSONObject("slop")
+                    out.add(
+                        RecentBrief(
+                            jobId = j.optString("job_id"),
+                            title = j.optString("title"),
+                            about = j.optString("about"),
+                            kind = j.optString("kind"),
+                            score = slop?.optInt("score", -1) ?: -1,
+                            band = slop?.optString("band") ?: "",
+                            thumb = j.optString("thumb"),
+                            when = j.optString("updated_at"),
+                        )
+                    )
+                }
+                recentBriefs = out
+            } catch (_: Exception) {
+            } finally {
+                recentLoading = false
+            }
+        }
+    }
+
+    /** Open one of the earlier briefs straight from its finished job. */
+    fun openBriefJob(jobId: String) {
+        if (jobId.isEmpty() || briefLoading) return
+        briefLoading = true
+        briefError = null
+        viewModelScope.launch {
+            try {
+                val job = Api.inspireStatus(jobId)
+                if (job.optString("state") != "done") throw IllegalStateException("that brief is not ready")
+                val b = BriefParse.fromJob(job)
+                if (b == null) throw IllegalStateException("the server returned no brief")
+                val about = job.optJSONObject("result")?.optString("about") ?: ""
+                briefAbout = about
+                briefJobId = jobId
+                brief = b
+            } catch (e: Exception) {
+                briefError = e.message ?: "could not open that brief"
+            } finally {
+                briefLoading = false
+            }
+        }
+    }
+
     /** Markdown of the current brief, for the copy button. */
     suspend fun briefMarkdown(): String {
         val id = briefJobId ?: return ""
@@ -530,3 +593,14 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         return out
     }
 }
+/** One row of the Inspire gallery: a finished brief, already scored. */
+data class RecentBrief(
+    val jobId: String,
+    val title: String,
+    val about: String,
+    val kind: String,
+    val score: Int,
+    val band: String,
+    val thumb: String,
+    val when: String,
+)

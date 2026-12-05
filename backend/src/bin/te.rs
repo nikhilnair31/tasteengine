@@ -66,6 +66,23 @@ fn req(method: &str, path: &str, body: Option<String>) -> (u16, String) {
     }
 }
 
+fn req_ct(method: &str, path: &str, ct: &str, body: String) -> (u16, String) {
+    let url = format!("{}{}", base(), path);
+    let mut r = match method {
+        "POST" => ureq::post(&url),
+        _ => ureq::get(&url),
+    };
+    if let Some(a) = auth_header() {
+        r = r.set("Authorization", &a);
+    }
+    let result = r.set("Content-Type", ct).send_string(&body);
+    match result {
+        Ok(resp) => (resp.status(), resp.into_string().unwrap_or_default()),
+        Err(ureq::Error::Status(code, resp)) => (code, resp.into_string().unwrap_or_default()),
+        Err(e) => (0, format!("{{\"detail\":\"{e}\"}}")),
+    }
+}
+
 fn pretty(raw: &str) {
     match serde_json::from_str::<serde_json::Value>(raw) {
         Ok(v) => println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default()),
@@ -103,7 +120,7 @@ fn main() {
     }
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("usage: te <ls|search|save|sources|gates|origin|token> [args]");
+        eprintln!("usage: te <ls|search|save|detail|delete|explain|refresh|note|tags|followup|trash|cleanup|inspire|brief|slop|import|sources|gates|origin|token> [args]");
         exit(2);
     }
     let pos = positional(&args);
@@ -248,6 +265,35 @@ fn main() {
                         exit(1);
                     }
                 }
+            }
+        }
+        "import" => {
+            let path = pos.get(1).cloned().unwrap_or_default();
+            if path.is_empty() {
+                eprintln!("usage: te import <file.csv|file.json>");
+                exit(2);
+            }
+            let bytes = std::fs::read(&path).unwrap_or_default();
+            if bytes.is_empty() {
+                eprintln!("cannot read {path}");
+                exit(2);
+            }
+            let filename = std::path::Path::new(&path)
+                .file_name()
+                .and_then(|f| f.to_str())
+                .unwrap_or("import.csv")
+                .to_string();
+            let content = String::from_utf8_lossy(&bytes);
+            let boundary = format!("----te{}", std::process::id());
+            let body = format!(
+                "--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{f}\"\r\nContent-Type: application/octet-stream\r\n\r\n{c}\r\n--{b}--\r\n",
+                b = boundary, f = filename, c = content
+            );
+            let ct = format!("multipart/form-data; boundary={boundary}");
+            let (code, out) = req_ct("POST", "/api/import", &ct, body);
+            pretty(&out);
+            if code >= 400 {
+                exit(1);
             }
         }
         "detail" => {

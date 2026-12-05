@@ -500,7 +500,6 @@ function restoreView() {
   if (v === "followups") openFollowupsView();
   else if (v === "trash") openTrashView();
   else if (v === "cleanup") openCleanupView();
-  else if (v === "groups") openGroupsView();
   else if (v === "inspire") openInspireView();
   else if (v === "settings") { $("settings").classList.remove("hidden"); syncSettingsUI(); }
   else { v = "posts"; }
@@ -530,8 +529,7 @@ window.addEventListener("popstate", () => {
   if (!alreadyOpen) {
     if (v === "followups") openFollowupsView();
     else if (v === "trash") openTrashView();
-    else if (v === "groups") openGroupsView();
-    else if (v === "cleanup") openCleanupView();
+      else if (v === "cleanup") openCleanupView();
     else if (v === "inspire") openInspireView();
     else if (v === "settings") { $("settings").classList.remove("hidden"); syncTopbarVar(); syncSettingsUI(); }
   }
@@ -4548,6 +4546,7 @@ function openInspireView() {
   closeGroupsView();
   $("inspire").classList.remove("hidden");
   $("main").classList.add("inspire-open");
+  loadInspireGallery();
   pushView("inspire");
 }
 function resetInspireControls() {
@@ -4565,7 +4564,7 @@ function resetInspireControls() {
 
 $("inspire-close").addEventListener("click", closeInspireView);
 
-// brief bar: one input, one go, one "suggest something"
+// brief bar: one input, one go. Blank means "pick something from the vault".
 const briefAsk = () => {
   const q = $("brief-q");
   runInspire(q ? q.value.trim() : "");
@@ -4577,12 +4576,6 @@ $("brief-q").addEventListener("keydown", (e) => {
     briefAsk();
   }
 });
-$("brief-suggest").addEventListener("click", () => {
-  const q = $("brief-q");
-  if (q) q.value = "";
-  runInspire("");
-});
-
 $("btn-inspire").addEventListener("click", (e) => {
   e.preventDefault();
   $("sort-menu").classList.add("hidden");
@@ -4645,6 +4638,7 @@ async function watchInspireJob(jobId, status) {
       const result = job.result || {};
       if (result.mode === "brief") {
         renderBrief(result);
+        if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
         return;
       }
       renderInspireResult(result);
@@ -4752,6 +4746,79 @@ function contrastText(hex) {
 
 /* ---------- build brief: one thing to make, from saved taste ---------- */
 
+/* ---------- inspire gallery: every finished brief, newest first ---------- */
+
+let galleryLoaded = 0;
+
+function renderInspireGallery(jobs) {
+  const host = $("inspire-gallery");
+  if (!host) return;
+  if (!jobs || !jobs.length) {
+    host.innerHTML = "";
+    return;
+  }
+  host.innerHTML = `
+    <h4 class="brief-section-title">earlier briefs</h4>
+    <div class="inspire-gallery-grid">
+      ${jobs.map((j) => {
+        const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
+        const band = j.slop ? j.slop.band || "" : "";
+        const when = String(j.updated_at || "").slice(5, 16).replace("T", " ");
+        const thumb = j.thumb ? `<img src="${escAttr(j.thumb)}" alt="" loading="lazy">` : `<div class="inspire-gallery-blank"></div>`;
+        return `<button type="button" class="inspire-gallery-card" data-job="${escAttr(j.job_id)}">
+          ${thumb}
+          <span class="gc-title">${esc(j.title || "untitled brief")}</span>
+          <span class="gc-meta">${esc(j.about || j.kind || "")}</span>
+          <span class="gc-foot"><span class="brief-chip quality ${escAttr(band)}">${score != null ? score + " · " + esc(band) : "quality ?"}</span><span class="gc-when">${esc(when)}</span></span>
+        </button>`;
+      }).join("")}
+    </div>`;
+  host.querySelectorAll(".inspire-gallery-card").forEach((card) => {
+    card.addEventListener("click", () => openInspireJob(card.dataset.job));
+  });
+}
+
+async function loadInspireGallery() {
+  galleryLoaded = Date.now();
+  try {
+    const data = await api("/api/inspire/recent?limit=30");
+    renderInspireGallery(data.jobs || []);
+  } catch (err) {
+    if (err.message !== "auth required") renderInspireGallery([]);
+  }
+}
+
+async function openInspireJob(jobId) {
+  if (!jobId) return;
+  const status = $("insp-status");
+  if (status) {
+    status.className = "import-status";
+    status.textContent = "opening earlier brief…";
+  }
+  try {
+    const job = await api("/api/inspire/" + encodeURIComponent(jobId));
+    if (!job || job.state !== "done" || !job.result) {
+      if (status) status.textContent = "that brief is not ready";
+      return;
+    }
+    resetInspireControls();
+    resetInspirePreview();
+    if (status) status.textContent = "";
+    const result = job.result;
+    if (result.mode === "brief") {
+      renderBrief(result);
+    } else {
+      renderInspireResult(result);
+      renderInspirePreviewComposer(result, jobId);
+      const exportBtn = $("inspire-export");
+      if (exportBtn) exportBtn.classList.remove("hidden");
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (err) {
+    if (status) status.textContent = "could not open that brief: " + err.message;
+  }
+}
+
 function renderBrief(result) {
   const host = $("inspire-results");
   if (!host) return;
@@ -4819,10 +4886,18 @@ function renderBrief(result) {
     ? `<p class="inspire-refs-note">open brainstorm · lens: ${esc(result.brainstorm.name)}</p>`
     : "";
 
+  const about = (result.about || "").trim();
+  const chips = [
+    b.kind ? `<span class="brief-chip">${esc(b.kind)}</span>` : "",
+    about ? `<span class="brief-chip asked">asked · ${esc(about)}</span>` : "",
+    result.slop
+      ? `<span class="brief-chip quality ${escAttr(result.slop.band || "")}" title="${escAttr((result.slop.fired || []).map((r) => r.label).join(" · "))}">quality ${Number(result.slop.score) || 0} · ${esc(result.slop.band || "")}${result.slop.repaired ? " · repaired" : ""}</span>`
+      : "",
+  ].filter(Boolean).join("");
   host.innerHTML = `
   <div class="inspire-output">
-    <div class="inspire-head"><h3>${esc(b.title || "build brief")}</h3>${result.slop ? `<span class="brief-slop" title="${esc((result.slop.fired || []).map((r) => r.label).join(" · "))}">quality ${Number(result.slop.score) || 0}/100 · ${esc(result.slop.band || "")}${result.slop.repaired ? " · repaired" : ""}</span>` : ""}</div>
-    ${b.kind ? `<span class="brief-kind">${esc(b.kind)}</span>` : ""}
+    <div class="inspire-head"><h3>${esc(b.title || "build brief")}</h3></div>
+    ${chips ? `<div class="brief-chips">${chips}</div>` : ""}
     ${b.one_liner ? `<p class="brief-one-liner">${esc(b.one_liner)}</p>` : ""}
     ${themesHtml}
     ${palHtml}

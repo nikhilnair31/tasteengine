@@ -42,15 +42,13 @@ fn tool_defs() -> Value {
             {"name": "explain_item", "description": "Queue a verbose explainer. Default returns immediately with status. Pass wait_seconds > 0 to block until done (max 300).", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}, "wait_seconds": {"type": "integer", "default": 0}}, "required": ["item_id"]}},
             {"name": "vault_meta", "description": "Counts by source, platform, hue, tag, kind. Good for 'what do I have'.", "inputSchema": {"type": "object", "properties": {}}},
             {"name": "list_followups", "description": "List follow-up actions extracted from saved posts. Shopping rows include product links from Amazon, Alibaba, AliExpress, Temu, Seeed Studio, and other online stores.", "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "default": "open"}, "kind": {"type": "string", "default": ""}}}},
+            {"name": "import_bookmarks", "description": "Bulk import bookmarks from the same CSV/JSON importer the website uses. Pass the file text as content; filename only picks the format.", "inputSchema": {"type": "object", "properties": {"content": {"type": "string"}, "filename": {"type": "string", "default": "import.csv"}}, "required": ["content"]}},
             {"name": "delete_item", "description": "Delete an item and its media files.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}}, "required": ["item_id"]}},
             {"name": "inspire", "description": "Start a design-DIRECTION job (palette, typography, one material system, optional renders). Use brief instead when the user wants something to BUILD. Default returns {job_id} immediately — poll inspire_status. Pass wait_seconds > 0 to block.", "inputSchema": {"type": "object", "properties": {"project": {"type": "string", "default": "mixed"}, "platform": {"type": "string", "default": "any"}, "vibe": {"type": "string", "default": ""}, "style": {"type": "string", "default": ""}, "about": {"type": "string", "default": ""}, "wait_seconds": {"type": "integer", "default": 0}}}},
             {"name": "inspire_status", "description": "Check a running inspire job. Returns state + result when done.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}}, "required": ["job_id"]}},
             {"name": "inspire_styles", "description": "Counts of every visual style family across the vault (gradients, typography, poster, pixel, dither, ...) with one exemplar item each.", "inputSchema": {"type": "object", "properties": {}}},
             {"name": "brief", "description": "BUILD BRIEF from the saved taste vault. Returns ONE concrete thing to make, grounded in saved refs: kind (website/app/game/object/electronics/3dprint/interior/print/other), themes, palette hexes, type stack, parts, build steps, what to steal, and a ready build_prompt to hand to an agent. Use this for \"what should I build\", \"give me an idea\", \"fonts and palette for X\", \"gameplay idea\", \"3D print idea\". Leave about empty to get an invented suggestion. Default returns {job_id} — poll brief_status.", "inputSchema": {"type": "object", "properties": {"about": {"type": "string", "default": ""}, "seed_ids": {"type": "array", "items": {"type": "string"}}, "wait_seconds": {"type": "integer", "default": 0}}}},
             {"name": "brief_status", "description": "Check a running build-brief job. Returns state plus the brief when done. The result carries a ready build_prompt and the reference items.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}}, "required": ["job_id"]}},
-            {"name": "list_groups", "description": "List the vault's similarity groups (k-means clusters of the fused image+text vectors), biggest first, with a label, size, cohesion, dominant hue, and cover item ids. No model call. Use get_group or random_group to open one.", "inputSchema": {"type": "object", "properties": {"min_size": {"type": "integer", "default": 4}, "limit": {"type": "integer", "default": 60}}}},
-            {"name": "random_group", "description": "Return one coherent similarity group the caller has not seen lately, with its items. No model call, no job. Use this for serendipity: 'show me something related I forgot about'. Pass exclude with group ids already shown to keep it fresh.", "inputSchema": {"type": "object", "properties": {"min_size": {"type": "integer", "default": 6}, "limit": {"type": "integer", "default": 24}, "exclude": {"type": "array", "items": {"type": "integer"}}, "kind": {"type": "string", "default": ""}, "source": {"type": "string", "default": ""}, "hue": {"type": "string", "default": ""}, "tag": {"type": "string", "default": ""}}}},
-            {"name": "get_group", "description": "Open one similarity group by id: label, size, cohesion, hue, kinds, and its items as cards ordered by how close each item sits to the group center.", "inputSchema": {"type": "object", "properties": {"group_id": {"type": "integer"}, "limit": {"type": "integer", "default": 48}, "kind": {"type": "string", "default": ""}, "source": {"type": "string", "default": ""}, "hue": {"type": "string", "default": ""}, "tag": {"type": "string", "default": ""}}, "required": ["group_id"]}},
             {"name": "set_followup_status", "description": "Mark a follow-up open, done or dismissed.", "inputSchema": {"type": "object", "properties": {"followup_id": {"type": "string"}, "status": {"type": "string"}}, "required": ["followup_id", "status"]}},
             {"name": "attach_note", "description": "Set or replace the free-text note on a saved item.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}, "note": {"type": "string"}}, "required": ["item_id", "note"]}},
             {"name": "set_tags", "description": "Replace an item's tags (lowercased, max 12).", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}, "required": ["item_id"]}},
@@ -280,31 +278,6 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
                 }
             }
         }
-        "list_groups" => {
-            let min_size = arg("min_size").as_i64().unwrap_or(4);
-            let limit = arg("limit").as_i64().unwrap_or(60);
-            tool_text(&crate::cluster::list(&conn, min_size, limit))
-        }
-        "random_group" => {
-            let min_size = arg("min_size").as_i64().unwrap_or(6);
-            let limit = arg("limit").as_i64().unwrap_or(24);
-            let exclude: Vec<i64> = arg("exclude")
-                .as_array()
-                .map(|a| a.iter().filter_map(|v| v.as_i64()).collect())
-                .unwrap_or_default();
-            let filter = crate::cluster::GroupFilter::from_json(args);
-            match crate::cluster::random(&conn, min_size, &exclude, limit, &filter) {
-                Some(v) => tool_text(&v),
-                None => tool_error("no groups yet: POST /api/admin/recompute-clusters"),
-            }
-        }
-        "get_group" => match arg("group_id").as_i64() {
-            Some(id) => match crate::cluster::get(&conn, id, arg("limit").as_i64().unwrap_or(48), &crate::cluster::GroupFilter::from_json(args)) {
-                Some(v) => tool_text(&v),
-                None => tool_error("no such group"),
-            },
-            None => tool_error("group_id is required"),
-        },
         "vault_meta" => tool_text(&vault::meta(&conn)),
         "list_followups" => {
             let items = vault::followups_query(&conn, &astr("status"), &astr("kind"));
@@ -414,6 +387,18 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
                 "vibes": ["retro-futuristic", "brutalist", "minimal", "dark", "playful",
                           "editorial", "organic", "techy", "glassy", "noisy"],
             }))
+        }
+        "import_bookmarks" => {
+            let filename = {
+                let f = astr("filename");
+                if f.is_empty() { "import.csv".to_string() } else { f }
+            };
+            let content = astr("content");
+            if content.trim().is_empty() {
+                tool_error("content is empty")
+            } else {
+                tool_text(&maintain::run_import(&conn, content.as_bytes(), &filename))
+            }
         }
         "set_followup_status" => {
             let body = json!({"status": astr("status")});

@@ -1619,20 +1619,13 @@ async fn main() {
         .route("/api/resolve", get(trawl_resolve))
         .route("/api/inspire", post(inspire_start_route))
         .route("/api/inspire/meta", get(inspire_meta_route))
+        .route("/api/inspire/recent", get(inspire_recent_route))
         .route("/api/inspire/preview", post(inspire_preview_start_route))
         .route("/api/inspire/preview/{job_id}", get(inspire_preview_status_route))
         .route("/api/inspire/{job_id}/export", get(inspire_export_route))
         .route("/api/inspire/{job_id}/brief.md", get(inspire_brief_md_route))
         .route("/api/inspire/{job_id}/design.md", get(inspire_design_md_route))
         .route("/api/inspire/{job_id}", get(inspire_status_route))
-        .route("/api/clusters", get(clusters_list_route))
-        .route("/api/clusters/random", get(clusters_random_route))
-        .route("/api/clusters/{group_id}", get(clusters_get_route))
-        // The SPA's Groups view still calls the old /api/groups paths. Keep the
-        // alias instead of shipping a frontend change for one word.
-        .route("/api/groups", get(clusters_list_route))
-        .route("/api/groups/random", get(clusters_random_route))
-        .route("/api/groups/{group_id}", get(clusters_get_route))
         .route("/api/admin/recompute-clusters", post(admin_recompute_clusters))
         .route("/api/admin/recompute-fused", post(admin_recompute_fused))
         // A mistyped /api path used to fall through to the SPA and answer
@@ -1795,6 +1788,17 @@ async fn inspire_start_route(
         "seed_ids": seed_ids,
     });
     with_conn(&state, |conn| Json(json!({"job_id": inspire::start(conn, &params)})).into_response())
+}
+
+async fn inspire_recent_route(
+    axum::extract::State(state): axum::extract::State<Arc<App>>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let limit = q
+        .get("limit")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(24);
+    with_conn(&state, |conn| Json(inspire::recent(conn, limit)).into_response())
 }
 
 async fn inspire_meta_route(

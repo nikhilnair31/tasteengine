@@ -1011,6 +1011,53 @@ pub fn status(conn: &Connection, job_id: &str) -> Value {
     Value::Object(out)
 }
 
+/// Recent finished jobs, newest first, for the Inspire gallery. Only the fields
+/// a list view needs; open the job for the full brief.
+pub fn recent(conn: &Connection, limit: i64) -> Value {
+    let rows = vault::fetch_rows(
+        conn,
+        "SELECT job_id, params, result, updated_at FROM inspire_jobs \
+         WHERE state='done' AND result IS NOT NULL AND result != '' \
+         ORDER BY updated_at DESC LIMIT ?",
+        &[json!(limit.clamp(1, 100))],
+    );
+    let mut jobs = Vec::new();
+    for row in rows {
+        let result: Value = row
+            .get("result")
+            .and_then(|v| v.as_str())
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or(Value::Null);
+        let params: Value = row
+            .get("params")
+            .and_then(|v| v.as_str())
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or(Value::Null);
+        let brief = result.get("brief").cloned().unwrap_or(Value::Null);
+        if brief.is_null() && result.get("direction").is_none() {
+            continue;
+        }
+        let refs = result.get("refs").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let thumb = refs
+            .first()
+            .and_then(|r| r.get("thumb"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        jobs.push(json!({
+            "job_id": row.get("job_id").cloned().unwrap_or(json!("")),
+            "updated_at": row.get("updated_at").cloned().unwrap_or(json!("")),
+            "mode": params.get("mode").cloned().unwrap_or(json!("brief")),
+            "about": params.get("about").cloned().unwrap_or(json!("")),
+            "title": brief.get("title").cloned().unwrap_or(json!("")),
+            "kind": brief.get("kind").cloned().unwrap_or(json!("")),
+            "one_liner": brief.get("one_liner").cloned().unwrap_or(json!("")),
+            "thumb": thumb,
+            "slop": result.get("slop").cloned().unwrap_or(Value::Null),
+        }));
+    }
+    json!({ "jobs": jobs })
+}
+
 /// Plain markdown for a finished build brief. Copy-paste deliverable.
 pub fn brief_markdown(conn: &Connection, job_id: &str) -> Result<String, String> {
     let st = status(conn, job_id);
@@ -1457,6 +1504,7 @@ fn run_brief_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<Va
     Ok(json!({
         "mode": "brief",
         "query": query,
+        "about": params.get("about").cloned().unwrap_or(json!("")),
         "brief": brief,
         "slop": slop,
         "refs": refs,

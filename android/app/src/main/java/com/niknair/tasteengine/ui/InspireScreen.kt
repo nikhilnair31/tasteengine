@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import com.niknair.tasteengine.AppFont
 import com.niknair.tasteengine.net.Api
 import com.niknair.tasteengine.net.Brief
 import com.niknair.tasteengine.vm.VaultVm
+import com.niknair.tasteengine.vm.RecentBrief
 import kotlinx.coroutines.launch
 
 /**
@@ -67,6 +69,10 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
     var ask by remember { mutableStateOf(vm.briefAbout) }
     val brief = vm.brief
 
+    LaunchedEffect(brief) {
+        if (brief == null) vm.loadRecentBriefs()
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -78,7 +84,9 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         BriefBody(
             brief = brief,
             about = vm.briefAbout,
-            loading = vm.briefLoading,
+            loading = brief == null && vm.briefLoading,
+            recent = vm.recentBriefs,
+            onOpenRecent = vm::openBriefJob,
             openDetail = openDetail,
             onCopyPrompt = {
                 scope.launch {
@@ -147,14 +155,17 @@ private fun BriefBody(
     brief: Brief?,
     about: String,
     loading: Boolean,
+    recent: List<RecentBrief>,
+    onOpenRecent: (String) -> Unit,
     openDetail: (String) -> Unit,
     onCopyPrompt: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTaste.current
     when {
-        brief == null && !loading -> NoteBlock(
-            "type an idea, or leave it empty and the vault picks one\n\nthe brief comes from what you already saved",
+        brief == null && !loading -> InspireGallery(
+            recent = recent,
+            onOpen = onOpenRecent,
             modifier = modifier.fillMaxSize(),
         )
         brief == null -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -368,29 +379,34 @@ private fun BriefBody(
 private fun BriefHead(brief: Brief, about: String) {
     val t = LocalTaste.current
     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
-        if (about.isNotBlank()) {
-            Mark("asked · $about", color = t.muted)
-            Spacer(Modifier.height(6.dp))
-        } else {
-            Mark("picked from your vault", color = t.muted)
-            Spacer(Modifier.height(6.dp))
+        // One tight chip row instead of five stacked lines: kind, quality, ask.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (brief.kind.isNotEmpty()) {
+                MetaChip(brief.kind, t.accentStrong)
+            }
+            if (brief.slopScore >= 0) {
+                val band = brief.slopBand.lowercase()
+                val tint = when (band) {
+                    "obvious", "template" -> t.danger
+                    "mild" -> t.accentStrong
+                    else -> t.muted
+                }
+                MetaChip(
+                    "quality ${brief.slopScore} · ${brief.slopBand}" + (if (brief.slopRepaired) " · fixed" else ""),
+                    tint,
+                )
+            }
+            if (about.isNotBlank()) {
+                MetaChip("asked · $about", t.muted, Modifier.weight(1f, fill = false))
+            } else {
+                MetaChip("vault pick", t.muted)
+            }
         }
-        if (brief.kind.isNotEmpty()) {
-            Mark(brief.kind, color = t.accentStrong)
-        }
-        if (brief.slopScore >= 0) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "quality ${brief.slopScore}/100 · ${brief.slopBand}" +
-                    (if (brief.slopRepaired) " · repaired" else "") +
-                    (if (brief.slopFired.isNotEmpty()) "\n" + brief.slopFired.joinToString(" · ") else ""),
-                color = t.muted,
-                fontSize = 10.sp,
-                fontFamily = AppFont,
-                lineHeight = 14.sp,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             brief.title.ifEmpty { "build brief" },
             color = t.text,
@@ -408,6 +424,112 @@ private fun BriefHead(brief: Brief, about: String) {
                 fontFamily = AppFont,
                 lineHeight = 18.sp,
             )
+        }
+    }
+}
+
+@Composable
+private fun MetaChip(text: String, color: Color, modifier: Modifier = Modifier) {
+    val t = LocalTaste.current
+    Row(
+        modifier
+            .background(t.surface2)
+            .border(1.dp, t.line, RoundedCornerShape(999.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text,
+            color = color,
+            fontSize = 10.sp,
+            fontFamily = AppFont,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun InspireGallery(recent: List<RecentBrief>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+    val t = LocalTaste.current
+    if (recent.isEmpty()) {
+        NoteBlock(
+            "type an idea, or leave it empty and the vault picks one\n\nthe brief comes from what you already saved",
+            modifier = modifier,
+        )
+        return
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+    ) {
+        item {
+            Text(
+                "ask above, or reopen one",
+                color = t.muted,
+                fontSize = 11.sp,
+                fontFamily = AppFont,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        items(recent.size) { i ->
+            val b = recent[i]
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpen(b.jobId) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(56.dp)
+                        .background(t.surface2)
+                        .border(1.dp, t.line, RoundedCornerShape(0.dp)),
+                ) {
+                    if (b.thumb.isNotEmpty()) {
+                        AsyncImage(
+                            model = Api.mediaUrl(b.thumb),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        b.title.ifEmpty { "untitled brief" },
+                        color = t.text,
+                        fontSize = 14.sp,
+                        fontFamily = AppFont,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        (b.about.ifEmpty { b.kind }).lowercase(),
+                        color = t.muted,
+                        fontSize = 11.sp,
+                        fontFamily = AppFont,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                if (b.score >= 0) {
+                    Text(
+                        "${b.score}",
+                        color = when (b.band.lowercase()) {
+                            "obvious", "template" -> t.danger
+                            "mild" -> t.accentStrong
+                            else -> t.muted
+                        },
+                        fontSize = 11.sp,
+                        fontFamily = AppFont,
+                    )
+                }
+            }
         }
     }
 }

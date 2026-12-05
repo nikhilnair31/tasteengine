@@ -2910,3 +2910,47 @@ body.rail-hover #detail {
   color: var(--accent-strong); border: 1px solid var(--line-strong);
   padding: 2px 6px; white-space: nowrap;
 }
+
+/* ---------- brief meta chips: one row, never a stack above the title ---------- */
+.brief-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.brief-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 999px;
+  background: var(--surface3); color: var(--text);
+  border: 1px solid var(--line-soft);
+  font-size: .68rem; letter-spacing: .06em; white-space: nowrap;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.brief-chip.asked { color: var(--muted); }
+.brief-chip.quality { font-variant-numeric: tabular-nums; color: var(--muted); }
+.brief-chip.quality.mild { color: var(--accent-strong); border-color: var(--line-strong); }
+.brief-chip.quality.obvious, .brief-chip.quality.template { color: var(--danger); border-color: var(--danger); }
+
+/* ---------- inspire gallery: past briefs ---------- */
+.inspire-gallery { margin-top: 26px; }
+.inspire-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.inspire-gallery-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 0;
+  background: var(--surface2); border: 1px solid var(--line-soft);
+  border-radius: 2px; overflow: hidden; cursor: pointer; text-align: left;
+  color: var(--text); font: inherit;
+}
+.inspire-gallery-card:hover { border-color: var(--line-strong); }
+.inspire-gallery-card img, .inspire-gallery-blank {
+  width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block;
+  background: var(--surface3);
+}
+.inspire-gallery-card .gc-title {
+  font-size: .86rem; font-weight: 600; padding: 0 9px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.inspire-gallery-card .gc-meta {
+  font-size: .72rem; color: var(--muted); padding: 0 9px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.inspire-gallery-card .gc-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 0 9px 9px;
+}
+.inspire-gallery-card .gc-foot .brief-chip { font-size: .62rem; padding: 2px 7px; }
+.inspire-gallery-card .gc-when { font-size: .62rem; color: var(--muted); font-variant-numeric: tabular-nums; }

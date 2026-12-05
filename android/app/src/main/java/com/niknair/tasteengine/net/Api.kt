@@ -252,6 +252,10 @@ object Api {
             )
         }
 
+    suspend fun inspireRecent(limit: Int = 30): JSONObject = withContext(Dispatchers.IO) {
+        exec(buildRequest("api/inspire/recent?limit=$limit"))
+    }
+
     suspend fun inspireStatus(jobId: String): JSONObject = withContext(Dispatchers.IO) {
         exec(buildRequest("api/inspire/$jobId"))
     }
