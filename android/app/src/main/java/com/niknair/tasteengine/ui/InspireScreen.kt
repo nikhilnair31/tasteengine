@@ -140,23 +140,27 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 .padding(start = 10.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SearchRow(
-                value = ask,
-                // same field both searches the past briefs and becomes the ask
-                onValueChange = { ask = it; query = it },
-                placeholder = "an idea, a project — or nothing",
-                focused = false,
-                onFocusChange = { },
-                onSubmit = {
-                    focus.clearFocus()
-                    vm.runBrief(ask.trim())
-                },
-                onClear = { ask = "" },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(38.dp),
-            )
-            Spacer(Modifier.width(6.dp))
+            if (brief == null && vm.briefError == null) {
+                SearchRow(
+                    value = ask,
+                    // one field: it searches the list and becomes the ask
+                    onValueChange = { ask = it; query = it },
+                    placeholder = "an idea, a project — or nothing",
+                    focused = false,
+                    onFocusChange = { },
+                    onSubmit = {
+                        focus.clearFocus()
+                        vm.runBrief(ask.trim())
+                    },
+                    onClear = { ask = "" },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             if (brief == null && vm.briefError == null) {
                 // the posts tab's furniture: one search, one hamburger
                 ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {

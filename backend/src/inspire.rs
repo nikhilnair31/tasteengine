@@ -1034,7 +1034,8 @@ pub fn recent(conn: &Connection, limit: i64) -> Value {
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or(Value::Null);
         let brief = result.get("brief").cloned().unwrap_or(Value::Null);
-        if brief.is_null() && result.get("direction").is_none() {
+        // only re-openable build briefs belong in the gallery
+        if brief.is_null() || result.get("mode").and_then(|v| v.as_str()) != Some("brief") {
             continue;
         }
         let refs = result.get("refs").and_then(|v| v.as_array()).cloned().unwrap_or_default();

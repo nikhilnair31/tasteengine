@@ -3023,3 +3023,10 @@ body.rail-hover #detail {
 .brief-bar .tool-btn { width: 52px; height: 52px; }
 .brief-bar .tool-btn { width: 44px; height: 44px; }
 .brief-bar .searchbox button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+/* one search bar, exactly the follow-ups/posts geometry */
+.brief-bar { padding: 10px 24px; gap: 10px; }
+.brief-bar .searchbox { gap: 10px; }
+.brief-bar .searchbox input,
+.brief-bar .searchbox button,
+.brief-bar .tool-btn { height: 52px; min-height: 52px; width: 52px; }
+.brief-bar .searchbox input { width: auto; flex: 1; }

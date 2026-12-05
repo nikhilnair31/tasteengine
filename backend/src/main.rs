@@ -160,12 +160,6 @@ async fn auth_middleware(
     if user.is_empty() {
         let mut resp = Json(serde_json::json!({"detail": "auth required"})).into_response();
         *resp.status_mut() = StatusCode::UNAUTHORIZED;
-        resp.headers_mut().insert(
-            header::WWW_AUTHENTICATE,
-            format!("Basic realm=\"{}\"", cfg.realm)
-                .parse()
-                .unwrap_or_else(|_| header::HeaderValue::from_static("Basic")),
-        );
         return resp;
     }
     req.extensions_mut().insert(user);
@@ -512,12 +506,6 @@ async fn share_target(
     };
     if user.is_empty() && !token_ok {
         let mut resp = api_error(StatusCode::UNAUTHORIZED, "auth required");
-        resp.headers_mut().insert(
-            header::WWW_AUTHENTICATE,
-            format!("Basic realm=\"{}\"", app.cfg.realm)
-                .parse()
-                .unwrap_or_else(|_| header::HeaderValue::from_static("Basic")),
-        );
         return resp;
     }
     match write::share_target(&app.vault.conn.lock_ok(), &url, &title, &text, &token, &files) {
