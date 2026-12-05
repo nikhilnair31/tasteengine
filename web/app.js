@@ -4861,6 +4861,9 @@ function bindInspireControls() {
         c.onclick = () => {
           inspireKind = c.dataset.kind || "";
           renderInspireGallery(galleryJobs);
+          fpanel.classList.add("hidden");
+          fbtn.classList.remove("active");
+          fbtn.setAttribute("aria-expanded", "false");
         };
       });
       setOpen(fpanel, spanel, fbtn, sbtn);
@@ -4878,6 +4881,9 @@ function bindInspireControls() {
           c.onclick = () => {
             inspireSort = c.dataset.sort || "newest";
             renderInspireGallery(galleryJobs);
+            spanel.classList.add("hidden");
+            sbtn.classList.remove("active");
+            sbtn.setAttribute("aria-expanded", "false");
           };
         });
       }
