@@ -4780,10 +4780,12 @@ function renderInspireGallery(jobs) {
         const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
         const band = j.slop ? j.slop.band || "" : "";
         const when = String(j.updated_at || "").slice(5, 16).replace("T", " ");
-        const thumb = j.thumb ? `<img src="${escAttr(j.thumb)}" alt="" loading="lazy">` : "";
+        const thumb = j.thumb
+          ? `<img class="gc-img" src="${escHtmlAttr(mediaUrl(j.thumb))}" alt="" decoding="async" onerror="const c=this.closest('.inspire-gallery-card');this.remove();c&&c.classList.add('text-only')">`
+          : "";
         return `<button type="button" class="inspire-gallery-card${thumb ? "" : " text-only"}" data-job="${escAttr(j.job_id)}">
           ${thumb}
-          <span class="gc-title">${esc(j.title || j.about || "untitled brief")}</span>
+          <span class="gc-title">${esc(j.title || "untitled brief")}</span>
           <span class="gc-meta">${esc(j.about || j.kind || "")}</span>
           <span class="gc-foot">${score != null ? `<span class="brief-chip quality ${escAttr(band)}">${score} · ${esc(band)}</span>` : "<span></span>"}<span class="gc-when">${esc(when)}</span></span>
         </button>`;
