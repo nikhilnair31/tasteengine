@@ -1834,12 +1834,23 @@ async fn font_lookup_route(
         }
     }
     Json(json!({
-        "match": best.map(|row| json!({
-            "id": row.get("id"),
-            "name": row.get("name"),
-            "source": row.get("source"),
-            "source_url": row.get("source_url").or_else(|| row.get("font_url")),
-        }))
+        "match": best.map(|row| {
+            let name = row.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let slug = row.get("slug").and_then(|v| v.as_str()).unwrap_or("");
+            let source = row.get("source").and_then(|v| v.as_str()).unwrap_or("dafont");
+            // the human page, not the download zip
+            let page = if source == "dafont" && !slug.is_empty() {
+                format!("https://www.dafont.com/{slug}.font")
+            } else {
+                format!("https://fonts.google.com/specimen/{}", name.replace(' ', "+"))
+            };
+            json!({
+                "id": row.get("id"),
+                "name": row.get("name"),
+                "source": source,
+                "source_url": page,
+            })
+        })
     }))
     .into_response()
 }
