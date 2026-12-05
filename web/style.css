@@ -3021,3 +3021,5 @@ body.rail-hover #detail {
 .brief-bar { gap: 10px; align-items: center; padding: 8px 24px; }
 .brief-bar .tool-actions { display: flex; gap: 8px; flex: none; }
 .brief-bar .tool-btn { width: 52px; height: 52px; }
+.brief-bar .tool-btn { width: 44px; height: 44px; }
+.brief-bar .searchbox button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
