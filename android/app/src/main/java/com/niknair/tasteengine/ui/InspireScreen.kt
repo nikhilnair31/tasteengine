@@ -635,3 +635,67 @@ private fun InspireGallery(
         }
     }
 }
+
+@Composable
+private fun BriefTitle(text: String) {
+    SectionLabel(text, Modifier.padding(top = 16.dp, bottom = 6.dp))
+}
+
+@Composable
+private fun BriefCard(content: @Composable () -> Unit) {
+    val t = LocalTaste.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .background(t.surface2)
+            .border(1.dp, t.lineSoft, RoundedCornerShape(0.dp))
+            .padding(10.dp),
+    ) {
+        content()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PaletteRow(brief: Brief) {
+    val t = LocalTaste.current
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        brief.palette.forEach { sw ->
+            val c = hexColor(sw.hex)
+            Column(Modifier.width(78.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .background(c ?: t.surface2)
+                        .border(1.dp, t.line, RoundedCornerShape(0.dp)),
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    sw.hex.lowercase(),
+                    color = t.text,
+                    fontSize = 10.sp,
+                    fontFamily = AppFont,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    sw.role.ifEmpty { sw.name },
+                    color = t.muted,
+                    fontSize = 9.sp,
+                    fontFamily = AppFont,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private fun hexColor(hex: String): Color? = runCatching {
+    Color(android.graphics.Color.parseColor(hex.trim()))
+}.getOrNull()
