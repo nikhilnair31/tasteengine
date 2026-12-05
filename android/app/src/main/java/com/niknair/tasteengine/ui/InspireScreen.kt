@@ -70,69 +70,8 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             .background(t.field)
             .statusBarsPadding(),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 10.dp, top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionLabel("inspire")
-            Spacer(Modifier.weight(1f))
-            if (brief != null || vm.briefError != null) {
-                FlatButton(
-                    text = "new",
-                    ghost = true,
-                    onClick = {
-                        vm.clearBrief()
-                        ask = ""
-                    },
-                )
-            }
-        }
-
-        Column(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TasteField(
-                value = ask,
-                onValueChange = { ask = it },
-                placeholder = "an idea, a project — or leave it empty",
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = false,
-                minLines = 2,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                FlatButton(
-                    text = if (vm.briefLoading) "thinking…" else "go",
-                    enabled = !vm.briefLoading,
-                    onClick = {
-                        focus.clearFocus()
-                        vm.runBrief(ask.trim())
-                    },
-                )
-                FlatButton(
-                    text = "suggest",
-                    ghost = true,
-                    enabled = !vm.briefLoading,
-                    onClick = {
-                        focus.clearFocus()
-                        ask = ""
-                        vm.runBrief("")
-                    },
-                )
-                Spacer(Modifier.weight(1f))
-                if (vm.briefLoading) PulseText("reading your vault…", t.accentStrong)
-            }
-            val err = vm.briefError
-            if (err != null) {
-                Text(err, color = t.danger, fontSize = 12.sp, fontFamily = AppFont)
-            }
-        }
-
+        // no tab label up top: the other tabs do not carry one either, and the
+        // prompt bar belongs at the bottom with every other control
         BriefBody(
             brief = brief,
             loading = vm.briefLoading,
@@ -150,6 +89,49 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             },
             modifier = Modifier.weight(1f),
         )
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(BottomBarHeight)
+                .background(t.surface)
+                .padding(start = 10.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TasteField(
+                value = ask,
+                onValueChange = { ask = it },
+                placeholder = "an idea, a project — or leave it empty",
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp),
+                singleLine = true,
+            )
+            Spacer(Modifier.width(6.dp))
+            ToolIcon(active = vm.briefLoading, onClick = {
+                focus.clearFocus()
+                vm.runBrief(ask.trim())
+            }, desc = "go") {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = if (vm.briefLoading) t.accentStrong else t.text,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            ToolIcon(active = false, onClick = {
+                focus.clearFocus()
+                ask = ""
+                vm.runBrief("")
+            }, desc = "suggest") {
+                BoltGlyph(t.text, Modifier.size(18.dp))
+            }
+            if (vm.briefError != null) {
+                ToolIcon(active = false, onClick = { vm.clearBrief(); ask = "" }, desc = "new") {
+                    Text("x", color = t.muted, fontSize = 14.sp, fontFamily = AppFont)
+                }
+            }
+        }
     }
 }
 
