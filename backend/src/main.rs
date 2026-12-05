@@ -1801,16 +1801,16 @@ async fn font_lookup_route(
         return Json(json!({"match": null})).into_response();
     }
     let target = family.trim().to_lowercase();
-    let url = format!(
-        "http://127.0.0.1:8035/api/search?n=25&q={}",
-        urlencode(&family)
-    );
+    let fr = std::env::var("FR_BASE").unwrap_or_else(|_| "http://172.17.0.1:8035".to_string());
+    let url = format!("{fr}/api/search?n=60&q={}", urlencode(&family));
     let body = tokio::task::spawn_blocking(move || {
-        ureq::get(&url)
-            .timeout(std::time::Duration::from_secs(12))
-            .call()
-            .ok()
-            .and_then(|r| r.into_string().ok())
+        match ureq::get(&url).timeout(std::time::Duration::from_secs(12)).call() {
+            Ok(r) => r.into_string().ok(),
+            Err(e) => {
+                eprintln!("font lookup failed: {e} <- {url}");
+                None
+            }
+        }
     })
     .await
     .ok()
@@ -1861,7 +1861,8 @@ async fn font_file_route(axum::extract::Path(id): axum::extract::Path<String>) -
     if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let url = format!("http://127.0.0.1:8035/fonts/{id}.ttf");
+    let fr = std::env::var("FR_BASE").unwrap_or_else(|_| "http://172.17.0.1:8035".to_string());
+    let url = format!("{fr}/fonts/{id}.ttf");
     let bytes = tokio::task::spawn_blocking(move || {
         ureq::get(&url)
             .timeout(std::time::Duration::from_secs(25))

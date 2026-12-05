@@ -2166,10 +2166,10 @@ a.fu-title:hover { color: var(--accent-strong); }
 .inspire-tools {
   position: sticky; top: 0; z-index: 3;
   display: flex; align-items: center; gap: 10px;
-  min-height: 50px; padding: 6px 24px;
-  background: var(--bg); border-bottom: 1px solid var(--line-soft);
+  min-height: 0; padding: 0 24px;
+  background: var(--bg); border-bottom: 0;
 }
-.inspire-tools #insp-status { flex: 1; margin: 0; color: var(--muted); font-size: .78rem; }
+.inspire-tools #insp-status { flex: 1; margin: 0; padding: 6px 0; color: var(--muted); font-size: .78rem; }
 .inspire-tools #insp-status:empty { display: none; }
 .inspire-tool-actions {
   margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none;
@@ -2966,7 +2966,8 @@ body.rail-hover #detail {
 .inspire-gallery-card .gc-when { font-size: .62rem; color: color-mix(in srgb, var(--text) 55%, transparent); font-variant-numeric: tabular-nums; }
 
 /* no generated image: no picture box, the card is just type */
-.inspire-gallery-card.text-only { padding-top: 10px; background: rgba(0, 0, 0, .20); }
+.inspire-gallery-card.text-only { background: #2b2b2e; border-color: #3e3e42; }
+.inspire-gallery-card.text-only .gc-body { padding-top: 12px; }
 .inspire-gallery-card.text-only .gc-title { padding-top: 0; font-size: .9rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .inspire-gallery-card.text-only .gc-foot { padding-top: 8px; }
 .inspire-gallery .brief-section-title { color: color-mix(in srgb, var(--text) 78%, transparent); }

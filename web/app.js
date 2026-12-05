@@ -4718,7 +4718,7 @@ function loadGoogleFont(family) {
 function familySpecimenUrl(family) {
   const clean = String(family || "").trim();
   if (!clean) return "";
-  return "https://fonts.google.com/specimen/" + clean.replace(/\s+/g, "+");
+  return "https://fonts.google.com/?query=" + encodeURIComponent(clean);
 }
 
 /* ---------- inspire result rendering ---------- */
@@ -4788,11 +4788,11 @@ function renderInspireGallery(jobs) {
         const thumb = j.thumb
           ? `<img class="gc-img"${aspect} src="${escHtmlAttr(mediaUrl(j.thumb))}" alt="" decoding="async" onerror="const c=this.closest('.inspire-gallery-card');this.remove();c&&c.classList.add('text-only')">`
           : "";
-        const title = String(j.title || "").trim();
+        const title = String(j.title || j.about || "").trim();
         return `<button type="button" class="inspire-gallery-card${thumb ? "" : " text-only"}" data-job="${escAttr(j.job_id)}">
           ${thumb}
           <span class="gc-body">
-            ${title ? `<span class="gc-title">${esc(title)}</span>` : `<span class="gc-title"><span class="brief-chip untitled">untitled</span></span>`}
+            ${title ? `<span class="gc-title">${esc(title)}</span>` : `<span class="gc-title">untitled brief</span>`}
             <span class="gc-meta">${esc((j.about || j.kind || "").toLowerCase())}</span>
             <span class="gc-foot">${score != null ? `<span class="brief-chip quality ${escAttr(band)}">${score} · ${esc(band)}</span>` : "<span></span>"}<span class="gc-when">${esc(when)}</span></span>
           </span>
