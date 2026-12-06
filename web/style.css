@@ -1677,7 +1677,19 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
   border-radius: var(--radius-lg);
   display: flex; flex-direction: column; gap: 10px;
   padding: 12px 14px;
+  /* Hard guarantee: whatever text a followed post carries, nothing paints
+     outside a card. Long titles, unbroken slugs and wide button rows were all
+     able to cross the right edge at narrow column widths; the individual rules
+     below wrap what they can and this clips the rest. */
+  overflow: hidden;
 }
+.fu-main, .fu-actions, .fu-title, .fu-why, .fu-src { max-width: 100%; min-width: 0; }
+.fu-title, .fu-why { overflow-wrap: anywhere; }
+.fu-actions { flex-wrap: wrap; row-gap: 6px; }
+/* At the tightest column width the two 74px buttons do not fit side by side;
+   let them shrink and wrap instead of running past the card. */
+.fu-actions .ghost { flex: 0 1 auto; min-width: 0; padding: 0 8px; }
+.fu-actions .ghost span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fu-card:hover { border-color: var(--accent-dim); }
 .fu-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .fu-chip {
