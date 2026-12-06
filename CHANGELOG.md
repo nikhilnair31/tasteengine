@@ -52,6 +52,11 @@ follow semantic versioning.
   card opens the way you left the last one instead of resetting to defaults.
   The state rides the existing settings sync (localStorage + `/api/settings`).
 
+- **Inspire status text is centred on the page.** "writing the brief…" /
+  "sampling your vault…" used to sit in the top-left of the inspire toolbar,
+  above the ask bar. It now renders centred in the view (both axes) and the ask
+  bar keeps its place. Cache-buster `?v=20261206-stagecenter3`.
+
 - **The panel collapse button holds its state.** Collapse or expand the side
   panel on one card and the next card opens the same way. The buttons used to
   only toggle `panel-open` on the current card; they now write `sidebarOpen` —
