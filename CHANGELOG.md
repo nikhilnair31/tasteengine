@@ -43,7 +43,9 @@ follow semantic versioning.
   status and grid back to back without reopening. Inspire gallery cards
   always render their cover image at the reference's real aspect (the payload
   already carried `thumb` + `aspect`; the app hid the image above two columns
-  and squashed it to a square). v0.13.12 (versionCode 69).
+  and squashed it to a square). One holdout left: the GridMenuSheet's grid
+  chips still called `onDismiss()` after applying, so picking a column count
+  closed the menu. They stay open now. v0.13.13 (versionCode 70).
 
 - Follow-up cards clip their own content. The source-title line was a `<button>`,
   so it sized to its text and a YouTube-length title ran past the card's right

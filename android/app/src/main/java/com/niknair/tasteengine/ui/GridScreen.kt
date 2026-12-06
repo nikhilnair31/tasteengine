@@ -378,10 +378,11 @@ fun GridMenuSheet(vm: VaultVm, onDismiss: () -> Unit, extra: (@Composable () -> 
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // applies and the sheet stays open, like every other chip —
+                // rapid column switching without reopening
                 listOf(1, 2, 3, 4).forEach { n ->
                     Chip("$n col", active = vm.gridColumns == n, count = null) {
                         vm.changeGridColumns(n)
-                        onDismiss()
                     }
                 }
             }
