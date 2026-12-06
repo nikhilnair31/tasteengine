@@ -3168,4 +3168,10 @@ body.rail-hover #detail {
 #main.view-switching #grid,
 #main.view-switching #quicknote,
 #main.view-switching #loadmore-wrap,
-#main.view-switching #empty { visibility: hidden; }
+#main.view-switching #empty {
+  opacity: 0;
+  pointer-events: none;
+}
+/* opacity, not visibility: visibility:hidden drops the wall's paint and layer,
+   so returning to posts re-decodes every card image and the wall visibly fills
+   back in. An invisible-but-painted wall restores instantly. */
