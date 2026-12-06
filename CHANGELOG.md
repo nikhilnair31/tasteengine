@@ -16,6 +16,12 @@ follow semantic versioning.
 
 ### Fixed
 
+- **Android: the inspire bar is always there.** It used to vanish the moment a
+  brief (or an error) was on screen, and it had no way to fire a brief — the
+  field sat next to the hamburger only. It is now the posts bar exactly: search
+  field, an arrow button that generates the brief, hamburger for filter/sort,
+  56dp surface row. v0.13.8 (versionCode 65).
+
 - Follow-up cards clip their own content. The source-title line was a `<button>`,
   so it sized to its text and a YouTube-length title ran past the card's right
   edge; the card now caps and wraps every text block and clips anything that

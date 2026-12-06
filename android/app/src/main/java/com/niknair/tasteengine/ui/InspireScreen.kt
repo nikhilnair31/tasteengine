@@ -133,7 +133,8 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             modifier = Modifier.weight(1f),
         )
 
-        if (brief == null && vm.briefError == null) {
+        // inspire bar: the posts bar's furniture, always visible — search field,
+        // arrow to fire the brief, hamburger for filter/sort.
         Row(
             Modifier
                 .fillMaxWidth()
@@ -143,32 +144,41 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 .padding(start = 10.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (brief == null && vm.briefError == null) {
-                SearchRow(
-                    value = ask,
-                    // one field: it searches the list and becomes the ask
-                    onValueChange = { ask = it; query = it },
-                    placeholder = "an idea, a project — or nothing",
-                    focused = false,
-                    onFocusChange = { },
-                    onSubmit = {
-                        focus.clearFocus()
-                        vm.runBrief(ask.trim())
-                    },
-                    onClear = { ask = "" },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(38.dp),
+            SearchRow(
+                value = ask,
+                // one field: it searches the list and becomes the ask
+                onValueChange = { ask = it; query = it },
+                placeholder = "an idea, a project — or nothing",
+                focused = false,
+                onFocusChange = { },
+                onSubmit = {
+                    focus.clearFocus()
+                    vm.runBrief(ask.trim())
+                },
+                onClear = { ask = ""; query = "" },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            ToolIcon(
+                active = vm.briefLoading,
+                onClick = {
+                    focus.clearFocus()
+                    vm.runBrief(ask.trim())
+                },
+                desc = "generate brief",
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = if (vm.briefLoading) t.accentStrong else t.text,
+                    modifier = Modifier.size(19.dp),
                 )
-                Spacer(Modifier.width(6.dp))
-            } else {
-                Spacer(Modifier.weight(1f))
             }
-            // the posts tab's furniture: one search, one hamburger
             ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {
                 HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
             }
-        }
         }
     }
 
@@ -230,7 +240,7 @@ private fun BriefBody(
     val t = LocalTaste.current
     when {
         brief == null && !loading && error != null -> NoteBlock(
-            error + "\n\ntap x to go back to the list",
+            error + "\n\ntap back to return to the list",
             modifier = modifier.fillMaxSize(),
         )
         brief == null && !loading -> InspireGallery(
@@ -537,7 +547,7 @@ private fun InspireGallery(
     val t = LocalTaste.current
     if (recent.isEmpty()) {
             NoteBlock(
-                "type an idea above, or leave it empty and the vault picks one\n\nevery brief you ask for lands here",
+                "type an idea in the bar below, or leave it empty and the vault picks one\n\nevery brief you ask for lands here",
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (recent.isEmpty()) {
