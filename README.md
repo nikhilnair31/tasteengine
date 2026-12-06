@@ -174,6 +174,26 @@ settings page edits, so the next card opens exactly the way you left the last
 one. On the inspire page the build status ("writing the brief…") sits centred in
 the view rather than in a corner of the toolbar.
 
+### Where an inspire starts from
+
+An inspire can be seeded by posts rather than typed from scratch. Parity today
+is uneven, and this is deliberate documentation of the gap rather than a
+promise:
+
+- **Website, mouse.** Hovering a card reveals a bolt button that seeds a brief
+  from that post. The detail view carries the same button, and ctrl/shift-click
+  collects several cards into a selection bar with "inspire from N".
+- **Android.** No card-level seed button yet. Long-press selects for delete
+  only, and the inspire tab is the single entry point. The view model already
+  accepts seed ids (`runBrief(about, seedIds)`), so this is UI work, not a
+  backend change.
+- **Website, touch.** Card hover actions are pointer-only, so mobile web reaches
+  inspire through the detail view alone; the selection bar needs a modifier key
+  and stays desktop-only.
+
+Every seed path starts the job immediately with an empty ask. Steering the
+brief before it runs is the next step across all three surfaces.
+
 ## How sourcing works (and your responsibility)
 
 Capture runs on your session, in your browser. There is no scraping server in
