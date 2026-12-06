@@ -219,6 +219,32 @@ Android has no note attach, tag editing or CSV import. Operator tooling (source
 gates, tokens, slop scoring, imports, duplicate and cluster recompute) lives in
 the CLI and the REST API only, on every platform.
 
+### Brief quality and seeding (planned)
+
+What the next pass changes, in order:
+
+1. **Seeds become evidence.** Today a seed id only biases embedding sampling —
+   the seed's own text, explainer and palette never reach the model. They will be
+   handed over as a labelled reference, so "build from this post" means the post.
+2. **Seed from anywhere.** Bolt on a card (hover on desktop, a corner button on
+   touch), bolt in the detail view, long-press multi-select into a seed tray. The
+   tray also deletes, so one gesture feeds both.
+3. **Tweaking is optional.** A tap fires immediately. A caret or click-and-hold
+   opens one prefilled steer line ("build around <title> — keep <trait>") for
+   editing before firing, plus a `refine` re-run anchored to the previous job.
+4. **A kind contract.** Briefs are validated server-side against the kind that
+   was picked: an electronics brief must carry a bill of materials, a power
+   budget and a pin table, and must not carry a type system; a game brief must
+   carry a core loop, mechanics with input/feedback/fail states, a premise and a
+   scope ceiling. One corrective retry on violation.
+5. **A slop gate.** Every theme, part and step has to carry a number, a name or a
+   ref id. Adjective-only lines, a fixed filler vocabulary, and theme overlap
+   with the last ten briefs all fail and retry once.
+6. **Sparks.** `mode=brief` returns one build; `mode=sparks` returns 6-10
+   one-line ideas off the same seeds, with no palette or font sections.
+7. **Operator parity.** `te brief --seed`, `seed_ids` on the MCP `inspire` tool,
+   `sparks` as a CLI verb and MCP tool, and a JSON export next to the HTML one.
+
 ## How sourcing works (and your responsibility)
 
 Capture runs on your session, in your browser. There is no scraping server in
