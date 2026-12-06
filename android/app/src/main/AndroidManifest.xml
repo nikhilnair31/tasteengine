@@ -53,5 +53,17 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <!-- Exposes cache files as content:// URIs so long-press-copied
+             images can ride the system clipboard. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.niknair.tasteengine.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

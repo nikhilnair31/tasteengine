@@ -9,6 +9,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +70,11 @@ import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import com.niknair.tasteengine.net.Swatch
 import coil.compose.AsyncImage
+import coil.Coil
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
+import android.graphics.Bitmap
 import com.niknair.tasteengine.LocalTaste
 import com.niknair.tasteengine.Session
 import com.niknair.tasteengine.AppFont
@@ -192,7 +198,18 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .aspectRatio(1f / m.aspect)
-                                            .clickable { viewerIndex = d.media.indexOfFirst { it.id == m.id } },
+                                            .combinedClickable(
+                                                onClick = { viewerIndex = d.media.indexOfFirst { it.id == m.id } },
+                                                onLongClick = {
+                                                    scope.launch {
+                                                        copyImage(
+                                                            context,
+                                                            Api.mediaUrl(m.file.ifEmpty { m.best }),
+                                                            d.card.title.ifEmpty { "taste engine" },
+                                                        )
+                                                    }
+                                                },
+                                            ),
                                     )
                                 }
                                 if (shots.size > 1) {
@@ -634,6 +651,40 @@ private fun RowScope.DetailAction(
         verticalArrangement = Arrangement.Center,
     ) {
         content()
+    }
+}
+
+/**
+ * Long-press copy: fetch the media bytes through the app's authed Coil loader,
+ * write them to a FileProvider-backed cache file, and hand a content:// URI to
+ * the system clipboard so any app can paste the picture.
+ */
+private suspend fun copyImage(context: Context, url: String, label: String) {
+    try {
+        val result = Coil.imageLoader(context).execute(
+            coil.request.ImageRequest.Builder(context)
+                .data(url)
+                .allowHardware(false)
+                .build()
+        )
+        val bmp = (result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+            ?: throw IllegalStateException("not an image")
+        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+        val ext = if (bmp.hasAlpha()) "png" else "jpg"
+        val file = File(dir, "clip_${System.currentTimeMillis()}.$ext")
+        FileOutputStream(file).use { out ->
+            bmp.compress(
+                if (ext == "png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG,
+                95,
+                out,
+            )
+        }
+        val uri = FileProvider.getUriForFile(context, "com.niknair.tasteengine.files", file)
+        val clip = ClipData.newUri(context.contentResolver, label.take(40), uri)
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+        Toast.makeText(context, "image copied", Toast.LENGTH_SHORT).show()
+    } catch (e: Exception) {
+        Toast.makeText(context, e.message ?: "could not copy", Toast.LENGTH_SHORT).show()
     }
 }
 
