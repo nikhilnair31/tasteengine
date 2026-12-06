@@ -16,11 +16,14 @@ follow semantic versioning.
 
 ### Fixed
 
-- **Android: the inspire bar is always there.** It used to vanish the moment a
-  brief (or an error) was on screen, and it had no way to fire a brief — the
-  field sat next to the hamburger only. It is now the posts bar exactly: search
-  field, an arrow button that generates the brief, hamburger for filter/sort,
-  56dp surface row. v0.13.8 (versionCode 65).
+- **Android: the inspire bar exists again.** It never rendered: InspireGallery
+  dropped the caller's `weight(1f)` modifier and applied a fresh
+  `fillMaxSize()`, so the brief grid claimed the whole column height and the
+  bar (and every version of it before it) was pushed below the screen. The
+  modifier is threaded through now. The bar itself is the posts bar exactly:
+  search field, an arrow button that generates the brief, hamburger for
+  filter/sort, and it stays visible while a brief or error is on screen.
+  v0.13.9 (versionCode 66).
 
 - Follow-up cards clip their own content. The source-title line was a `<button>`,
   so it sized to its text and a YouTube-length title ran past the card's right
