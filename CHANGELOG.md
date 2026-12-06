@@ -47,6 +47,12 @@ follow semantic versioning.
   chips still called `onDismiss()` after applying, so picking a column count
   closed the menu. They stay open now. v0.13.13 (versionCode 70).
 
+- **Android: long-press a detail image to copy it.** The picture in an open
+  card goes to the system clipboard as an image — fetch through the app's
+  authed loader, a FileProvider-backed cache file, a `content://` URI on the
+  clipboard — so any app can paste it. Tap still opens the full-screen
+  viewer. v0.13.14 (versionCode 71).
+
 - Follow-up cards clip their own content. The source-title line was a `<button>`,
   so it sized to its text and a YouTube-length title ran past the card's right
   edge; the card now caps and wraps every text block and clips anything that
