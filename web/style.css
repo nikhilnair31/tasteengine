@@ -3161,3 +3161,11 @@ body.rail-hover #detail {
   #brief-filter-panel .chip.active { background: #ffffff; border-color: #ffffff; color: #c80044; z-index: 1; }
   #brief-sort-panel .sort-options { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 }
+
+/* The vault wall is hidden for the frames between "open a full-page view" and
+   "that view has something to show". Without this the posts grid stayed visible
+   under a held view and flashed for a frame on slower tabs (trash, settings). */
+#main.view-switching #grid,
+#main.view-switching #quicknote,
+#main.view-switching #loadmore-wrap,
+#main.view-switching #empty { visibility: hidden; }

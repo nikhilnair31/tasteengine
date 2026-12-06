@@ -491,6 +491,17 @@ function fadeInView(el) {
   }
   el.style.transition = "none";
   el.style.opacity = "0";
+  // While the incoming view is held invisible, the vault wall underneath is
+  // still painted — so a slow view (trash, settings) flashed the posts grid for
+  // a frame before its own fade began. Hide the wall for the duration of the
+  // switch: the page background is what shows during the hold, not the grid.
+  const mainEl = $("main");
+  if (mainEl) {
+    mainEl.classList.add("view-switching");
+    // Safety: a close/reopen race must never leave the wall hidden.
+    clearTimeout(mainEl.__switchTimer);
+    mainEl.__switchTimer = setTimeout(() => mainEl.classList.remove("view-switching"), 1200);
+  }
   // Reveal when the view HAS CONTENT, not when it is first shown. Every one of
   // these views fetches and then builds its list, so fading immediately faded in
   // an empty page while the cards landed afterwards — which reads as a snap even
@@ -509,6 +520,15 @@ function fadeInView(el) {
     const go = () => {
       el.style.transition = "opacity 160ms ease-out";
       el.style.opacity = "1";
+      // Bring the wall back only AFTER the fade has finished. Unhiding it at the
+      // start put the posts grid back under a still-transparent view, which is
+      // the flash the user saw. At 220ms the view is fully opaque, so restoring
+      // the wall cannot be seen.
+      const m = $("main");
+      if (m) {
+        clearTimeout(m.__wallTimer);
+        m.__wallTimer = setTimeout(() => m.classList.remove("view-switching"), 220);
+      }
     };
     if (el.__painted) {
       go();
