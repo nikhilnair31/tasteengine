@@ -1794,6 +1794,11 @@ a.fu-title:hover { color: var(--accent-strong); }
   align-self: flex-start; border: 0; background: none; padding: 0;
   color: var(--muted); font-size: .74rem; cursor: pointer; text-align: left;
   text-decoration: underline dotted;
+  /* A <button> is sized by its content and does not shrink to the card, so a
+     long saved-post title (a YouTube video title is routinely 80+ chars) ran
+     past the right edge of the card. Cap it to the column and let it wrap. */
+  max-width: 100%; min-width: 0; white-space: normal;
+  overflow-wrap: anywhere; word-break: break-word; line-height: 1.35;
 }
 .fu-src:hover { color: var(--accent-strong); }
 .fu-why { color: var(--muted); font-size: .76rem; line-height: 1.4; }
