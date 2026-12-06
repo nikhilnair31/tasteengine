@@ -20,21 +20,30 @@ Total UI code is ~4.9k lines of Kotlin across those files.
 
 ## Build and ship
 
-CI is the build path. `.github/workflows/android.yml` runs on any push touching
-`android/**`, release-signs with repo secrets, and uploads the APK as the
-`tasteengine-release` artifact:
+CI is dead (billing). **Build on doom-linux.** One-time setup is done:
 
 ```bash
-gh run list -L 3                     # find the run
-gh run download <run-id> -n tasteengine-release
-adb install -r app-release.apk
+cd ~/Projects/taste-engine
+rsync -a --no-times --delete --exclude build/ --exclude .gradle/ \
+  android/ doom-linux:/mnt/dbuild/taste-engine/
+ssh doom-linux '~/.local/bin/build-run --log taste bash /mnt/dbuild/taste-build.sh'
+# log: /run/media/nikhil/003CB60E3CB5FF2A/build/logs/taste.log (warm build ~50s)
+scp doom-linux:/mnt/dbuild/taste-engine/app/build/outputs/apk/release/app-release.apk .
+adb install -r -d app-release.apk
+cp app-release.apk /var/www/html/public-facing/dl/taste-engine.apk
 ```
 
-Secrets it needs: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
-`KEY_PASSWORD`.
+`/mnt/dbuild/taste-build.sh` sets JAVA 21, `/mnt/dbuild/sdk`, `GRADLE_USER_HOME`,
+and the signing env (`KEYSTORE_PATH=/mnt/dbuild/tasteengine.jks`, alias
+`tasteengine` — the keystore is a copy of
+`~/.secrets/keystores/tasteengine-release.keystore`, password in
+`~/.secrets/keystores/tasteengine-release.password`). `build.gradle.kts` signs
+release only when `KEYSTORE_PATH` is set. Verify the build by checking
+`output-metadata.json` versionCode/versionName and
+`apksigner verify --print-certs` (CN=Taste Engine).
 
 **Do not build on Nitro.** It is resource-tight and the Gradle daemon there has
-caused OOM before; push and let CI build, or use the `dbuild` block on doom.
+caused OOM before.
 
 **Signing trap.** The phone app is release-signed from
 `~/.secrets/keystores/tasteengine-release.keystore` (alias `tasteengine`). A
