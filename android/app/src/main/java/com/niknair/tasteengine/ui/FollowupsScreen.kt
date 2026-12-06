@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,10 +72,19 @@ fun FollowupsScreen(
     openDetail: (String) -> Unit,
 ) {
     val t = LocalTaste.current
+    val focus = LocalFocusManager.current
     LaunchedEffect(Unit) { vm.loadFollowups() }
     var showFilter by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // client-side search, same fields the web filters (title/why/kind/item title)
+    var query by remember { mutableStateOf("") }
+    val shown = remember(vm.followups, query) {
+        val q = query.trim().lowercase()
+        if (q.isBlank()) vm.followups else vm.followups.filter { f ->
+            listOf(f.title, f.why, f.kind, f.itemTitle).any { it.lowercase().contains(q) }
+        }
+    }
 
     Column(
         Modifier
@@ -99,6 +109,7 @@ fun FollowupsScreen(
                     vm.followups.isEmpty() -> NoteBlock(
                         if (vm.followupStatus == "open") "no open follow-ups — everything handled" else "nothing here",
                     )
+                    shown.isEmpty() -> NoteBlock("no follow-ups match this filter.")
                     else -> LazyVerticalStaggeredGrid(
                         columns = StaggeredGridCells.Fixed(vm.gridColumns),
                         modifier = Modifier.fillMaxSize(),
@@ -106,7 +117,7 @@ fun FollowupsScreen(
                         verticalItemSpacing = 10.dp,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        staggeredItems(vm.followups, key = { it.id }) { f ->
+                        staggeredItems(shown, key = { it.id }) { f ->
                             FollowupTile(
                                 f = f,
                                 selected = f.id in selected,
@@ -167,24 +178,29 @@ fun FollowupsScreen(
                 FlatButton("cancel", ghost = true, onClick = { selected = emptySet() })
             }
         } else Row(
+            // posts-bar furniture: the vault search field filters the loaded
+            // follow-ups client-side, hamburger opens status/kind
             Modifier
                 .fillMaxWidth()
                 .height(BottomBarHeight)
                 .background(t.surface)
-                .padding(start = 14.dp, end = 10.dp),
+                .padding(start = 10.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "${vm.followups.size} ${vm.followupStatus}",
-                color = t.muted,
-                fontSize = 11.sp,
-                fontFamily = AppFont,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 130.dp),
+            SearchRow(
+                value = query,
+                onValueChange = { query = it },
+                // the website's own placeholder for this box
+                placeholder = "search the vault…",
+                focused = false,
+                onFocusChange = { },
+                onSubmit = { focus.clearFocus() },
+                onClear = { query = "" },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp),
             )
             Spacer(Modifier.width(6.dp))
-            Spacer(Modifier.weight(1f))
             ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "view and filters") {
                 HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
             }
