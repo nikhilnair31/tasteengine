@@ -4893,7 +4893,12 @@ function renderInspireGallery(jobs) {
       ${jobs.map((j) => {
         const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
         const band = j.slop ? j.slop.band || "" : "";
-        const when = String(j.updated_at || "").slice(5, 16).replace("T", " ");
+        // Two rows, always: month-day on top, clock underneath. A single
+        // "MM-DD HH:MM" string wrapped wherever the card's width ran out, so
+        // cards side by side showed the stamp in different shapes.
+        const stamp = String(j.updated_at || "").slice(5, 16).replace("T", " ");
+        const whenDate = stamp.slice(0, 5);
+        const whenTime = stamp.slice(6, 11);
         const aspect = j.aspect ? ` style="aspect-ratio:${Number(j.aspect) || 1.6}"` : "";
         const thumb = j.thumb
           ? `<img class="gc-img"${aspect} src="${escHtmlAttr(mediaUrl(j.thumb))}" alt="" decoding="async" onerror="const c=this.closest('.inspire-gallery-card');this.remove();c&&c.classList.add('text-only')">`
@@ -4905,7 +4910,7 @@ function renderInspireGallery(jobs) {
           <span class="gc-body">
             ${title ? `<span class="gc-title">${esc(title)}</span>` : `<span class="gc-title">untitled brief</span>`}
             <span class="gc-meta">${esc((j.about || j.kind || "").toLowerCase())}</span>
-            <span class="gc-foot">${score != null ? `<span class="brief-chip quality ${escAttr(band)}">${score} · ${esc(band)}</span>` : "<span></span>"}<span class="gc-when">${esc(when)}</span></span>
+            <span class="gc-foot">${score != null ? `<span class="brief-chip quality ${escAttr(band)}">${score} · ${esc(band)}</span>` : "<span></span>"}<span class="gc-when"><span class="gc-date">${esc(whenDate)}</span><span class="gc-time">${esc(whenTime)}</span></span></span>
           </span>
         </button>`;
       }).join("")}

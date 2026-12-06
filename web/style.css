@@ -3175,3 +3175,14 @@ body.rail-hover #detail {
 /* opacity, not visibility: visibility:hidden drops the wall's paint and layer,
    so returning to posts re-decodes every card image and the wall visibly fills
    back in. An invisible-but-painted wall restores instantly. */
+
+/* Inspire gallery stamp: always two rows, month-day above the clock, flush
+   right. As one "MM-DD HH:MM" string it wrapped differently per card width, so
+   neighbouring cards showed the date/time in different shapes. */
+.inspire-gallery-card .gc-foot { align-items: flex-end; }
+.inspire-gallery-card .gc-when {
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end;
+  margin-left: auto; text-align: right; line-height: 1.15; white-space: nowrap;
+}
+.inspire-gallery-card .gc-when .gc-date,
+.inspire-gallery-card .gc-when .gc-time { display: block; }
