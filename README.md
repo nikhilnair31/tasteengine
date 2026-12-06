@@ -19,7 +19,7 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | REST API | `backend/src/main.rs` | `http://localhost:8770/api/*`, documented in `docs/api.md` |
 | MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 25 tools, documented in `docs/mcp.md` |
 | Browser extensions | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
-| Android app | `android/` | `./gradlew :app:assembleDebug` |
+| Android app | `android/` | release APK from the `android.yml` workflow (`gh run download`) |
 | CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `slop`, `sources`, `gates`, `origin`, `token` |
 | Slop score | `backend/src/slop/` | `POST /api/slop` with raw HTML |
 
@@ -335,6 +335,9 @@ each one named, so a generated page can be fixed instead of just judged.
   dither rules.
 - [`docs/feature-parity.md`](docs/feature-parity.md): what web, Android, API,
   MCP, CLI and the extension each actually do, and the real gaps.
+- [`docs/android-handoff.md`](docs/android-handoff.md): the Android client's file
+  map, build/ship path, the API traps, and what the website changed that the app
+  should mirror.
 - `backend/models/README.md`: the two ONNX files and how to build them.
 
 ## License
