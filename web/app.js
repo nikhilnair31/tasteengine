@@ -484,18 +484,46 @@ function replaceView(v) {
 function fadeInView(el) {
   if (!el) return;
   el.classList.remove("hidden");
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.style.transition = "none";
+    el.style.opacity = "";
+    return;
+  }
   el.style.transition = "none";
   el.style.opacity = "0";
-  void el.offsetHeight;                       // commit the 0-opacity paint
-  el.style.transition = "opacity 160ms ease-out";
-  // Two frames: the first one paints the finished layout at opacity 0, and only
-  // the second starts the fade. One frame is not enough — the opener is still
-  // building its list, so the "0" paint can be skipped and the view appears.
-  const reveal = () => { el.style.opacity = "1"; };
-  requestAnimationFrame(() => requestAnimationFrame(reveal));
-  // Safety net: a throttled/background frame must never strand a view at 0.
-  setTimeout(() => { if (getComputedStyle(el).opacity === "0") reveal(); }, 400);
+  // Reveal when the view HAS CONTENT, not when it is first shown. Every one of
+  // these views fetches and then builds its list, so fading immediately faded in
+  // an empty page while the cards landed afterwards — which reads as a snap even
+  // though a fade did run. Holding at opacity 0 costs nothing visually: the
+  // previous view is still painted underneath, so it works as a crossfade.
+  el.__revealed = 0;
+  // Did an invisible frame actually reach the screen yet? Timing is not a
+  // reliable proxy: a heavy build can run for 100ms inside one task, so
+  // "elapsed > 48ms" says nothing about whether a paint happened. This flag is
+  // set from the frame callback AFTER the one that carries the opacity-0 paint.
+  el.__painted = 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.__painted = 1; }));
+  el.__reveal = () => {
+    if (el.__revealed) return;
+    el.__revealed = 1;
+    const go = () => {
+      el.style.transition = "opacity 160ms ease-out";
+      el.style.opacity = "1";
+    };
+    if (el.__painted) {
+      go();
+    } else {
+      // No invisible frame on screen yet: writing 0 and 1 inside one frame does
+      // not animate, so wait for a real "before" state first.
+      el.style.transition = "none";
+      requestAnimationFrame(() => requestAnimationFrame(go));
+    }
+  };
+  clearTimeout(el.__revealTimer);
+  // Hard cap so a slow or failed fetch can never leave a view invisible.
+  el.__revealTimer = setTimeout(() => { if (el.__reveal) el.__reveal(); }, 600);
 }
+function revealView(el) { if (el && el.__reveal) el.__reveal(); }
 
 function replaceViewFor(view) {
   if (currentViewPath() !== view) return;
@@ -523,7 +551,7 @@ function restoreView() {
   else if (v === "trash") openTrashView();
   else if (v === "cleanup") openCleanupView();
   else if (v === "inspire") openInspireView();
-  else if (v === "settings") { fadeInView($("settings")); syncSettingsUI(); }
+  else if (v === "settings") { fadeInView($("settings")); syncSettingsUI(); revealView($("settings")); }
   else { v = "posts"; }
   try { history.replaceState({ teView: v }, "", "/" + v); } catch (e) {}
   return v;
@@ -553,7 +581,7 @@ window.addEventListener("popstate", () => {
     else if (v === "trash") openTrashView();
       else if (v === "cleanup") openCleanupView();
     else if (v === "inspire") openInspireView();
-    else if (v === "settings") { fadeInView($("settings")); syncTopbarVar(); syncSettingsUI(); }
+    else if (v === "settings") { fadeInView($("settings")); syncTopbarVar(); syncSettingsUI(); revealView($("settings")); }
   }
 });
 
@@ -612,9 +640,11 @@ async function loadFollowups() {
     if (data.error) throw new Error(data.error);
     fuItems = data.items || [];
     renderFollowups();
+    revealView($("followups"));
   } catch (err) {
     if (err.message === "auth required") return;
     list.innerHTML = `<div class="fu-empty">follow-ups failed: ${err.message}</div>`;
+    revealView($("followups"));
   }
 }
 
@@ -963,11 +993,13 @@ async function loadTrash() {
       ? `${items.length} trashed · auto-purge after ${trashDays} days`
       : "trash is empty";
     renderTrash();
+    revealView($("trash"));
   } catch (err) {
     if (err.message === "auth required") return;
     status.className = "import-status error";
     status.textContent = "trash failed: " + err.message;
     list.innerHTML = '<div class="trash-empty">trash failed to load.</div>';
+    revealView($("trash"));
   }
 }
 
@@ -1579,12 +1611,14 @@ async function runCleanupScan() {
       cleanupGroups = [];
       renderCleanupFilterChips();
       syncCleanupTypeDeleteBtn();
+      revealView($("cleanup"));
       return;
     }
     cleanupGroups = data.groups;
     renderCleanupFilterChips();
     renderCleanupSortMenu();
     renderCleanupGroups(data.groups);
+    revealView($("cleanup"));
   } catch (err) {
     if (err.message === "auth required") return;
     status.className = "import-status error";
@@ -2194,6 +2228,7 @@ $("avatar").addEventListener("click", (e) => {
   // Unhide LAST: the settings form is built synchronously, so revealing it first
   // meant the reveal was buried under that build and the page just appeared.
   fadeInView($("settings"));
+  requestAnimationFrame(() => revealView($("settings")));
   pushView("settings");
 });
 
@@ -4943,6 +4978,7 @@ async function loadInspireGallery() {
   } catch (err) {
     if (err.message !== "auth required") renderInspireGallery([]);
   }
+  revealView($("inspire"));
 }
 
 async function openInspireJob(jobId) {
