@@ -245,6 +245,37 @@ What the next pass changes, in order:
 7. **Operator parity.** `te brief --seed`, `seed_ids` on the MCP `inspire` tool,
    `sparks` as a CLI verb and MCP tool, and a JSON export next to the HTML one.
 
+### Brief page (planned changes)
+
+From a pass over a real brief:
+
+- Section order is ask → kind → quality, and the chip that echoes the ask goes —
+  the ask is already the name.
+- The typography explainer line is removed; it is not actionable.
+- Renders must render and persist. A brief reopened later lost its renders
+  because render output is not stored per job.
+- Every brief section becomes collapsible, like the renders section. No hairline
+  dividers between sections.
+- While a brief is open, the ask field, the build button and the filter / sort /
+  grid-size controls are hidden. They belong to the briefs gallery and return
+  with it.
+
+### Selection (one implementation)
+
+Multi-select exists on the posts grid only. The inspire briefs grid and the
+follow-ups list both lack it, and follow-ups carries two search fields — the
+toolbar one and its own. One selection model serves all three views: same
+modifier, same range behaviour, same bulk actions. Follow-ups keeps the toolbar
+search only.
+
+### Extension
+
+The saver is deliberately narrow: save the current tab, CSV import, autosync,
+open the vault, settings and server setup. It has no search, no seeding, no
+delete, no bulk action and no note or tag editing, and it only calls
+`/api/items`, `/api/items/exists`, `/api/items/upload`, `/api/notes` and
+`/api/meta`.
+
 ## How sourcing works (and your responsibility)
 
 Capture runs on your session, in your browser. There is no scraping server in
