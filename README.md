@@ -194,6 +194,31 @@ promise:
 Every seed path starts the job immediately with an empty ask. Steering the
 brief before it runs is the next step across all three surfaces.
 
+### Surface parity
+
+The three interaction surfaces do not yet do the same things, and knowing which
+one you are on matters:
+
+| Capability | Desktop web | Mobile web | Android |
+|---|---|---|---|
+| Seed a post into an inspire | hover bolt, detail bolt, bulk "inspire from N" | detail bolt only | — |
+| Bulk selection | delete + inspire | — (needs a modifier key) | delete only |
+| Card corner actions | four buttons on hover | — | — |
+| Follow-up status filter | yes | yes | — |
+| Recipe reader, follow-up → wiki | yes | yes | — |
+| Brief export | HTML file + copy | HTML file + copy | clipboard markdown |
+
+The agent surfaces follow the same rule. `POST /api/inspire` accepts `seed_id`
+and `seed_ids`; the MCP `brief` tool accepts `seed_ids` but the MCP `inspire`
+tool does not, and the `te` CLI has no `--seed` flag. Direction jobs can
+therefore be seeded from the website and from a brief request, but not from the
+CLI or an agent-direction call.
+
+Deliberate differences, not gaps: Android settings stay local to the device, and
+Android has no note attach, tag editing or CSV import. Operator tooling (source
+gates, tokens, slop scoring, imports, duplicate and cluster recompute) lives in
+the CLI and the REST API only, on every platform.
+
 ## How sourcing works (and your responsibility)
 
 Capture runs on your session, in your browser. There is no scraping server in
