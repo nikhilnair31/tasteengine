@@ -22,8 +22,10 @@ follow semantic versioning.
   bar (and every version of it before it) was pushed below the screen. The
   modifier is threaded through now. The bar itself is the posts bar exactly:
   search field, an arrow button that generates the brief, hamburger for
-  filter/sort, and it stays visible while a brief or error is on screen.
-  v0.13.9 (versionCode 66).
+  filter/sort, and it stays visible while a brief or error is on screen. The
+  arrow button came back out — the keyboard's enter fires the brief — and the
+  duplicate navigation-inset padding that left a crimson gap between the bar
+  and the tab bar is gone. v0.13.10 (versionCode 67).
 
 - Follow-up cards clip their own content. The source-title line was a `<button>`,
   so it sized to its text and a YouTube-length title ran past the card's right
