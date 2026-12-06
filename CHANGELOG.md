@@ -52,6 +52,13 @@ follow semantic versioning.
   card opens the way you left the last one instead of resetting to defaults.
   The state rides the existing settings sync (localStorage + `/api/settings`).
 
+- **The panel collapse button holds its state.** Collapse or expand the side
+  panel on one card and the next card opens the same way. The buttons used to
+  only toggle `panel-open` on the current card; they now write `sidebarOpen` —
+  the same setting behind "sidebar open by default" — so the choice syncs to
+  localStorage, `/api/settings` and other devices. Cache-buster
+  `?v=20261206-panelstate`.
+
 - **Android: long-press a detail image to copy it.** The picture in an open
   card goes to the system clipboard as an image — fetch through the app's
   authed loader, a FileProvider-backed cache file, a `content://` URI on the

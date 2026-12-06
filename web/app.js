@@ -4471,10 +4471,21 @@ function bindDetailEvents(it, opts) {
   if (simScroll) simScroll.addEventListener("scroll", maybeLoadSimilar, { passive: true });
   requestAnimationFrame(maybeLoadSimilar);
   const layout = body.querySelector(".detail-layout");
+  // Panel open/closed is a SETTING ("sidebar open by default"), not per-card
+  // markup state. The buttons used to only toggle the class, so the next card
+  // re-read settings.sidebarOpen and snapped back to the old default.
+  const setPanel = (open) => {
+    layout.classList.toggle("panel-open", open);
+    if (settings.sidebarOpen !== open) {
+      settings.sidebarOpen = open;
+      saveSettings();
+      syncSettingsUI();
+    }
+  };
   const po = body.querySelector("#btn-panel-open");
-  if (po) po.addEventListener("click", () => layout.classList.add("panel-open"));
+  if (po) po.addEventListener("click", () => setPanel(true));
   const pc = body.querySelector("#btn-panel-close");
-  if (pc) pc.addEventListener("click", () => layout.classList.remove("panel-open"));
+  if (pc) pc.addEventListener("click", () => setPanel(false));
   const mc = body.querySelectorAll(".js-close");
   mc.forEach((b) => b.addEventListener("click", closeDetail));
   body.querySelectorAll(".row-toggle").forEach((rw) => rw.addEventListener("click", () => {
