@@ -47,6 +47,11 @@ follow semantic versioning.
   chips still called `onDismiss()` after applying, so picking a column count
   closed the menu. They stay open now. v0.13.13 (versionCode 70).
 
+- **Detail sections track their collapse state.** Toggling meta / explainer /
+  similar on a card now writes the choice into the row settings, so the next
+  card opens the way you left the last one instead of resetting to defaults.
+  The state rides the existing settings sync (localStorage + `/api/settings`).
+
 - **Android: long-press a detail image to copy it.** The picture in an open
   card goes to the system clipboard as an image — fetch through the app's
   authed loader, a FileProvider-backed cache file, a `content://` URI on the

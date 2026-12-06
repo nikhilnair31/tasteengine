@@ -4482,6 +4482,11 @@ function bindDetailEvents(it, opts) {
     rw.setAttribute("aria-expanded", String(open));
     const rowBody = body.querySelector(`[data-body="${rw.dataset.row}"]`);
     if (rowBody) rowBody.classList.toggle("hidden", !open);
+    // track the state: the next open card starts from what you left collapsed
+    if (rw.dataset.row && settings.rows && rw.dataset.row in settings.rows) {
+      settings.rows[rw.dataset.row] = open;
+      saveSettings();
+    }
     if (open && rw.dataset.row === "similar") requestAnimationFrame(maybeLoadSimilar);
   }));
   const re = body.querySelector("#btn-re-expl");
