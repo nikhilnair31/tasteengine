@@ -1649,7 +1649,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
   position: sticky; top: 0; z-index: 4;
   display: flex; align-items: center; gap: 10px;
   min-height: 50px; padding: 6px 24px;
-  background: var(--bg); border-bottom: 1px solid var(--line-soft);
+  background: var(--bg);
 }
 .followups-tools #followups-status { flex: 1; margin: 0; color: var(--muted); font-size: .78rem; }
 .followups-tools #followups-status:empty { display: none; }
@@ -3073,4 +3073,26 @@ body.rail-hover #detail {
   background: var(--bg2) !important;
   border: 1px solid var(--field-line) !important;
   border-radius: 0 !important;
+}
+
+/* ---------- Inspire bar = posts toolbar (desktop geometry parity) ----------
+   The posts toolbar is 72px of #bg with 12/18 padding, 48px controls, a
+   hairline divider before the tool cluster and NO rule under it. The inspire
+   bar used to sit 72px lower (--topbar-h stays stale while #toolbar is hidden),
+   carried a border-bottom, and started its gallery 36px down. Match it. */
+@media (min-width: 561px) {
+  #main.inspire-open .inspire-view { top: 0; }
+  #main.inspire-open .brief-bar {
+    height: 72px; padding: 12px 18px; gap: 12px;
+    border-bottom: 0;
+  }
+  #main.inspire-open .brief-bar .searchbox { min-width: 240px; gap: 8px; }
+  #main.inspire-open .brief-bar .searchbox input { padding: 0 16px; }
+  #main.inspire-open .brief-bar .tool-actions {
+    display: flex; align-items: stretch; gap: 10px;
+    border-left: 1px solid var(--line-strong); padding-left: 10px;
+  }
+  #main.inspire-open #inspire-tools { padding: 0 18px; }
+  #main.inspire-open .inspire-gallery { margin-top: 0; padding: 16px 20px 48px; }
+  #main.inspire-open .inspire-results { padding: 0 20px; }
 }

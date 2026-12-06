@@ -397,14 +397,13 @@ function openFollowupsView() {
   // layout just because the mouse is sitting over the rail.
   collapseHoverRail();
   fuOpen = true;
-  const st = $("followups-status");
-  st.className = "import-status";
-  st.textContent = "";
   $("filters").classList.add("fu-mode");
   renderFuKindChips();
   renderFuStatusChips();
   $("search-q").placeholder = "search follow-ups…";
-  setViewRefreshSlot(true);
+  // follow-ups has no per-view refresh button: clear the toolbar slot.
+  setViewRefreshSlot(false);
+  hideInspireSlot();
   $("followups").classList.remove("hidden");
   $("main").classList.add("followup-open");
   // Append the next chunk when the tail comes into reach. Cards are absolute,
@@ -579,13 +578,11 @@ document.getElementById("btn-search-side")?.addEventListener("click", (e) => {
   $("search-q").focus();
   window.scrollTo(0, 0);
 });
-$("followups-refresh").addEventListener("click", loadFollowups);
 
 const FU_KINDS = ["listen", "games", "app", "buy", "watch", "read", "recipe", "build", "visit", "todo"];
 
 async function loadFollowups() {
   const list = $("followups-list");
-  const status = $("followups-status");
   list.innerHTML = "";
   try {
     const data = await api("/api/followups?status=" + encodeURIComponent(fuStatus));
@@ -594,14 +591,12 @@ async function loadFollowups() {
     renderFollowups();
   } catch (err) {
     if (err.message === "auth required") return;
-    status.className = "import-status error";
-    status.textContent = "follow-ups failed: " + err.message;
+    list.innerHTML = `<div class="fu-empty">follow-ups failed: ${err.message}</div>`;
   }
 }
 
 function renderFollowups() {
   const list = $("followups-list");
-  const status = $("followups-status");
   let items = fuItems;
   const q = fuQuery.trim().toLowerCase();
   if (q) {
@@ -609,15 +604,10 @@ function renderFollowups() {
       [f.title, f.why, f.kind, f.item_title].some((v) => String(v || "").toLowerCase().includes(q)));
   }
   if (fuFilterKind) items = items.filter((f) => f.kind === fuFilterKind);
-  status.className = "import-status";
   if (!fuItems.length) {
-    status.textContent = "";
     list.innerHTML = `<div class="fu-empty">nothing waiting — songs, shows, books, recipes, or games found in saved posts land here</div>`;
     return;
   }
-  status.textContent = (q || fuFilterKind) && items.length !== fuItems.length
-    ? `${items.length} of ${fuItems.length} follow-up${fuItems.length === 1 ? "" : "s"}${fuStatus === "open" ? " waiting" : " " + fuStatus}`
-    : `${items.length} follow-up${items.length === 1 ? "" : "s"}${fuStatus === "open" ? " waiting" : " " + fuStatus}`;
   if (!items.length) {
     list.innerHTML = `<div class="fu-empty">no follow-ups match this filter.</div>`;
     return;
@@ -776,9 +766,7 @@ function bindFuActions(root) {
       await api(`/api/followups/${row.dataset.id}`, { method: "POST", body: { status } });
       row.remove();
       fuItems = fuItems.filter((f) => f.id !== row.dataset.id);
-      const statusEl = $("followups-status");
       const left = document.querySelectorAll("#followups-list .fu-card").length;
-      statusEl.textContent = left ? `${left} follow-up${left === 1 ? "" : "s"} waiting` : "";
       if (!left) {
         $("followups-list").innerHTML = `<div class="fu-empty">nothing waiting — songs, shows, books, recipes, or games found in saved posts land here</div>`;
         $("followups-list").style.height = "";
@@ -1290,16 +1278,23 @@ function setViewRefreshSlot(showRefresh) {
 // class of bugs where one view's close() wiped another view's refresh button.
 function syncViewRefreshSlot() {
   const main = $("main");
-  const open = isTrashOpen() || isFollowupsOpen() || isGroupsOpen() ||
+  // Follow-ups deliberately has no toolbar refresh button, so it hides the
+  // whole slot instead of borrowing it (inspire/refresh are both absent).
+  if (isFollowupsOpen()) { setViewRefreshSlot(false); hideInspireSlot(); return; }
+  const open = isTrashOpen() || isGroupsOpen() ||
     !!(main && main.classList.contains("cleanup-open"));
   setViewRefreshSlot(open);
+}
+
+function hideInspireSlot() {
+  const insp = $("btn-inspire");
+  if (insp) insp.classList.add("hidden");
 }
 
 // The refresh button in the toolbar slot dispatches to whichever view is open.
 function runViewRefresh() {
   if ($("main").classList.contains("cleanup-open")) { runCleanupRefresh(); return; }
   if (isGroupsOpen()) { loadGroups(); return; }
-  if (isFollowupsOpen()) { loadFollowups(); return; }
   if (isTrashOpen()) { loadTrash(); return; }
 }
 
