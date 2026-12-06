@@ -1610,7 +1610,7 @@ async fn main() {
         .route("/api/inspire/recent", get(inspire_recent_route))
         .route("/api/fonts/lookup", get(font_lookup_route))
         .route("/api/fonts/pick", get(font_pick_route))
-        .route("/api/fontfile/{id}", get(font_file_route))
+        .route("/fontfile/{id}", get(font_file_route))
         .route("/api/inspire/preview", post(inspire_preview_start_route))
         .route("/api/inspire/preview/{job_id}", get(inspire_preview_status_route))
         .route("/api/inspire/{job_id}/export", get(inspire_export_route))
@@ -2036,7 +2036,11 @@ async fn font_pick_route(
             "source_url": f.get("url").or_else(|| f.get("source_url")).cloned().unwrap_or(json!("")),
             "source": f.get("source").cloned().unwrap_or(json!("")),
         });
-        if usable(&group, &category) {
+        // dafont rows ship a real TTF that can be baked into @font-face; Google
+        // rows only redirect to an HTML specimen, so a pick that is a Google row
+        // cannot be previewed and is kept as a last resort.
+        let is_dafont = f.get("source").and_then(|v| v.as_str()) == Some("dafont");
+        if usable(&group, &category) && is_dafont {
             out.push(row);
         } else {
             rest.push(row);
@@ -2067,16 +2071,21 @@ async fn font_file_route(axum::extract::Path(id): axum::extract::Path<String>) -
             .call()
             .ok()
             .map(|r| {
+                let ct = r.header("content-type").unwrap_or("").to_lowercase();
                 let mut buf = Vec::new();
                 let _ = std::io::Read::read_to_end(&mut r.into_reader(), &mut buf);
-                buf
+                (buf, ct)
             })
     })
     .await
     .ok()
     .flatten();
+    // Font files live outside /api on purpose: an @font-face `src` carries no
+    // Basic header, so a protected route silently rendered the fallback stack on
+    // every device. A Google row redirects to its HTML specimen, which must not
+    // be served as a font file, so the content type is checked.
     match bytes {
-        Some(b) if !b.is_empty() => (
+        Some((b, ct)) if !b.is_empty() && !ct.starts_with("text/html") => (
             [(axum::http::header::CONTENT_TYPE, "font/ttf")],
             b,
         )

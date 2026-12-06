@@ -57,6 +57,14 @@ follow semantic versioning.
   above the ask bar. It now renders centred in the view (both axes) and the ask
   bar keeps its place. Cache-buster `?v=20261206-stagecenter3`.
 
+- **Font previews actually load now.** `@font-face` pointed at
+  `/api/fontfile/{id}`, which needs the Basic header a font `src` cannot send, so
+  every baked face silently fell back to the system stack (obvious on mobile).
+  The route is now public `/fontfile/{id}`, the client only claims the face when
+  `document.fonts.check` says it loaded, and `/api/fonts/pick` prefers dafont rows
+  (real TTF) over Google rows (HTML specimen only). Cache-buster
+  `?v=20261206-fontfile`.
+
 - **Renders: two samples, real button.** The build-kind chip row is gone (kind
   comes from the ask text again). The render button is a white plate with a
   crimson label — an accent-filled button is crimson on crimson on the grid and

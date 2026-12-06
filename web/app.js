@@ -5278,10 +5278,15 @@ async function bakeBriefFonts(host) {
       const face = "bf-" + match.id;
       if (!bakedBriefFaces.has(face)) {
         const st = document.createElement("style");
-        st.textContent = `@font-face{font-family:'${face}';src:url('/api/fontfile/${match.id}');font-display:swap;}`;
+        // /fontfile is outside /api: an @font-face src carries no Basic header.
+        st.textContent = `@font-face{font-family:'${face}';src:url('/fontfile/${match.id}');font-display:swap;}`;
         document.head.appendChild(st);
         bakedBriefFaces.add(face);
       }
+      try {
+        await document.fonts.load(`16px '${face}'`);
+      } catch (_) {}
+      if (!document.fonts.check(`16px '${face}'`)) return;  // no TTF (Google row)
       card.style.fontFamily = `'${face}', ${cssFamilyString(fam)}`;
       const link = card.querySelector(".family-name-link");
       if (link) {
