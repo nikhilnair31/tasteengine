@@ -2186,8 +2186,27 @@ a.fu-title:hover { color: var(--accent-strong); }
   min-height: 0; padding: 0 24px;
   background: var(--bg); border-bottom: 0;
 }
-.inspire-tools #insp-status { flex: 1; margin: 0; padding: 6px 0; color: var(--muted); font-size: .78rem; }
-.inspire-tools #insp-status:empty { display: none; }
+/* Status text ("writing the brief…") is the empty-page voice: centre it in the
+   view instead of parking it in the toolbar's top-left. Fixed so it stays
+   centred while results/gallery scroll underneath. Selectors are ID-based on
+   purpose: app.js resets className to "import-status" on every phase, so a
+   class-based marker gets wiped the moment a job starts. */
+#insp-status {
+  /* Absolute inside #inspire, NOT fixed: at desktop the view carries a
+     `transform`, so fixed would be trapped by it, while at mobile the
+     transform is dropped and fixed would escape to the viewport — two
+     different centres. Absolute resolves to the view's padding box in both
+     cases, which is exactly the box the ask bar and grid are laid out in. */
+  position: absolute; inset: 0; z-index: 4;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0; padding: 0 24px;
+  text-align: center; pointer-events: none;
+  color: var(--muted);
+  font-size: .95rem; letter-spacing: .01em;
+}
+#insp-status:empty { display: none; }
+#insp-status.error { color: var(--danger); }
+#insp-status.success { color: var(--ok); }
 .inspire-tool-actions {
   margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none;
 }

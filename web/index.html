@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261206-panelstate">
+<link rel="stylesheet" href="/style.css?v=20261206-stagecenter3">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -193,7 +193,6 @@
     <!-- INSPIRE VIEW (replaces the grid while open) -->
     <div id="inspire" class="inspire-view hidden" role="region" aria-label="design inspiration">
       <div id="inspire-tools" class="inspire-tools">
-        <p id="insp-status" class="import-status" aria-live="polite"></p>
         <div id="inspire-tool-actions" class="inspire-tool-actions">
           <button id="inspire-export" type="button" class="ghost hidden" title="download this page as a self-contained HTML file" aria-label="download inspire export"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span></button>
           <button id="inspire-copy" type="button" class="ghost hidden" title="copy direction" aria-label="copy direction"><span class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></span></button>
@@ -210,6 +209,7 @@
           <button id="brief-cols" class="ghost tool-btn" title="grid size: regular" aria-label="grid size: regular"><span class="ic" id="brief-cols-ic"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 11V3h8v8zm0 10v-8h8v8zm10-10V3h8v8zm0 10v-8h8v8z"/></svg></span></button>
         </div>
       </div>
+      <p id="insp-status" class="import-status inspire-stage" aria-live="polite"></p>
       <div id="brief-filter-panel" class="topbar-panel hidden" role="region" aria-label="brief kinds">
         <div class="fgroup"><span class="flabel">kind</span><div id="brief-kind-chips" class="chips"></div></div>
       </div>
@@ -409,6 +409,6 @@
   </section>
 </div>
 
-<script src="/app.js?v=20261206-panelstate"></script>
+<script src="/app.js?v=20261206-stagecenter3"></script>
 </body>
 </html>
