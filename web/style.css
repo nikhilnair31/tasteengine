@@ -2707,13 +2707,12 @@ a.fu-title:hover { color: var(--accent-strong); }
   animation-delay: calc(var(--stagger, 0) * 18ms);
 }
 
-.settings-view:not(.hidden),
-.cleanup-view:not(.hidden),
-.followups-view:not(.hidden),
-.inspire-view:not(.hidden),
-.trash-view:not(.hidden) {
-  animation: viewIn 180ms ease backwards;
-}
+/* The full-page views no longer fade from CSS: fadeInView() in app.js owns it.
+   A CSS animation on the element ran on unhide, but each opener also builds its
+   list in that same task, so on heavy views the animation was already over by
+   the first painted frame and the view just appeared — while light views looked
+   smooth. The JS reveal pins opacity 0 for one paint, so every tab fades the
+   same way. */
 /* #detail is deliberately NOT here. It owns detail-fade-in / detail-fade-out on
    .is-opening / .is-closing. A matching viewIn rule double-booked `animation` on
    the same element, so the fade the user saw depended on which rule won at

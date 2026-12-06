@@ -404,7 +404,7 @@ function openFollowupsView() {
   // follow-ups has no per-view refresh button: clear the toolbar slot.
   setViewRefreshSlot(false);
   hideInspireSlot();
-  $("followups").classList.remove("hidden");
+  fadeInView($("followups"));
   $("main").classList.add("followup-open");
   // Append the next chunk when the tail comes into reach. Cards are absolute,
   // so a static "load more" button cannot sit in this list — it would render
@@ -474,6 +474,29 @@ function replaceView(v) {
    belongs to the view that is closing — a nested close-inside-open (e.g.
    openCleanupView also calling closeFollowupsView) must not rewrite the
    entry of the view the user deep-linked to */
+/* One reveal for every full-page view (follow-ups / inspire / cleanup / trash /
+   settings). Each opener builds its DOM in the same task that unhides the
+   element, so an element-level animation can be swallowed by that build and the
+   view lands in a single frame — which is the "snap" some tabs had and others
+   did not, purely because their lists were cheaper to build. This unhides, pins
+   opacity to 0, commits that paint, and only then transitions to 1: the fade is
+   always one composited 160ms fade over a layout that is already final. */
+function fadeInView(el) {
+  if (!el) return;
+  el.classList.remove("hidden");
+  el.style.transition = "none";
+  el.style.opacity = "0";
+  void el.offsetHeight;                       // commit the 0-opacity paint
+  el.style.transition = "opacity 160ms ease-out";
+  // Two frames: the first one paints the finished layout at opacity 0, and only
+  // the second starts the fade. One frame is not enough — the opener is still
+  // building its list, so the "0" paint can be skipped and the view appears.
+  const reveal = () => { el.style.opacity = "1"; };
+  requestAnimationFrame(() => requestAnimationFrame(reveal));
+  // Safety net: a throttled/background frame must never strand a view at 0.
+  setTimeout(() => { if (getComputedStyle(el).opacity === "0") reveal(); }, 400);
+}
+
 function replaceViewFor(view) {
   if (currentViewPath() !== view) return;
   replaceView("posts");
@@ -500,7 +523,7 @@ function restoreView() {
   else if (v === "trash") openTrashView();
   else if (v === "cleanup") openCleanupView();
   else if (v === "inspire") openInspireView();
-  else if (v === "settings") { $("settings").classList.remove("hidden"); syncSettingsUI(); }
+  else if (v === "settings") { fadeInView($("settings")); syncSettingsUI(); }
   else { v = "posts"; }
   try { history.replaceState({ teView: v }, "", "/" + v); } catch (e) {}
   return v;
@@ -530,7 +553,7 @@ window.addEventListener("popstate", () => {
     else if (v === "trash") openTrashView();
       else if (v === "cleanup") openCleanupView();
     else if (v === "inspire") openInspireView();
-    else if (v === "settings") { $("settings").classList.remove("hidden"); syncTopbarVar(); syncSettingsUI(); }
+    else if (v === "settings") { fadeInView($("settings")); syncTopbarVar(); syncSettingsUI(); }
   }
 });
 
@@ -911,7 +934,7 @@ function openTrashView() {
   closeGroupsView();
   $("settings").classList.add("hidden");
   trashOpen = true;
-  $("trash").classList.remove("hidden");
+  fadeInView($("trash"));
   $("main").classList.add("trash-open");
   $("filters").classList.remove("fu-mode");
   $("filters").classList.add("trash-mode");
@@ -1493,7 +1516,7 @@ function openCleanupView() {
   closeTrashView();
   closeGroupsView();
   $("settings").classList.add("hidden");
-  $("cleanup").classList.remove("hidden");
+  fadeInView($("cleanup"));
   $("main").classList.add("cleanup-open");
   // From the search box: hide inspire, show the view refresh in its slot.
   setViewRefreshSlot(true);
@@ -2166,9 +2189,11 @@ $("avatar").addEventListener("click", (e) => {
   closeTrashView();
   closeGroupsView();
   $("filters").classList.add("collapsed");
-  $("settings").classList.remove("hidden");
   syncTopbarVar(); // the toolbar just went display:none; do not keep its height
   syncSettingsUI();
+  // Unhide LAST: the settings form is built synchronously, so revealing it first
+  // meant the reveal was buried under that build and the page just appeared.
+  fadeInView($("settings"));
   pushView("settings");
 });
 
@@ -4539,7 +4564,7 @@ function openInspireView() {
   closeFollowupsView(); // full-page views are exclusive
   closeTrashView();
   closeGroupsView();
-  $("inspire").classList.remove("hidden");
+  fadeInView($("inspire"));
   $("main").classList.add("inspire-open");
   loadInspireGallery();
   pushView("inspire");
