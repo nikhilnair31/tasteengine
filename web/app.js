@@ -5624,13 +5624,34 @@ function openExternalUrl(url) {
   function initRailHover() {
     const rail = document.querySelector(".topbar");
     if (!rail) return;
+    // Hover intent. A pointer crossing the strip on its way to the page used to
+    // expand the rail and collapse it again in a couple of hundred ms: the
+    // content snaps 176px sideways while the rail slides, which reads as the
+    // sidebar exploding out and snapping back. Expanding only after the pointer
+    // RESTS on the strip (and collapsing only after it has left for a moment)
+    // makes a fast sweep a no-op.
+    const RAIL_OPEN_MS = 160;
+    const RAIL_CLOSE_MS = 220;
+    let railTimer = 0;
+    let railHovered = false;   // tracked, not guessed with :hover — the timers
+                               // fire after the event that scheduled them
     rail.addEventListener("mouseenter", () => {
-      document.body.classList.add("rail-hover");
-      syncTopbarVar();
+      railHovered = true;
+      clearTimeout(railTimer);
+      railTimer = setTimeout(() => {
+        if (!railHovered) return;
+        document.body.classList.add("rail-hover");
+        syncTopbarVar();
+      }, RAIL_OPEN_MS);
     });
     rail.addEventListener("mouseleave", () => {
-      document.body.classList.remove("rail-hover");
-      syncTopbarVar();
+      railHovered = false;
+      clearTimeout(railTimer);
+      railTimer = setTimeout(() => {
+        if (railHovered) return;
+        document.body.classList.remove("rail-hover");
+        syncTopbarVar();
+      }, RAIL_CLOSE_MS);
     });
     // The rail width transition is 220ms. When the rail expands/collapses the
     // visible field width changes; re-flow the active masonry after the

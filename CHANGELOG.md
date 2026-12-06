@@ -44,6 +44,12 @@ follow semantic versioning.
   with merged chips and the posts transition curve, the brief body no longer
   nests a second 24px gutter inside the results gutter, and the submit button is
   an arrow because it builds rather than searches.
+- **The rail needs a deliberate hover.** Expanding 60 -> 236px used to fire on
+  any pass of the pointer, so sweeping the cursor to the left edge flashed the
+  sidebar open and shut with the content snapping 176px sideways. It now opens
+  after 160ms of rest and closes 220ms after the pointer leaves, and the wall is
+  invisible (not merely covered) while a full-page view is open, so nothing
+  shows through the strip the animated rail uncovers.
 - **Follow-ups header is just the title.** The per-view refresh button, the
   "N follow-ups waiting" line and the rule under the header are gone; the
   toolbar's refresh slot stays hidden for follow-ups (trash and cleanup keep

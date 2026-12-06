@@ -3186,3 +3186,23 @@ body.rail-hover #detail {
 }
 .inspire-gallery-card .gc-when .gc-date,
 .inspire-gallery-card .gc-when .gc-time { display: block; }
+
+/* While a full-page view is open the wall is not needed, and it was showing in
+   the strip the rail uncovers mid-transition (settings and trash were the two
+   where it was visible). Keep it painted but invisible so nothing flashes
+   behind a sliding rail. */
+body:has(.settings-view:not(.hidden)) #grid,
+body:has(.settings-view:not(.hidden)) #quicknote,
+body:has(.settings-view:not(.hidden)) #loadmore-wrap,
+body:has(.trash-view:not(.hidden)) #grid,
+body:has(.trash-view:not(.hidden)) #quicknote,
+body:has(.trash-view:not(.hidden)) #loadmore-wrap,
+body:has(.cleanup-view:not(.hidden)) #grid,
+body:has(.cleanup-view:not(.hidden)) #quicknote,
+body:has(.cleanup-view:not(.hidden)) #loadmore-wrap,
+body:has(.followups-view:not(.hidden)) #grid,
+body:has(.followups-view:not(.hidden)) #quicknote,
+body:has(.followups-view:not(.hidden)) #loadmore-wrap,
+body:has(.inspire-view:not(.hidden)) #grid,
+body:has(.inspire-view:not(.hidden)) #quicknote,
+body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
