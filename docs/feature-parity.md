@@ -58,14 +58,30 @@ call.
 
 1. **Android lacks CSV import** (web/API/MCP/CLI all have it). It also has
    no tag editing, no note attach, and no preview/export/`DESIGN.md`.
-2. **Web still has the two-button inspire bar** (`brief-go` + `brief-suggest`)
-   that the Android app merged into one action. The same confusion exists on
-   desktop.
-3. **MCP has no preview or export**, so an agent can generate a brief but cannot
+2. **MCP has no preview or export**, so an agent can generate a brief but cannot
    fetch the rendered HTML or `DESIGN.md` for it.
-4. **Groups are gone everywhere** — removed as a feature, not a gap.
-5. **Android settings are local** (`SharedPreferences`) and never reach
+3. **Groups are gone everywhere** — removed as a feature, not a gap.
+4. **Android settings are local** (`SharedPreferences`) and never reach
    `/api/settings`, so density and theme do not travel between web and phone.
+   (Accepted by the owner, 2026-12-06: settings stay local on purpose.)
+
+## Closed on 2026-12-06
+
+- The Android inspire bar never rendered on any release: `InspireGallery`
+  dropped the caller's `weight(1f)` modifier, so the grid took the whole
+  column and the bar sat off-screen. Fixed, and the bar now mirrors the posts
+  bar (field + hamburger, enter fires the brief).
+- Follow-ups on Android got the vault search field
+  (`search follow-ups…`), filtering title/why/kind/item title client-side —
+  the same fields web's `doSearch` branch filters.
+- The web follow-ups view got its own search box (`search follow-ups…`):
+  the toolbar's box is unreachable while the full-page view is open, so
+  `doSearch`'s follow-ups branch could never fire from inside it. The box
+  filters live on input and resets on view close.
+- Overflow sheets are sticky everywhere: inspire sort/kind, follow-ups
+  status/kind, and the grid column chips all apply without closing.
+- Inspire gallery cards render their cover at the reference's real aspect
+  (`thumb` + `aspect` parsed from `/api/inspire/recent`).
 
 ## Closed on 2026-12-05
 

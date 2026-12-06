@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261206-rail">
+<link rel="stylesheet" href="/style.css?v=20261206-fusearch">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -126,6 +126,12 @@
 
     <!-- FOLLOWUPS VIEW (replaces the grid while open) -->
     <div id="followups" class="followups-view hidden" role="region" aria-label="follow-ups">
+      <div class="fu-search-bar">
+        <form id="fu-search-form" class="searchbox" autocomplete="off" onsubmit="return false">
+          <input id="fu-search-q" type="search" placeholder="search follow-ups…" autocomplete="off">
+          <button id="fu-search-clear" type="button" class="ghost hidden" title="clear follow-up search" aria-label="clear follow-up search"><span class="ic"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+        </form>
+      </div>
       <div id="followups-list" class="followups-list"></div>
     </div>
 
@@ -403,6 +409,6 @@
   </section>
 </div>
 
-<script src="/app.js?v=20261205-tab25"></script>
+<script src="/app.js?v=20261206-fusearch"></script>
 </body>
 </html>

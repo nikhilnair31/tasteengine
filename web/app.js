@@ -401,6 +401,12 @@ function openFollowupsView() {
   renderFuKindChips();
   renderFuStatusChips();
   $("search-q").placeholder = "search follow-ups…";
+  // the in-view search starts empty on every open (fuQuery was just reset)
+  const fuq = $("fu-search-q");
+  if (fuq) {
+    fuq.value = "";
+    $("fu-search-clear")?.classList.add("hidden");
+  }
   // follow-ups has no per-view refresh button: clear the toolbar slot.
   setViewRefreshSlot(false);
   hideInspireSlot();
@@ -3038,6 +3044,9 @@ function doSearch() {
   const q = $("search-q").value.trim();
   if (isFollowupsOpen()) {
     fuQuery = q;
+    const fuq = $("fu-search-q");
+    if (fuq) fuq.value = q;
+    $("fu-search-clear")?.classList.toggle("hidden", !q);
     renderFollowups();
     return;
   }
@@ -4638,6 +4647,26 @@ function resetInspireControls() {
 }
 
 // no close button: the sidebar tabs are the way out of a full-page view
+
+/* ---------- follow-ups in-view search ----------
+   The toolbar's search box sits under this full-page view, so filtering the
+   loaded follow-ups needs its own box (the Android app got the same one).
+   Live on input: fuQuery feeds renderFollowups() directly. */
+const fuSearchInput = $("fu-search-q");
+if (fuSearchInput) {
+  fuSearchInput.addEventListener("input", () => {
+    fuQuery = fuSearchInput.value;
+    $("fu-search-clear")?.classList.toggle("hidden", !fuQuery);
+    renderFollowups();
+  });
+  $("fu-search-clear")?.addEventListener("click", () => {
+    fuSearchInput.value = "";
+    fuQuery = "";
+    $("fu-search-clear").classList.add("hidden");
+    renderFollowups();
+    fuSearchInput.focus();
+  });
+}
 
 // brief bar: one input, one go. Blank means "pick something from the vault".
 const briefAsk = () => {

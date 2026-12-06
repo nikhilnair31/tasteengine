@@ -14,7 +14,7 @@ should mirror. Written to be enough to start work without reading the web diffs.
 | Models | `.../net/Models.kt` |
 | Local prefs | `Prefs.kt` — `Session` object, `SharedPreferences` named `taste` |
 | Theme | `Theme.kt`, tokens in `ui/Palette.kt` |
-| Version | `android/app/build.gradle.kts` — `versionCode 64`, `versionName 0.13.7` |
+| Version | `android/app/build.gradle.kts` — `versionCode 70`, `versionName 0.13.13` |
 
 Total UI code is ~4.9k lines of Kotlin across those files.
 
@@ -67,50 +67,46 @@ swallows it. Pass query params through the builder's `query` map:
 `buildRequest("api/inspire/recent", query = mapOf("limit" to "30"))`.
 
 **Trap — `when` is a Kotlin keyword** and cannot be a property name in a data
-class; CI catches it at compile time.
+class; the compile catches it.
 
-## What the website changed today (mirror candidates)
+## Mirror status after the 2026-12-06 session (v0.13.8–0.13.13)
 
-1. **Grid size is now one control with three presets, not a column count.**
-   Web: `dense = 6 columns`, `regular = 3`, `exploded = 2`, driven by
-   `settings.gridSize` and rotating `dense → regular → exploded`. The icon is
-   the preset's glyph (`ICONS["grid-" + preset]`), so the button shows how dense
-   the wall is. Android currently keeps `Session.gridColumns` (1–4) in local
-   prefs with `GridGlyph(columns)` drawing 1–3. Either map the app onto the
-   same three presets and the same glyph set, or lift `gridColumns` into
-   `/api/settings` so web and phone agree — right now they do not.
-2. **The follow-ups header is gone.** Web: no title, no refresh button, no
-   "N waiting" count, no rule under the bar — the list starts straight under the
-   toolbar. Check `FollowupsScreen` for the same furniture and delete it.
-3. **Drawers are slabs with merged chips.** Web filter/sort drawers: `--surface2`
-   fill, hairline with no top edge, drop shadow, `12/20` (filter) and `4/20`
-   (sort) padding, chips merged (`gap: 0`, `-1px` margin), active chip white with
-   crimson text, sort rendered as `.sort-option` buttons. Android's
-   `GridMenuSheet` is the equivalent surface.
-4. **One reveal transition.** Web views unhide at opacity 0 and fade in only
-   once their first chunk is mounted, and the wall behind is hidden for the
-   frames the view spends invisible. In Compose this is an `AnimatedVisibility`
-   / `animateFloatAsState` around the list container driven by "first chunk
-   loaded", not by "screen selected".
-5. **Inspire card stamp is two rows**: date above, time below, right aligned,
-   `nowrap` (`gc-date` / `gc-time`). Split the `MM-DD HH:MM` string the same way.
-6. **Cards clip their own content.** Web follow-up cards cap every text block,
-   wrap, and `overflow: hidden` on the card; the DONE/DISMISS row shrinks and
-   wraps at the tightest column width. Compose equivalent: `maxLines` +
-   `TextOverflow.Ellipsis` on every text node inside a tile, and a `FlowRow` for
-   the action buttons.
+Done:
+- The inspire bar exists and is the posts bar exactly: search field
+  (`ask for an idea…`, the web brief input's placeholder), hamburger for
+  filter/sort, always visible, flush against the tab bar. Enter fires the
+  brief; the arrow button came back out.
+- Follow-ups has the vault search in its bottom bar (`search follow-ups…`),
+  client-side over title/why/kind/item title, same fields as web.
+- All overflow sheets are sticky: inspire sort/kind, follow-ups status/kind,
+  and the grid column chips apply without closing the sheet.
+- Inspire gallery cards render their cover at the reference's real aspect
+  (`thumb` + `aspect` parsed from `/api/inspire/recent`; the app used to hide
+  the image above two columns and squash it square).
+- Web follow-ups got the matching in-view search box — the app led this one.
+
+Still open (cosmetic unless noted):
+1. **Grid presets.** App cycles 1–4 local columns; web has dense/regular/
+   exploded (6/3/2) with preset glyphs. Mapping the app onto the three presets
+   is the remaining half of this (settings stay local by owner decision).
+2. **Drawer slabs.** Web drawers are `--surface2` slabs with merged chips
+   (`gap: 0`, `-1px`); Android sheets use separated chips.
+3. **Reveal transition.** Web views fade in once the first chunk is mounted;
+   Compose equivalent is `AnimatedVisibility` driven by "first chunk loaded".
+4. **Inspire card stamp.** Web shows a two-row date/time stamp on gallery
+   cards (`gc-date` / `gc-time`); the Android card has none.
+5. **Card clipping.** `maxLines` + `TextOverflow.Ellipsis` on every text node
+   inside a follow-up tile, `FlowRow` for the action row.
 
 ## Known Android problems, in the order worth fixing
 
-1. **Inspire tab is unreliable.** Card opening was removed (no crash anymore)
-   but the tab still misbehaves. The web side of inspire is now settled
-   (gallery → brief, gallery stamp, drawers, grid presets), so it is a good time
-   to make the app match it screen for screen.
-2. **Settings are local only.** `Session.gridColumns` and `darkTheme` never reach
-   `GET/POST /api/settings`, so density and theme do not travel between web and
-   phone. This is parity gap #5 in `docs/feature-parity.md`.
-3. **No CSV import, no tag editing, no note attach** (gap #1).
-4. **No brief preview / export** (gap #1).
+1. **No brief preview / export** — the web can render a preview image and
+   export standalone HTML / `DESIGN.md`; the app can only copy the build
+   prompt. The API endpoints already exist.
+2. **No CSV import, no tag editing, no note attach** — owner rejected these
+   on 2026-12-06; listed only for completeness.
+3. **Settings are local only** — owner accepted this on 2026-12-06; density
+   and theme intentionally do not travel.
 
 Full capability matrix: `docs/feature-parity.md`. Do not trust this doc over
 that file — update both when something ships.
@@ -137,11 +133,10 @@ that file — update both when something ships.
 
 ```bash
 git pull
-gh run list -L 1                     # confirm CI is green before touching anything
 # then, in app/src/main/java/com/niknair/tasteengine/:
-#   Prefs.kt        → decide gridColumns vs gridSize presets
-#   ui/InspireScreen.kt → the tab that needs the most work
-#   ui/FollowupsScreen.kt → header removal + card clipping
+#   ui/InspireScreen.kt  → grid presets, card stamp
+#   ui/FollowupsScreen.kt → drawer slabs, card clipping
+#   ui/Components.kt     → shared SearchRow / glyphs / BottomBarHeight
 ```
 
 Version bump belongs in `android/app/build.gradle.kts`; the changelog entry goes

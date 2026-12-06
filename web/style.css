@@ -2213,6 +2213,22 @@ a.fu-title:hover { color: var(--accent-strong); }
   padding: 10px 24px; background: var(--bg);
   border-bottom: 1px solid var(--line-soft);
 }
+/* follow-ups search: same input treatment as the brief bar, sits above the list */
+.fu-search-bar {
+  position: sticky; top: 0; z-index: 3;
+  display: flex; align-items: stretch; gap: 8px;
+  padding: 10px 24px; background: var(--bg);
+  border-bottom: 1px solid var(--line-soft);
+}
+.fu-search-bar .searchbox { flex: 1; min-width: 0; }
+.fu-search-bar #fu-search-q {
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px;
+  background: var(--surface2); color: var(--text);
+  border: 1px solid var(--line); font-size: .92rem; border-radius: 0;
+}
+.fu-search-bar #fu-search-q::placeholder { color: var(--muted); }
+.fu-search-bar #fu-search-q:focus { outline: none; border-color: var(--accent-dim); }
+.fu-search-bar #fu-search-clear { width: 44px; height: 44px; min-height: 44px; }
 .brief-bar #brief-q {
   flex: 1; min-width: 0; height: 44px; padding: 0 12px;
   background: var(--surface2); color: var(--text);
