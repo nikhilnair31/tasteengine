@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261206-colsicon">
+<link rel="stylesheet" href="/style.css?v=20261206-fourfix">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -126,9 +126,6 @@
 
     <!-- FOLLOWUPS VIEW (replaces the grid while open) -->
     <div id="followups" class="followups-view hidden" role="region" aria-label="follow-ups">
-      <div class="followups-tools">
-        <h2 class="followups-title">follow-ups</h2>
-      </div>
       <div id="followups-list" class="followups-list"></div>
     </div>
 
@@ -199,7 +196,7 @@
       <div id="brief-bar" class="brief-bar">
         <form id="brief-form" class="searchbox" autocomplete="off" onsubmit="return false">
           <input id="brief-q" type="search" maxlength="600" placeholder="ask for an idea — blank picks from the vault">
-          <button id="brief-go" type="submit" class="submit" title="build a brief from this ask" aria-label="build a brief"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></button>
+          <button id="brief-go" type="submit" class="submit" title="build a brief from this ask" aria-label="build a brief"><span class="ic"><svg viewBox="0 0 24 24"><line x1="4" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></span></button>
         </form>
         <div class="tool-actions" role="group" aria-label="brief tools">
           <button id="brief-kind-filter" class="ghost tool-btn" title="filter briefs by kind" aria-label="filter by kind" aria-expanded="false"><span class="ic"><svg viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></span></button>

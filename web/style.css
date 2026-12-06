@@ -1670,7 +1670,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
   background: var(--surface3); border-color: var(--accent-dim); color: var(--accent-strong);
 }
 .followups-tool-actions .ghost .ic svg { width: 17px; height: 17px; }
-.followups-list { position: relative; padding: 14px 24px 32px; }
+.followups-list { position: relative; padding: 16px 24px 32px; }
 .fu-card {
   position: absolute; box-sizing: border-box;
   background: var(--surface); border: 1px solid var(--line);
@@ -2792,6 +2792,8 @@ body.rail-hover #detail {
    directions, and the closed state keeps display:none so it costs no layout. */
 #filters,
 #sort-menu,
+#brief-filter-panel,
+#brief-sort-panel,
 .cleanup-panel {
   /* `translate` is a separate property from `transform`: the panel's 8px drop
      rides on translate, the rail push rides on transform, so one never cancels
@@ -2812,14 +2814,20 @@ body.rail-hover #detail {
 }
 #filters:not(.collapsed),
 #sort-menu:not(.hidden),
+#brief-filter-panel:not(.hidden),
+#brief-sort-panel:not(.hidden),
 .cleanup-panel:not(.hidden) { opacity: 1; translate: 0 0; }
 @starting-style {
   #filters:not(.collapsed),
   #sort-menu:not(.hidden),
+  #brief-filter-panel:not(.hidden),
+  #brief-sort-panel:not(.hidden),
   .cleanup-panel:not(.hidden) { opacity: 0; translate: 0 -8px; }
 }
 #filters.collapsed,
 #sort-menu.hidden,
+#brief-filter-panel.hidden,
+#brief-sort-panel.hidden,
 .cleanup-panel.hidden { opacity: 0; translate: 0 -8px; }
 
 /* ---------- the sidebar animates too ----------
@@ -3111,13 +3119,15 @@ body.rail-hover #detail {
     border: 1px solid var(--line-soft); border-top: 0;
     box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
   }
-  #brief-filter-panel {
+  /* :not(.hidden) on the id selector: an id rule outranks .topbar-panel.hidden,
+     and forcing display:none with !important would cut the allow-discrete
+     close animation dead. This way .hidden owns the display toggle. */
+  #brief-filter-panel:not(.hidden) {
     display: flex; flex-direction: column; gap: 6px;
     padding: 12px 20px; max-height: 60vh; overflow-y: auto;
   }
+  #brief-sort-panel:not(.hidden) { padding: 4px 20px; border-bottom: 1px solid var(--line-soft); }
   #brief-sort-panel { padding: 4px 20px; border-bottom: 1px solid var(--line-soft); }
-  #brief-filter-panel.hidden,
-  #brief-sort-panel.hidden { display: none !important; }
   #brief-filter-panel .flabel { color: var(--field-muted); width: 60px; min-width: 60px; }
   #brief-filter-panel .chips { gap: 0; }
   #brief-filter-panel .chip {

@@ -4803,7 +4803,7 @@ function renderInspireGallery(jobs) {
     return;
   }
   host.innerHTML = `
-    <div class="inspire-gallery-grid" style="column-width:${Math.max(150, Math.floor(1100 / inspireCols))}px">
+    <div class="inspire-gallery-grid" style="column-count:${inspireCols};column-width:auto">
       ${jobs.map((j) => {
         const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
         const band = j.slop ? j.slop.band || "" : "";
