@@ -117,6 +117,11 @@ that file — update both when something ships.
 
 ## Compose pitfalls already paid for
 
+- **A composable that takes a `modifier` param must USE it.** `InspireGallery`
+  applied a fresh `Modifier.fillMaxSize()` and dropped the caller's
+  `weight(1f)`, so the grid claimed the whole column and the inspire bar sat
+  off-screen for every release until 0.13.9. When a screen renders but a bar
+  below it is missing, suspect a swallowed `modifier` first.
 - **Appending composables at the end of a file is safe; slicing in the middle
   is not.** Replacing a gallery composable with a Python string slice once
   clipped every composable defined after it (`BriefTitle`, `BriefCard`,
