@@ -273,7 +273,11 @@ What the next pass changes, in order:
 - CLI, MCP and API: seed flags on `brief` and `inspire`, a `sparks` verb and tool,
   bulk delete verbs, settings and source pause / resume, and a JSON export per job.
 - Extension: stays save-only by design — save tab, CSV import, autosync, open
-  vault, settings. No search, seeding, delete or bulk action.
+  vault, settings. No search, seeding, delete or bulk action. Its options page
+  gets collapsible groups, one width for the source URL inputs, every field
+  pre-filled for a single-user setup, the schedule checkbox aligned to its row,
+  one-line auto-sync copy, and two buttons instead of four (`pull now` / `stop`
+  plus `save settings`).
 
 ## How sourcing works (and your responsibility)
 
