@@ -4886,14 +4886,14 @@ function bindInspireControls() {
     };
   }
   if (cbtn) {
-    const glyph = (cols) => cols >= 4
-      ? '<path fill="currentColor" stroke="none" d="M3 11V3h8v8zm0 10v-8h8v8zm10-10V3h8v8zm0 10v-8h8v8z"/>'
-      : cols === 3
-        ? '<path fill="currentColor" stroke="none" d="M3 11V3h7v8zm8 0V3h7v8zM3 21v-8h7v8zm8 0v-8h7v8z"/>'
-        : '<path fill="currentColor" stroke="none" d="M3 5h18v6H3zm0 8h18v6H3z"/>';
-    cbtn.title = "columns: " + inspireCols;
+    // Same three glyphs as the vault's grid-size button, so the icon reads as
+    // "how dense is this wall" identically on both tabs. 4 columns = the
+    // 9-block dense mark, 3 = the 4-block regular mark, 2 = the wide mark.
+    const ICON_FOR_COLS = { 4: "grid-dense", 3: "grid-regular", 2: "grid-exploded" };
+    cbtn.title = "grid size: " + inspireCols + " columns";
+    cbtn.setAttribute("aria-label", cbtn.title);
     const ic = $("brief-cols-ic");
-    if (ic) ic.innerHTML = `<svg viewBox="0 0 24 24">${glyph(inspireCols)}</svg>`;
+    if (ic) ic.innerHTML = ICONS[ICON_FOR_COLS[inspireCols]] || ICONS["grid-regular"];
     cbtn.onclick = () => {
       inspireCols = inspireCols === 4 ? 3 : inspireCols === 3 ? 2 : 4;
       renderInspireGallery(galleryJobs);
