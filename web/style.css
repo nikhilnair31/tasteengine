@@ -3103,6 +3103,11 @@ body.rail-hover #detail {
   #main.inspire-open #inspire-tools { padding: 0 18px; }
   #main.inspire-open .inspire-gallery { margin-top: 0; padding: 16px 20px 48px; }
   #main.inspire-open .inspire-results { padding: 0 20px; }
+  /* The brief body nested its own 24px on top of the results gutter, so an open
+     brief sat 44px in while the gallery cards and the ask bar sit at 20. The
+     outer element owns the gutter; the sections inside it add none. */
+  #main.inspire-open .inspire-output,
+  #main.inspire-open .inspire-preview { padding-left: 0; padding-right: 0; }
 }
 
 /* ---------- Inspire drawers ARE the posts drawers ----------
