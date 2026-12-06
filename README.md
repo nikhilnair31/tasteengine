@@ -245,36 +245,35 @@ What the next pass changes, in order:
 7. **Operator parity.** `te brief --seed`, `seed_ids` on the MCP `inspire` tool,
    `sparks` as a CLI verb and MCP tool, and a JSON export next to the HTML one.
 
-### Brief page (planned changes)
+### What the next pass does
 
-From a pass over a real brief:
+**Brief page**
+- Order the brief ask → kind → quality, and delete the chip that echoes the ask.
+- Remove the typography explainer line.
+- Render from a stored artifact so renders survive a reopen.
+- Make every brief section collapsible, with no hairline dividers.
+- Hide the ask field, the build button and the filter / sort / grid-size controls
+  while a brief is open, and restore them with the gallery.
 
-- Section order is ask → kind → quality, and the chip that echoes the ask goes —
-  the ask is already the name.
-- The typography explainer line is removed; it is not actionable.
-- Renders must render and persist. A brief reopened later lost its renders
-  because render output is not stored per job.
-- Every brief section becomes collapsible, like the renders section. No hairline
-  dividers between sections.
-- While a brief is open, the ask field, the build button and the filter / sort /
-  grid-size controls are hidden. They belong to the briefs gallery and return
-  with it.
+**Selection**
+- One selection module for posts, the briefs grid and follow-ups: same modifier,
+  same range behaviour, same bulk actions.
+- Add ctrl/shift multi-select to the briefs grid and to follow-ups.
+- Follow-ups keeps the toolbar search only; its in-view search box goes.
 
-### Selection (one implementation)
-
-Multi-select exists on the posts grid only. The inspire briefs grid and the
-follow-ups list both lack it, and follow-ups carries two search fields — the
-toolbar one and its own. One selection model serves all three views: same
-modifier, same range behaviour, same bulk actions. Follow-ups keeps the toolbar
-search only.
-
-### Extension
-
-The saver is deliberately narrow: save the current tab, CSV import, autosync,
-open the vault, settings and server setup. It has no search, no seeding, no
-delete, no bulk action and no note or tag editing, and it only calls
-`/api/items`, `/api/items/exists`, `/api/items/upload`, `/api/notes` and
-`/api/meta`.
+**Surfaces**
+- Desktop web: the bolt opens an optional prefilled steer sheet while a plain tap
+  still fires; bolt moves first in the card cluster with a gap before delete at a
+  40px target; selection clears on fire; grid scroll restores on return.
+- Mobile web: `@media (hover:none)` gives the card one 40px bolt and long-press
+  selection, and the seed tray works without a modifier key.
+- Android: `inspire N` in the selection bar feeding `seedIds`, a bolt in the detail
+  view, the follow-up status filter, a recipe reader and follow-up-to-wiki action,
+  HTML or share export, and a compact card action for open / copy / delete.
+- CLI, MCP and API: seed flags on `brief` and `inspire`, a `sparks` verb and tool,
+  bulk delete verbs, settings and source pause / resume, and a JSON export per job.
+- Extension: stays save-only by design — save tab, CSV import, autosync, open
+  vault, settings. No search, seeding, delete or bulk action.
 
 ## How sourcing works (and your responsibility)
 
