@@ -162,6 +162,12 @@ grid-size control (dense / regular / exploded) and one reveal transition — a
 view fades in only once its first chunk of content is mounted, so a slow tab
 never shows a blank page or the wall underneath it.
 
+What a card looks like stays put: the detail panel's collapse button and the
+meta / explainer / similar section toggles write into the same settings the
+settings page edits, so the next card opens exactly the way you left the last
+one. On the inspire page the build status ("writing the brief…") sits centred in
+the view rather than in a corner of the toolbar.
+
 ## How sourcing works (and your responsibility)
 
 Capture runs on your session, in your browser. There is no scraping server in
