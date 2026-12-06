@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261206-fontfile">
+<link rel="stylesheet" href="/style.css?v=20261206-mobile">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -406,9 +406,19 @@
         </div>
     </div>
 
+  <!-- MOBILE BOTTOM NAV: the only persistent chrome below 560px. Every button
+       replays an existing command chip, so there is one code path per view. -->
+  <nav id="mobnav" class="mobnav" aria-label="views">
+    <button type="button" data-cmd="cmd-posts" aria-label="posts"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></span><span class="ml">posts</span></button>
+    <button type="button" data-cmd="cmd-followups" aria-label="follow-ups"><span class="ic"><svg viewBox="0 0 24 24"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></svg></span><span class="ml">follow-ups</span></button>
+    <button type="button" data-cmd="cmd-inspire" aria-label="inspire"><span class="ic"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><span class="ml">inspire</span></button>
+    <button type="button" data-cmd="cmd-cleanup" aria-label="cleanup"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17h8M3 13h15M3 9h17M3 5h4"/><path d="M13 21h.01M17 21h.01"/></svg></span><span class="ml">cleanup</span></button>
+    <button type="button" data-cmd="cmd-settings" aria-label="settings"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="ml">settings</span></button>
+  </nav>
+
   </section>
 </div>
 
-<script src="/app.js?v=20261206-fontfile"></script>
+<script src="/app.js?v=20261206-mobile"></script>
 </body>
 </html>

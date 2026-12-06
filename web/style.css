@@ -3266,3 +3266,87 @@ body:has(.followups-view:not(.hidden)) #loadmore-wrap,
 body:has(.inspire-view:not(.hidden)) #grid,
 body:has(.inspire-view:not(.hidden)) #quicknote,
 body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
+
+/* ============================================================
+   MOBILE PASS (2026-12-06)
+   Phone rules only. Everything above stays as-is for desktop, so
+   this block is the whole mobile diff: obsidian field, no texture
+   at DPR3, real safe areas, room for the bottom nav, and touch
+   affordances that do not depend on :hover.
+   ============================================================ */
+.mobnav {
+  display: none;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: var(--bar); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.mobnav button {
+  flex: 1 1 0; min-width: 0; height: 56px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; background: none; border: 0; cursor: pointer;
+  color: var(--muted); font-family: inherit;
+  font-size: .58rem; letter-spacing: .07em; text-transform: uppercase;
+}
+.mobnav button .ic { display: inline-flex; }
+.mobnav button .ic svg {
+  width: 20px; height: 20px; fill: none; stroke: currentColor;
+  stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+.mobnav button.is-active { color: var(--text); }
+.mobnav button.is-active .ic svg { color: var(--accent-strong); }
+
+@media (max-width: 560px) {
+  /* Field is obsidian, not the accent. The crimson stays where it carries
+     meaning: chips, badges, active nav, fills on dark surfaces.
+     :root, not html — html loses to the :root rule further up. */
+  :root {
+    --bg: #100e0f;
+    --bg2: #1a1718;
+    --topbar-bg: #100e0f;
+    --field-muted: #e8b8c8;
+    --field-line: rgba(255, 255, 255, .16);
+  }
+  /* the 4px dither grain and the 1-bit drawer veil moiré at DPR 3 */
+  html[data-style="dithering"]::before { display: none; }
+  .cmd-overlay::before { display: none; }
+  .cmd-overlay { background: rgba(8, 6, 7, .82); }
+
+  /* safe areas: nothing hides under the status bar or the home bar */
+  #grid {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  .settings-tools, .trash-tools, .followups-tools, .cleanup-tools {
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+  .settings-body, .trash-list, .followups-list, .cleanup-groups,
+  .inspire-gallery, .inspire-results {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  .fab-wrap { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .cmd-close { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+
+  /* quick note: a compact composer strip, not 30% of the first screen */
+  .card-note { padding: 10px 12px; gap: 6px; }
+  .note-textarea { min-height: 78px; padding: 10px 12px; }
+  .note-hint { display: none; }  /* no ctrl key on a phone */
+  .note-icon-attach { height: 44px; min-height: 44px; }
+
+  /* titles break instead of shearing mid-word */
+  .card-title, .tr-title, .gc-title { overflow-wrap: anywhere; }
+
+  /* touch: long-press reveals the per-card action row */
+  .card.touch-actions { z-index: 3; }
+  .card.touch-actions .card-hover-actions { opacity: 1; pointer-events: auto; }
+  .card-hover-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+  .cmd-chip { min-height: 44px; }
+
+  /* detail: title gets the full width, actions drop to their own row */
+  .panel-head { flex-wrap: wrap; }
+  .panel-head .detail-title { flex: 1 1 100%; padding-right: 0; }
+  .panel-head .detail-actions { width: 100%; margin-top: 10px; }
+  .detail-actions button { min-width: 44px; min-height: 44px; }
+  .mini-title { max-width: 46vw; }
+
+  .mobnav { display: flex; }
+}

@@ -399,6 +399,7 @@ data class Brief(
     val oneLiner: String = "",
     val themes: List<BriefTheme> = emptyList(),
     val palette: List<BriefSwatch> = emptyList(),
+    val logo: BriefLogo? = null,
     val families: List<BriefFamily> = emptyList(),
     val scaleNote: String = "",
     val shape: String = "",
@@ -413,6 +414,9 @@ data class Brief(
     val slopFired: List<String> = emptyList(),
     val slopRepaired: Boolean = false,
 )
+
+/** A mark the model picked out of the Logo Modernism archive: id + why it fits. */
+data class BriefLogo(val id: String, val why: String, val caption: String)
 
 object BriefParse {
     private fun strings(a: JSONArray?): List<String> {
@@ -461,6 +465,11 @@ object BriefParse {
                 if (hex.isEmpty()) continue
                 palette.add(BriefSwatch(hex, o.optString("role"), o.optString("name")))
             }
+        }
+        val logo = b.optJSONObject("logo")?.let { o ->
+            val id = o.optString("id").trim()
+            if (id.isEmpty()) null
+            else BriefLogo(id, o.optString("why"), o.optString("caption"))
         }
         val families = mutableListOf<BriefFamily>()
         typeSystem?.optJSONArray("families")?.let { a ->
@@ -515,6 +524,7 @@ object BriefParse {
             oneLiner = b.optString("one_liner"),
             themes = themes,
             palette = palette,
+            logo = logo,
             families = families,
             scaleNote = typeSystem?.optString("scale_note") ?: "",
             shape = build?.optString("shape") ?: "",

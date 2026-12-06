@@ -57,6 +57,13 @@ follow semantic versioning.
   above the ask bar. It now renders centred in the view (both axes) and the ask
   bar keeps its place. Cache-buster `?v=20261206-stagecenter3`.
 
+- **Android 0.13.15: brief parity with the web.** The app brief drops the
+  `type_system` block and the `build` section, and gains three things: a Logo
+  Modernism mark with its one-line rationale, five font candidates from the local
+  font engine with the TTF downloaded and rendered as the real face, and a
+  `renders` section that is collapsed until you press "render 2 samples" (posts
+  to `/api/inspire/preview`, polls, shows the two images). versionCode 72.
+
 - **Font previews actually load now.** `@font-face` pointed at
   `/api/fontfile/{id}`, which needs the Basic header a font `src` cannot send, so
   every baked face silently fell back to the system stack (obvious on mobile).

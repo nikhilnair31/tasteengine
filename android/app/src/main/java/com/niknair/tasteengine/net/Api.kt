@@ -252,6 +252,38 @@ object Api {
             )
         }
 
+    /** Five real faces from the local font engine for a brief's vibe. */
+    suspend fun fontPicks(q: String, n: Int = 5): JSONObject = withContext(Dispatchers.IO) {
+        exec(buildRequest("api/fonts/pick", query = mapOf("q" to q, "n" to n.toString())))
+    }
+
+    suspend fun previewStart(inspireJobId: String, direction: JSONObject, subject: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            exec(
+                buildRequest(
+                    "api/inspire/preview",
+                    method = "POST",
+                    body = jsonPayload(
+                        "inspire_job_id" to inspireJobId,
+                        "direction" to direction,
+                        "subject" to subject,
+                    ),
+                )
+            )
+        }
+
+    suspend fun previewStatus(jobId: String): JSONObject = withContext(Dispatchers.IO) {
+        exec(buildRequest("api/inspire/preview/" + jobId.trim('/')))
+    }
+
+    /** Raw bytes, for a font file that must be handed to the renderer, not parsed. */
+    suspend fun bytes(path: String): ByteArray = withContext(Dispatchers.IO) {
+        client.newCall(buildRequest(path)).execute().use { r ->
+            if (!r.isSuccessful) throw ApiException(r.code, "http ${r.code}")
+            r.body?.bytes() ?: ByteArray(0)
+        }
+    }
+
     suspend fun inspireRecent(limit: Int = 30): JSONObject = withContext(Dispatchers.IO) {
         // query goes through the builder: encodedPath() would escape a "?" inside path
         exec(buildRequest("api/inspire/recent", query = mapOf("limit" to limit.toString())))

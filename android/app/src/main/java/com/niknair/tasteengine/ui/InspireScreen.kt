@@ -52,11 +52,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 import coil.compose.AsyncImage
 import com.niknair.tasteengine.LocalTaste
 import com.niknair.tasteengine.AppFont
 import com.niknair.tasteengine.net.Api
 import com.niknair.tasteengine.net.Brief
+import com.niknair.tasteengine.net.BriefLogo
 import com.niknair.tasteengine.vm.VaultVm
 import com.niknair.tasteengine.vm.RecentBrief
 import kotlinx.coroutines.launch
@@ -246,6 +254,7 @@ private fun BriefBody(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
         ) {
             item { BriefHead(brief, about) }
+            brief.logo?.let { item { BriefLogoCard(it) } }
             if (brief.themes.isNotEmpty()) {
                 item { BriefTitle("themes") }
                 items(brief.themes.size) { i ->
@@ -263,64 +272,21 @@ private fun BriefBody(
                 item { BriefTitle("palette") }
                 item { PaletteRow(brief) }
             }
-            if (brief.families.isNotEmpty() || brief.scaleNote.isNotEmpty()) {
-                item { BriefTitle("type") }
-                items(brief.families.size) { i ->
-                    val f = brief.families[i]
-                    BriefCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(f.family, color = t.text, fontSize = 15.sp, fontFamily = AppFont, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.width(8.dp))
-                            Mark(f.role.ifEmpty { "body" }, color = t.muted)
-                            if (f.match.isNotEmpty()) {
-                                Spacer(Modifier.width(6.dp))
-                                Mark(f.match, color = if (f.match == "observed") t.ok else t.muted)
-                            }
-                        }
-                        if (f.why.isNotEmpty()) {
-                            Spacer(Modifier.height(3.dp))
-                            Text(f.why, color = t.muted, fontSize = 12.sp, fontFamily = AppFont, lineHeight = 17.sp)
-                        }
-                    }
-                }
-                if (brief.scaleNote.isNotEmpty()) {
-                    item {
-                        Text(
-                            brief.scaleNote,
-                            color = t.muted,
-                            fontSize = 12.sp,
-                            fontFamily = AppFont,
-                            lineHeight = 17.sp,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-                        )
-                    }
+            item { BriefTitle("font") }
+            item { BriefFontPicks(brief) }
+            if (brief.scaleNote.isNotEmpty()) {
+                item {
+                    Text(
+                        brief.scaleNote,
+                        color = t.muted,
+                        fontSize = 12.sp,
+                        fontFamily = AppFont,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+                    )
                 }
             }
-            if (brief.shape.isNotEmpty() || brief.parts.isNotEmpty()) {
-                item { BriefTitle("build") }
-                if (brief.shape.isNotEmpty()) {
-                    item {
-                        Text(
-                            brief.shape,
-                            color = t.text,
-                            fontSize = 13.sp,
-                            fontFamily = AppFont,
-                            lineHeight = 19.sp,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                    }
-                }
-                items(brief.parts.size) { i ->
-                    val p = brief.parts[i]
-                    BriefCard {
-                        Text(p.name, color = t.accentStrong, fontSize = 13.sp, fontFamily = AppFont, fontWeight = FontWeight.Medium)
-                        if (p.what.isNotEmpty()) {
-                            Spacer(Modifier.height(3.dp))
-                            Text(p.what, color = t.muted, fontSize = 12.sp, fontFamily = AppFont, lineHeight = 17.sp)
-                        }
-                    }
-                }
-            }
+            item { BriefRenders(brief) }
             if (brief.make.isNotEmpty()) {
                 item { BriefTitle("make") }
                 items(brief.make.size) { i ->
@@ -681,3 +647,226 @@ private fun PaletteRow(brief: Brief) {
 private fun hexColor(hex: String): Color? = runCatching {
     Color(android.graphics.Color.parseColor(hex.trim()))
 }.getOrNull()
+
+// ---------------------------------------------------------------- logo / font / renders
+// Parity with the web brief: a Logo Modernism mark, five real faces from the local
+// font engine, and a renders section that is collapsed until you press it.
+
+@Composable
+private fun BriefLogoCard(logo: BriefLogo) {
+    val t = LocalTaste.current
+    BriefCard {
+        Text(
+            "logo",
+            color = t.muted,
+            fontSize = 11.sp,
+            fontFamily = AppFont,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier
+                    .size(96.dp)
+                    .background(t.surface2)
+                    .border(1.dp, t.line, RoundedCornerShape(0.dp)),
+            ) {
+                AsyncImage(
+                    model = Api.base() + "/logos/" + logo.id + ".jpg",
+                    contentDescription = "suggested logo mark",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(6.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                if (logo.why.isNotEmpty()) {
+                    Text(logo.why, color = t.text, fontSize = 12.sp, fontFamily = AppFont, lineHeight = 17.sp)
+                }
+                if (logo.caption.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Logo Modernism ${logo.id} · ${logo.caption}",
+                        color = t.muted,
+                        fontSize = 11.sp,
+                        fontFamily = AppFont,
+                        lineHeight = 15.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class FontPick(val id: String, val name: String, val category: String, val license: String, val face: FontFamily?)
+
+@Composable
+private fun BriefFontPicks(brief: Brief) {
+    val t = LocalTaste.current
+    val ctx = LocalContext.current
+    var picks by remember(brief.title) { mutableStateOf<List<FontPick>>(emptyList()) }
+    var failed by remember(brief.title) { mutableStateOf(false) }
+
+    LaunchedEffect(brief.title) {
+        val q = (brief.themes.joinToString(" ") { it.name } + " " + brief.oneLiner + " " + brief.kind)
+            .trim().take(200)
+        if (q.isBlank()) return@LaunchedEffect
+        val out = mutableListOf<FontPick>()
+        try {
+            val arr = Api.fontPicks(q).optJSONArray("fonts") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id")
+                val name = o.optString("name")
+                if (name.isEmpty()) continue
+                // A real TTF is what makes this a preview instead of a name list.
+                val face = if (id.isNotEmpty()) runCatching {
+                    val f = File(ctx.cacheDir, "bf-$id.ttf")
+                    if (!f.exists() || f.length() < 1024L) f.writeBytes(Api.bytes("/fontfile/$id"))
+                    FontFamily(Font(f))
+                }.getOrNull() else null
+                out.add(FontPick(id, name, o.optString("category"), o.optString("license"), face))
+            }
+        } catch (_: Exception) {
+            failed = true
+        }
+        picks = out
+    }
+
+    when {
+        picks.isEmpty() && !failed -> PulseText("pulling fonts…", t.accentStrong)
+        picks.isEmpty() -> NoteBlock("no fonts came back from the font engine")
+        else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            picks.forEach { p ->
+                BriefCard {
+                    Text(
+                        p.name,
+                        color = t.accentStrong,
+                        fontSize = 15.sp,
+                        fontFamily = p.face ?: AppFont,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (p.category.isNotEmpty()) Mark(p.category.lowercase(), color = t.muted)
+                        if (p.license.isNotEmpty()) {
+                            Spacer(Modifier.width(6.dp))
+                            Mark(p.license.lowercase(), color = t.muted)
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "the quick brown fox jumps over the lazy dog",
+                        color = t.text,
+                        fontSize = 13.sp,
+                        fontFamily = p.face ?: AppFont,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BriefRenders(brief: Brief) {
+    val t = LocalTaste.current
+    val scope = rememberCoroutineScope()
+    var open by remember(brief.title) { mutableStateOf(false) }
+    var busy by remember(brief.title) { mutableStateOf(false) }
+    var images by remember(brief.title) { mutableStateOf<List<String>>(emptyList()) }
+    var error by remember(brief.title) { mutableStateOf("") }
+
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { open = !open }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("renders", color = t.muted, fontSize = 11.sp, fontFamily = AppFont, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.weight(1f))
+            Text(if (open) "▾" else "▸", color = t.muted, fontSize = 12.sp, fontFamily = AppFont)
+        }
+        if (open) {
+            FlatButton(
+                text = if (busy) "rendering…" else "render 2 samples",
+                onClick = render@{
+                    if (busy) return@render
+                    busy = true
+                    error = ""
+                    images = emptyList()
+                    scope.launch {
+                        try {
+                            val direction = JSONObject()
+                                .put("title", brief.title)
+                                .put("summary", listOf(brief.oneLiner, brief.shape).filter { it.isNotEmpty() }.joinToString(" — "))
+                                .put("tags", JSONArray(brief.themes.map { it.name }))
+                            val pal = JSONArray()
+                            brief.palette.forEach { pal.put(JSONObject().put("hex", it.hex).put("role", it.role)) }
+                            direction.put("palette", pal)
+                            val facets = JSONArray()
+                            brief.parts.forEach { facets.put(JSONObject().put("name", it.name).put("what", it.what)) }
+                            direction.put(
+                                "materials",
+                                JSONObject()
+                                    .put("name", brief.themes.firstOrNull()?.name ?: brief.kind)
+                                    .put("concept", brief.shape)
+                                    .put("facets", facets),
+                            )
+                            val subject = listOf(brief.title, brief.oneLiner)
+                                .filter { it.isNotEmpty() }.joinToString(" — ").ifEmpty { "this build" }
+                            val started = Api.previewStart("", direction, subject).optString("job_id")
+                            if (started.isEmpty()) throw IllegalStateException("no render job")
+                            while (true) {
+                                delay(1600)
+                                val job = Api.previewStatus(started)
+                                when (job.optString("state")) {
+                                    "done" -> {
+                                        val res = job.optJSONObject("result")
+                                        val arr = res?.optJSONArray("images") ?: JSONArray()
+                                        images = (0 until arr.length()).map { arr.optString(it) }
+                                        open = true
+                                        break
+                                    }
+                                    "error" -> {
+                                        error = "render failed: " + job.optString("error", "unknown")
+                                        break
+                                    }
+                                    "missing" -> {
+                                        error = "render job vanished"
+                                        break
+                                    }
+                                }
+                            }
+                        } catch (e: Exception) {
+                            error = "render failed: " + (e.message ?: "unknown")
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+            )
+            if (error.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(error, color = t.danger, fontSize = 12.sp, fontFamily = AppFont)
+            }
+            if (images.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    images.forEach { name ->
+                        AsyncImage(
+                            model = Api.mediaUrl(name),
+                            contentDescription = "sample render",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(t.surface2)
+                                .border(1.dp, t.line, RoundedCornerShape(0.dp)),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

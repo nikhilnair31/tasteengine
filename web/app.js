@@ -4068,9 +4068,25 @@ const DETAIL_MOTION_MS = 220;
 const DETAIL_ANIMATE = false;
 let explainerWatchToken = 0;
 
+/* ---------- hardware back on a phone ---------- */
+/* Mobile has no visible close on every surface, so BACK must pop whatever is on
+   top: the open post, then the command drawer, then leave the app. Each layer
+   pushes one history entry while it is open and consumes that entry when it
+   closes by any route — otherwise one back press gets eaten per view change. */
+let backIntent = 0;   // 1 = the popstate we just caused ourselves
+function pushBackEntry(kind) {
+  try { history.pushState({ teBack: kind }, ""); } catch (e) {}
+}
+function releaseBackEntry(kind) {
+  if (!history.state || history.state.teBack !== kind) return;
+  backIntent = 1;
+  try { history.back(); } catch (e) { backIntent = 0; }
+}
+
 function closeDetail() {
   const overlay = $("detail");
   if (!overlay || overlay.classList.contains("hidden") || overlay.classList.contains("is-closing")) return;
+  releaseBackEntry("detail");
   overlay.classList.remove("is-opening");
   if (!motionAllowed() || !DETAIL_ANIMATE) {
     overlay.classList.remove("is-closing");
@@ -4098,6 +4114,7 @@ async function openDetail(id, options = {}) {
   // once, then move: `no-motion` keeps the overlay laid out but invisible.
   if (animate) overlay.classList.add("no-motion");
   overlay.classList.remove("hidden");
+  if (wasHidden) pushBackEntry("detail");
   $("detail-body").innerHTML = '<p class="detail-text loading-copy"><span class="spin ui-mark-wrap">' + BRAND_MARK + '</span> loading…</p>';
   try {
     const it = await api("/api/items/" + id);
@@ -6146,3 +6163,121 @@ document.addEventListener("click", (e) => {
     dbgMark("after-click", { gridSize: settings.gridSize, title: btn.title, cardW: card ? Math.round(card.getBoundingClientRect().width) : -1, cards: document.querySelectorAll("#grid .card[data-id]").length });
   }, 120);
 }, true);
+/* ---------- mobile chrome: bottom nav, back button, long-press ---------- */
+/* Everything here is phone-only. The nav replays the existing command chips so
+   a view has exactly one code path, whether it was opened from the drawer or
+   from the bar. */
+(function mobileChrome() {
+  const nav = $("mobnav");
+  const cmd = $("cmd-overlay");
+
+  function navTarget() {
+    if ($("settings") && !$("settings").classList.contains("hidden")) return "cmd-settings";
+    if ($("cleanup") && !$("cleanup").classList.contains("hidden")) return "cmd-cleanup";
+    if ($("followups") && !$("followups").classList.contains("hidden")) return "cmd-followups";
+    if ($("trash") && !$("trash").classList.contains("hidden")) return "cmd-trash";
+    if ($("main") && $("main").classList.contains("inspire-open")) return "cmd-inspire";
+    return "cmd-posts";
+  }
+
+  function syncNav() {
+    if (!nav) return;
+    const active = navTarget();
+    nav.querySelectorAll("button[data-cmd]").forEach((b) => {
+      const on = b.dataset.cmd === active;
+      b.classList.toggle("is-active", on);
+      if (on) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+  }
+
+  if (nav) {
+    nav.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-cmd]");
+      if (!btn) return;
+      const chip = $(btn.dataset.cmd);
+      if (chip) chip.click();
+      syncNav();
+      // the view switches on the next frames (fetch + render)
+      setTimeout(syncNav, 150);
+      setTimeout(syncNav, 600);
+    });
+    // a view can also be closed from inside (back button, chip, esc)
+    const obs = new MutationObserver(syncNav);
+    ["main", "settings", "followups", "cleanup", "trash", "inspire"].forEach((id) => {
+      const el = $(id);
+      if (el) obs.observe(el, { attributes: true, attributeFilter: ["class"] });
+    });
+    syncNav();
+  }
+
+  /* back: post → drawer → leave */
+  window.addEventListener("popstate", () => {
+    if (backIntent) { backIntent = 0; return; }
+    const detail = $("detail");
+    if (detail && !detail.classList.contains("hidden")) { closeDetail(); return; }
+    if (cmd && !cmd.classList.contains("hidden")) {
+      const close = $("cmd-close");
+      if (close) close.click();
+      return;
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    const fab = e.target.closest && e.target.closest("#fab");
+    if (fab) {
+      if (cmd && !cmd.classList.contains("hidden") && !(history.state && history.state.teBack === "cmd")) {
+        pushBackEntry("cmd");
+      }
+      return;
+    }
+    if (e.target.closest && e.target.closest("#cmd-close, .cmd-chip")) releaseBackEntry("cmd");
+  });
+})();
+
+/* Long-press a card to reveal its action row. On touch there is no :hover, so
+   open/copy/inspire/delete were unreachable from the grid. 420ms, cancelled by
+   a drag, and the tap that ends the press does not open the post. */
+(function cardLongPress() {
+  let timer = 0, cardEl = null, x0 = 0, y0 = 0, swallowClick = false;
+  const clear = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+
+  document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType && e.pointerType !== "touch") return;
+    const card = e.target.closest && e.target.closest("#grid .card, #followups .card");
+    if (!card || card.classList.contains("card-note")) return;
+    clear();
+    document.querySelectorAll(".card.touch-actions").forEach((c) => {
+      if (c !== card) c.classList.remove("touch-actions");
+    });
+    cardEl = card;
+    x0 = e.clientX; y0 = e.clientY;
+    timer = setTimeout(() => {
+      timer = 0;
+      card.classList.add("touch-actions");
+      swallowClick = true;
+      if (navigator.vibrate) navigator.vibrate(8);
+    }, 420);
+  }, true);
+
+  document.addEventListener("pointermove", (e) => {
+    if (!timer) return;
+    if (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10) clear();
+  }, true);
+
+  document.addEventListener("pointerup", clear, true);
+  document.addEventListener("pointercancel", clear, true);
+
+  document.addEventListener("click", (e) => {
+    if (swallowClick && cardEl && cardEl.contains(e.target)) {
+      swallowClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    swallowClick = false;
+    if (!e.target.closest || !e.target.closest(".card.touch-actions")) {
+      document.querySelectorAll(".card.touch-actions").forEach((c) => c.classList.remove("touch-actions"));
+    }
+  }, true);
+})();
