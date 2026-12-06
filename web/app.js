@@ -4870,9 +4870,9 @@ function bindInspireControls() {
       const host = $("brief-sort-chips");
       if (host) {
         host.innerHTML = opts.map(([v, label]) =>
-          `<button type="button" class="chip${v === inspireSort ? " active" : ""}" data-sort="${escAttr(v)}">${esc(label)}</button>`
+          `<button type="button" class="sort-option${v === inspireSort ? " active" : ""}" data-sort="${escAttr(v)}">${esc(label)}</button>`
         ).join("");
-        host.querySelectorAll(".chip").forEach((c) => {
+        host.querySelectorAll(".sort-option").forEach((c) => {
           c.onclick = () => {
             inspireSort = c.dataset.sort || "newest";
             renderInspireGallery(galleryJobs);

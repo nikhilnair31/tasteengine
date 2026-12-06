@@ -3096,3 +3096,37 @@ body.rail-hover #detail {
   #main.inspire-open .inspire-gallery { margin-top: 0; padding: 16px 20px 48px; }
   #main.inspire-open .inspire-results { padding: 0 20px; }
 }
+
+/* ---------- Inspire drawers ARE the posts drawers ----------
+   Same slab: --surface2 fill, hairline border with no top edge, drop shadow,
+   12/20 padding on the filter drawer and 4/20 on the sort drawer. Filter chips
+   merge their borders (gap 0, margin-left -1px) so the row reads as one strip
+   instead of detached pills. Scoped to the desktop rail layout: mobile keeps
+   the stacked layout it already uses for #filters. */
+@media (min-width: 561px) {
+  #brief-filter-panel,
+  #brief-sort-panel {
+    position: sticky; top: var(--topbar-h, 61px); z-index: 43;
+    background: var(--surface2);
+    border: 1px solid var(--line-soft); border-top: 0;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
+  }
+  #brief-filter-panel {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 12px 20px; max-height: 60vh; overflow-y: auto;
+  }
+  #brief-sort-panel { padding: 4px 20px; border-bottom: 1px solid var(--line-soft); }
+  #brief-filter-panel.hidden,
+  #brief-sort-panel.hidden { display: none !important; }
+  #brief-filter-panel .flabel { color: var(--field-muted); width: 60px; min-width: 60px; }
+  #brief-filter-panel .chips { gap: 0; }
+  #brief-filter-panel .chip {
+    position: relative;
+    background: var(--surface2); color: var(--text); border-color: var(--line-strong);
+    margin-left: -1px;
+  }
+  #brief-filter-panel .chip:first-child { margin-left: 0; }
+  #brief-filter-panel .chip:hover { border-color: var(--accent-strong); color: var(--text); z-index: 2; }
+  #brief-filter-panel .chip.active { background: #ffffff; border-color: #ffffff; color: #c80044; z-index: 1; }
+  #brief-sort-panel .sort-options { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+}

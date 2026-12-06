@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261206-fuhead">
+<link rel="stylesheet" href="/style.css?v=20261206-inspdrawers">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -208,10 +208,10 @@
         </div>
       </div>
       <div id="brief-filter-panel" class="topbar-panel hidden" role="region" aria-label="brief kinds">
-        <div class="fgroup"><span class="topbar-menu-title">kind</span><div id="brief-kind-chips" class="chips-row"></div></div>
+        <div class="fgroup"><span class="flabel">kind</span><div id="brief-kind-chips" class="chips"></div></div>
       </div>
       <div id="brief-sort-panel" class="topbar-panel hidden" role="region" aria-label="brief sort">
-        <div class="fgroup"><span class="topbar-menu-title">sort</span><div id="brief-sort-chips" class="chips-row"></div></div>
+        <div id="brief-sort-chips" class="sort-options"></div>
       </div>
       <div id="inspire-preview" class="inspire-preview hidden">
         <div class="inspire-preview-row">
