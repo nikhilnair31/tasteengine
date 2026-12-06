@@ -533,6 +533,7 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                             score = slop?.optInt("score", -1) ?: -1,
                             band = slop?.optString("band") ?: "",
                             thumb = j.optString("thumb"),
+                            aspect = j.optDouble("aspect", 0.0).toFloat(),
                             updatedAt = j.optString("updated_at"),
                         )
                     )
@@ -602,5 +603,7 @@ data class RecentBrief(
     val score: Int,
     val band: String,
     val thumb: String,
+    /** Real aspect of the first reference's cover, clamped server-side; 0 = unknown. */
+    val aspect: Float = 0f,
     val updatedAt: String,
 )

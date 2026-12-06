@@ -34,6 +34,17 @@ follow semantic versioning.
   `doSearch` branch filters. An empty match shows web's "no follow-ups match
   this filter." note. v0.13.11 (versionCode 68).
 
+- **Android: per-surface search placeholders and sticky overflow sheets.**
+  Posts keeps `search the vault…`, follow-ups reads `search follow-ups…`, the
+  inspire ask field reads `ask for an idea…` (the web brief input's own
+  placeholder). Tapping any chip in the inspire sort/kind sheet or the
+  follow-ups status/kind sheet applies it and KEEPS the sheet open — the posts
+  sheet already behaved this way, so all three now let you change sort, kind,
+  status and grid back to back without reopening. Inspire gallery cards
+  always render their cover image at the reference's real aspect (the payload
+  already carried `thumb` + `aspect`; the app hid the image above two columns
+  and squashed it to a square). v0.13.12 (versionCode 69).
+
 - Follow-up cards clip their own content. The source-title line was a `<button>`,
   so it sized to its text and a YouTube-length title ran past the card's right
   edge; the card now caps and wraps every text block and clips anything that

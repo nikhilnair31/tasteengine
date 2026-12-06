@@ -149,7 +149,8 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 value = ask,
                 // one field: it searches the list and becomes the ask
                 onValueChange = { ask = it; query = it },
-                placeholder = "an idea, a project — or nothing",
+                // the web's brief input placeholder
+                placeholder = "ask for an idea…",
                 focused = false,
                 onFocusChange = { },
                 onSubmit = {
@@ -176,10 +177,11 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // chips apply and the sheet stays open, like the posts sheet —
+                // rapid-fire sorting/filtering without reopening
                 listOf("newest" to "newest", "oldest" to "oldest", "best" to "best quality", "worst" to "worst quality").forEach { (value, label) ->
                     Chip(label, active = sort == value, count = null) {
                         sort = value
-                        showSheet = false
                     }
                 }
             }
@@ -193,12 +195,10 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 ) {
                     Chip("all", active = kind.isBlank(), count = null) {
                         kind = ""
-                        showSheet = false
                     }
                     kinds.forEach { k ->
                         Chip(k, active = kind == k, count = null) {
                             kind = k
-                            showSheet = false
                         }
                     }
                 }
@@ -558,11 +558,14 @@ private fun InspireGallery(
                             .clickable { onOpen(b.jobId) }
                             .padding(8.dp),
                     ) {
-                        if (b.thumb.isNotEmpty() && vm.gridColumns <= 2) {
+                        // the card image always shows when the job has one —
+                        // the server sends the first reference's cover and its
+                        // real aspect (same payload the web gallery renders)
+                        if (b.thumb.isNotEmpty()) {
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(1f)
+                                    .aspectRatio(if (b.aspect > 0f) b.aspect else 1f)
                                     .background(t.surface2)
                                     .border(1.dp, t.line, RoundedCornerShape(0.dp)),
                             ) {

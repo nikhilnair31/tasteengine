@@ -190,8 +190,8 @@ fun FollowupsScreen(
             SearchRow(
                 value = query,
                 onValueChange = { query = it },
-                // the website's own placeholder for this box
-                placeholder = "search the vault…",
+                // the web's placeholder for this box
+                placeholder = "search follow-ups…",
                 focused = false,
                 onFocusChange = { },
                 onSubmit = { focus.clearFocus() },
@@ -225,9 +225,9 @@ fun FollowupsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // chips apply and the sheet stays open, like the posts sheet
                     listOf("open", "done", "dismissed").forEach { st ->
                         Chip(st, active = vm.followupStatus == st, count = null) {
-                            showSheet = false
                             vm.loadFollowups(st)
                         }
                     }
@@ -243,12 +243,10 @@ fun FollowupsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Chip("all", active = vm.followupKind == "", count = null) {
-                        showSheet = false
                         vm.loadFollowups(vm.followupStatus, "")
                     }
                     kinds.forEach { (k, n) ->
                         Chip(k, active = vm.followupKind == k, count = n) {
-                            showSheet = false
                             vm.loadFollowups(vm.followupStatus, if (vm.followupKind == k) "" else k)
                         }
                     }
