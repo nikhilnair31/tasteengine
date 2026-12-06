@@ -133,12 +133,13 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             modifier = Modifier.weight(1f),
         )
 
-        // inspire bar: the posts bar's furniture, always visible — search field,
-        // arrow to fire the brief, hamburger for filter/sort.
+        // inspire bar: the posts bar's furniture, always visible — search field
+        // (enter fires the brief) and hamburger for filter/sort. No
+        // navigationBarsPadding: the tab bar below already consumes the inset,
+        // and stacking it here leaves a crimson gap between the two bars.
         Row(
             Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .height(BottomBarHeight)
                 .background(t.surface)
                 .padding(start = 10.dp, end = 10.dp),
@@ -161,21 +162,6 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     .height(38.dp),
             )
             Spacer(Modifier.width(6.dp))
-            ToolIcon(
-                active = vm.briefLoading,
-                onClick = {
-                    focus.clearFocus()
-                    vm.runBrief(ask.trim())
-                },
-                desc = "generate brief",
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = if (vm.briefLoading) t.accentStrong else t.text,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
             ToolIcon(active = showSheet, onClick = { showSheet = true }, desc = "filter, sort, grid") {
                 HamburgerGlyph(if (showSheet) t.accentStrong else t.text)
             }
