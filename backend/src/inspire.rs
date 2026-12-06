@@ -1880,7 +1880,7 @@ pub fn start_worker(db_path: String) {
 
 // ================================================================ preview
 
-pub const PREVIEW_COUNT: usize = 3;
+pub const PREVIEW_COUNT: usize = 2;
 const PREVIEW_VARIATIONS: &[&str] = &[
     "quiet and restrained composition, lots of negative space",
     "mid-range composition, the materials clearly readable up close",

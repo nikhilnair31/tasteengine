@@ -2255,17 +2255,6 @@ a.fu-title:hover { color: var(--accent-strong); }
 }
 .brief-bar #brief-q::placeholder { color: var(--muted); }
 .brief-bar #brief-q:focus { outline: none; border-color: var(--accent-dim); }
-/* one-click build kind row: the brief otherwise guesses from the ask text */
-.brief-kind-row {
-  display: flex; align-items: center; gap: 10px;
-  padding: 6px 24px 8px; background: var(--bg);
-}
-.bk-label {
-  color: var(--muted); font-size: .72rem; letter-spacing: .08em;
-  text-transform: uppercase; flex: none;
-}
-.bk-chips { display: flex; flex-wrap: wrap; gap: 0; }
-.bk-chips .chip { font-size: .76rem; padding: 3px 10px; }
 .brief-logo { display: flex; align-items: flex-start; gap: 16px; margin: 8px 0 4px; }
 .brief-logo-mark {
   flex: none; width: 132px; height: 132px; display: flex; align-items: center;
@@ -2278,7 +2267,16 @@ a.fu-title:hover { color: var(--accent-strong); }
 .brief-renders { margin: 14px 0 6px; }
 .brief-renders .row-toggle { width: 100%; }
 .brief-render-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
-.brief-render-actions .btn-primary { padding: 8px 14px; font-size: .82rem; }
+/* On the crimson grid an accent-filled button is crimson on crimson, so the
+   render button uses the ink/chip language: white plate, crimson label. */
+.brief-render-actions .btn-primary {
+  background: var(--text); color: var(--bg); border: 1px solid var(--text);
+  min-height: 38px; height: 38px; padding: 0 16px;
+  font-size: .8rem; font-weight: 600; letter-spacing: .04em;
+}
+.brief-render-actions .btn-primary:hover {
+  background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent);
+}
 .brief-render-actions .import-status { margin: 0; }
 #brief-render-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 #brief-render-shots:empty { display: none; }

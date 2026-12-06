@@ -57,6 +57,12 @@ follow semantic versioning.
   above the ask bar. It now renders centred in the view (both axes) and the ask
   bar keeps its place. Cache-buster `?v=20261206-stagecenter3`.
 
+- **Renders: two samples, real button.** The build-kind chip row is gone (kind
+  comes from the ask text again). The render button is a white plate with a
+  crimson label — an accent-filled button is crimson on crimson on the grid and
+  read as plain text — and it renders two samples (`PREVIEW_COUNT = 2`).
+  Cache-buster `?v=20261206-render2`.
+
 - **Inspire brief is inspiration-only, with a renders button.** The horizontal
   "what should this direction become" bar is gone. The brief now carries a
   `renders` section, collapsed by default, with one button: press it and three

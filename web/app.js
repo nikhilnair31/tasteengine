@@ -4647,23 +4647,6 @@ function closeInspireView() {
   $("main").classList.remove("inspire-open");
   $("inspire").classList.add("hidden");
 }
-/* One-click build kind. Without it the brief guesses the kind from the ask text,
-   so "make me a game" depended on phrasing. The choice rides settings sync. */
-function paintBriefKind() {
-  const host = $("brief-kind-select");
-  if (!host) return;
-  const cur = BRIEF_KIND_VALUES.includes(settings.briefKind) ? settings.briefKind : "auto";
-  host.innerHTML = BRIEF_KINDS.map(([v, label]) =>
-    `<button type="button" class="chip${v === cur ? " active" : ""}" data-kind="${v}" aria-pressed="${v === cur}">${label}</button>`).join("");
-  host.querySelectorAll(".chip").forEach((c) => {
-    c.onclick = () => {
-      settings.briefKind = c.dataset.kind || "auto";
-      saveSettings();
-      paintBriefKind();
-    };
-  });
-}
-
 function openInspireView() {
   collapseHoverRail();
   closeDetail();
@@ -4672,7 +4655,6 @@ function openInspireView() {
   closeGroupsView();
   fadeInView($("inspire"));
   $("main").classList.add("inspire-open");
-  paintBriefKind();
   loadInspireGallery();
   pushView("inspire");
 }
@@ -4776,7 +4758,7 @@ function runInspire(about, seedId = "", seedIds = []) {
       : about ? "building a brief for: " + about : "picking an idea from the vault…";
   $("inspire-results").classList.add("hidden");
   setInspireGalleryVisible(false);
-  const body = { mode: "brief", project: "mixed", platform: "any", about, seed_id: seedId, seed_ids: seedIds, kind: settings.briefKind === "auto" ? "" : settings.briefKind };
+  const body = { mode: "brief", project: "mixed", platform: "any", about, seed_id: seedId, seed_ids: seedIds };
   api("/api/inspire", { method: "POST", body })
     .then((started) => watchInspireJob(started.job_id, status))
     .catch((err) => {
@@ -5188,7 +5170,7 @@ function renderBrief(result, jobId) {
       <button class="row-toggle" type="button" id="brief-renders-toggle" aria-expanded="false"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
       <div class="row-body hidden" id="brief-renders-body">
         <div class="brief-render-actions">
-          <button type="button" class="btn-primary" id="brief-render-btn">render 3 samples</button>
+          <button type="button" class="btn-primary" id="brief-render-btn">render 2 samples</button>
           <p class="import-status" id="brief-render-status"></p>
         </div>
         <div class="inspire-preview-shots" id="brief-render-shots"></div>
@@ -5557,7 +5539,7 @@ function bindBriefRenders(b, pal, themes, jobId) {
         }
         if (job.state === "done") {
           const imgs = (job.result && job.result.images) || [];
-          const variants = ["quiet variant", "material variant", "bold variant"];
+          const variants = ["quiet variant", "material variant"];
           shots.innerHTML = imgs.map((n, i) => previewShotHtml(n, variants[i] || ("variant " + (i + 1)))).join("");
           shots.querySelectorAll(".preview-shot").forEach((fig) => {
             const holder = fig.querySelector(".preview-shot-img");
