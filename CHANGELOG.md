@@ -27,6 +27,13 @@ follow semantic versioning.
   duplicate navigation-inset padding that left a crimson gap between the bar
   and the tab bar is gone. v0.13.10 (versionCode 67).
 
+- **Android: follow-ups got the vault search.** The bottom bar's "N open"
+  label is now the same search field the posts bar uses, with the website's
+  placeholder (`search the vault…`), and it filters the loaded follow-ups
+  client-side on title/why/kind/item title — the exact fields web's
+  `doSearch` branch filters. An empty match shows web's "no follow-ups match
+  this filter." note. v0.13.11 (versionCode 68).
+
 - Follow-up cards clip their own content. The source-title line was a `<button>`,
   so it sized to its text and a YouTube-length title ran past the card's right
   edge; the card now caps and wraps every text block and clips anything that
