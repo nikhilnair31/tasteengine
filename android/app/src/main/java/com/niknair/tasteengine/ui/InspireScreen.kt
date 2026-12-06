@@ -545,17 +545,19 @@ private fun InspireGallery(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTaste.current
+    // the caller's modifier carries the weight(1f) that reserves the space
+    // ABOVE the inspire bar — dropping it here pushes the bar off-screen.
     if (recent.isEmpty()) {
             NoteBlock(
                 "type an idea in the bar below, or leave it empty and the vault picks one\n\nevery brief you ask for lands here",
-                modifier = Modifier.fillMaxSize(),
+                modifier = modifier.fillMaxSize(),
             )
         } else if (recent.isEmpty()) {
-            NoteBlock("nothing matches that.\n\ntry a different word, or clear the filter", modifier = Modifier.fillMaxSize())
+            NoteBlock("nothing matches that.\n\ntry a different word, or clear the filter", modifier = modifier.fillMaxSize())
         } else {
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(vm.gridColumns.coerceIn(1, 4)),
-                modifier = Modifier.fillMaxSize(),
+                modifier = modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalItemSpacing = 6.dp,
