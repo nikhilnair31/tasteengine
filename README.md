@@ -153,8 +153,14 @@ te origin <media_id>            # proves the stored original is byte-identical
 - **Follow-ups.** Extracted actions with real store, map or stream links.
 - **Cleanup.** Duplicate and near-duplicate detection with bulk delete.
 - **Inspire.** Design directions synthesized from your own references.
-- **Agent access.** 20 MCP tools to search, browse (contact sheets), read and
+- **Agent access.** MCP tools to search, browse (contact sheets), read and
   save, sharing one code path with the REST API.
+
+The website has four full-page surfaces beside the wall: follow-ups, inspire,
+cleanup and trash, plus settings. They share the wall's toolbar geometry, one
+grid-size control (dense / regular / exploded) and one reveal transition — a
+view fades in only once its first chunk of content is mounted, so a slow tab
+never shows a blank page or the wall underneath it.
 
 ## How sourcing works (and your responsibility)
 

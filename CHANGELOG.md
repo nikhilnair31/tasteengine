@@ -16,6 +16,12 @@ follow semantic versioning.
 
 ### Fixed
 
+- Follow-up cards clip their own content. The source-title line was a `<button>`,
+  so it sized to its text and a YouTube-length title ran past the card's right
+  edge; the card now caps and wraps every text block and clips anything that
+  still cannot fit, and the DONE/DISMISS row shrinks and wraps at the tightest
+  column width instead of overflowing.
+
 - Groups no longer cluster screenshots by their chrome. A bulk-imported
   screenshot carries the title `screenshot · <date> · <platform>` and an image
   vector that describes a phone UI, so hundreds of unrelated saves shared both
@@ -25,6 +31,31 @@ follow semantic versioning.
   explainer now re-fuses its item.
 
 ### Changed
+
+- **One grid control for every tab.** Inspire's grid button now drives
+  `settings.gridSize` instead of a private column counter: dense = 6 columns,
+  regular = 3, exploded = 2, with the vault's own glyphs. The inspire gallery
+  uses `column-count`, so the column number it advertises is the one that
+  renders (a `column-width` calculation against a hardcoded 1100px produced 3
+  columns on narrow windows while the button said 4).
+- **Inspire wears the vault's clothes.** Its toolbar is geometrically the posts
+  toolbar (72px, 12/18 padding, 48px controls, hairline before the tool cluster,
+  no rule beneath), the filter and sort drawers are the same `--surface2` slab
+  with merged chips and the posts transition curve, the brief body no longer
+  nests a second 24px gutter inside the results gutter, and the submit button is
+  an arrow because it builds rather than searches.
+- **Follow-ups header is just the title.** The per-view refresh button, the
+  "N follow-ups waiting" line and the rule under the header are gone; the
+  toolbar's refresh slot stays hidden for follow-ups (trash and cleanup keep
+  theirs) instead of leaving an empty ghost button.
+- **View transitions are one path.** Every full-page view reveals through
+  `fadeInView()` / `revealView()`: unhide at opacity 0, let the loader say when
+  its first chunk is mounted, then fade 160ms over a layout that is already
+  final. Previously each opener built its list inside the same task that
+  unhid the element, so heavy tabs (follow-ups, trash, settings) finished their
+  `viewIn` animation before the first painted frame and snapped while light
+  tabs looked smooth. The vault wall is hidden for the frames a view spends
+  held invisible, so a slow tab no longer flashes the posts grid first.
 
 - Item vectors now blend the image mean (0.7) with the CLIP text embedding of
   title and body (0.3). Search and similar cards use the blended vector, so
