@@ -4781,7 +4781,13 @@ let galleryLoaded = 0;
 let galleryJobs = [];
 let inspireSort = "newest";
 let inspireKind = "";
-let inspireCols = 4;
+// Columns per grid-size preset, the same three the vault and follow-ups use:
+// exploded 2, regular 3, dense 6. Derived from settings.gridSize so one control
+// drives every tab instead of inspire keeping a private column count.
+const GRID_COLS = { exploded: 2, regular: 3, dense: 6 };
+function inspireColsNow() {
+  return GRID_COLS[gridSizePreset(settings.gridSize)] || GRID_COLS.regular;
+}
 
 function setInspireGalleryVisible(show) {
   const host = $("inspire-gallery");
@@ -4803,7 +4809,7 @@ function renderInspireGallery(jobs) {
     return;
   }
   host.innerHTML = `
-    <div class="inspire-gallery-grid" style="column-count:${inspireCols};column-width:auto">
+    <div class="inspire-gallery-grid" style="column-count:${inspireColsNow()};column-width:auto">
       ${jobs.map((j) => {
         const score = j.slop && j.slop.score != null ? Number(j.slop.score) : null;
         const band = j.slop ? j.slop.band || "" : "";
@@ -4886,16 +4892,19 @@ function bindInspireControls() {
     };
   }
   if (cbtn) {
-    // Same three glyphs as the vault's grid-size button, so the icon reads as
-    // "how dense is this wall" identically on both tabs. 4 columns = the
-    // 9-block dense mark, 3 = the 4-block regular mark, 2 = the wide mark.
-    const ICON_FOR_COLS = { 4: "grid-dense", 3: "grid-regular", 2: "grid-exploded" };
-    cbtn.title = "grid size: " + inspireCols + " columns";
+    // Same presets, same glyphs and same order as the vault button: dense (6
+    // columns, 9-block mark), regular (3 columns), exploded (2 columns). The
+    // click writes settings.gridSize, so the choice carries to every tab.
+    const preset = gridSizePreset(settings.gridSize);
+    cbtn.title = "grid size: " + preset;
     cbtn.setAttribute("aria-label", cbtn.title);
     const ic = $("brief-cols-ic");
-    if (ic) ic.innerHTML = ICONS[ICON_FOR_COLS[inspireCols]] || ICONS["grid-regular"];
+    if (ic) ic.innerHTML = ICONS["grid-" + preset] || ICONS["grid-regular"];
     cbtn.onclick = () => {
-      inspireCols = inspireCols === 4 ? 3 : inspireCols === 3 ? 2 : 4;
+      const next = GRID_ORDER[(GRID_ORDER.indexOf(preset) + 1) % GRID_ORDER.length];
+      settings.gridSize = GRID_SIZE_PRESETS[next] || GRID_SIZE.default;
+      saveSettings();
+      if (typeof syncGridSizeButton === "function") syncGridSizeButton();
       renderInspireGallery(galleryJobs);
     };
   }
