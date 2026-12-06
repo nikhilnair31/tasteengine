@@ -57,6 +57,19 @@ follow semantic versioning.
   above the ask bar. It now renders centred in the view (both axes) and the ask
   bar keeps its place. Cache-buster `?v=20261206-stagecenter3`.
 
+- **Inspire brief is inspiration-only, with a renders button.** The horizontal
+  "what should this direction become" bar is gone. The brief now carries a
+  `renders` section, collapsed by default, with one button: press it and three
+  samples are generated from the brief already on screen (no prompt to type),
+  and the section expands when the pictures land. The `build` section is removed
+  from the output. Fonts are now five real faces pulled from the local font
+  engine (dafont / Google sources, baked into their own @font-face) instead of a
+  model-guessed family name. Website and app briefs also carry a logo mark
+  picked from the Logo Modernism archive with a one-line rationale, and a
+  one-click `build` kind row (auto / website / app / game / object / electronics
+  / 3d print / interior / print) so a brief no longer has to guess the kind from
+  the phrasing. Cache-buster `?v=20261206-renderpick2`.
+
 - **The panel collapse button holds its state.** Collapse or expand the side
   panel on one card and the next card opens the same way. The buttons used to
   only toggle `panel-open` on the current card; they now write `sidebarOpen` —

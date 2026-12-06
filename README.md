@@ -162,6 +162,12 @@ grid-size control (dense / regular / exploded) and one reveal transition — a
 view fades in only once its first chunk of content is mounted, so a slow tab
 never shows a blank page or the wall underneath it.
 
+Inspire briefs are inspiration, not a spec: pick a build kind with one click,
+read themes / palette / five real typefaces from the local font engine, and press
+`renders` to generate three samples from the brief itself — no prompt to type.
+Website and app briefs also get a logo mark from the Logo Modernism archive with
+a one-line reason it fits.
+
 What a card looks like stays put: the detail panel's collapse button and the
 meta / explainer / similar section toggles write into the same settings the
 settings page edits, so the next card opens exactly the way you left the last

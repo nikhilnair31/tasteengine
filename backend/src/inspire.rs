@@ -679,6 +679,29 @@ fn build_goal(conn: &Connection, params: &Value) -> String {
             bits.push("No specific goal was typed; keep the direction open.".to_string());
         }
     }
+    if brief_mode {
+        let kind = get("kind").as_str().unwrap_or("").trim().to_string();
+        if !kind.is_empty() {
+            bits.push(format!(
+                "REQUIRED KIND: {kind}. Every part of the build must be a {kind}; do not pick another kind."
+            ));
+        }
+        if let Some(arr) = get("logo_candidates").as_array() {
+            if !arr.is_empty() {
+                let mut lines = String::new();
+                for c in arr {
+                    let id = c.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    let cap = c.get("caption").and_then(|v| v.as_str()).unwrap_or("");
+                    if !id.is_empty() {
+                        lines.push_str(&format!("- id {id} — {cap}\n"));
+                    }
+                }
+                bits.push(format!(
+                    "LOGO CANDIDATES: marks from the Logo Modernism archive with their book captions. Pick the ONE whose geometry answers this build and return \"logo\": {{\"id\": \"<one of these ids>\", \"why\": \"one line naming the trait it shares with the build\"}}. Never return an id that is not listed, never invent a logo, and do not describe a mark you were not given.\n{lines}"
+                ));
+            }
+        }
+    }
     let seed_id = get("seed_id").as_str().unwrap_or("").trim().to_string();
     let mut seed_ids: Vec<String> = get("seed_ids")
         .as_array()
@@ -1310,6 +1333,48 @@ fn item_evidence(conn: &Connection, item_id: &str) -> String {
     out
 }
 
+/// Force the requested kind and drop any logo the model invented. The candidates
+/// came from the archive, so an id outside that list is a broken image on the page.
+fn apply_brief_constraints(brief: &mut Value, params: &Value) {
+    let kind = params.get("kind").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    if !kind.is_empty() {
+        if let Some(obj) = brief.as_object_mut() {
+            obj.insert("kind".into(), json!(kind));
+        }
+    }
+    let cands = params.get("logo_candidates").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let mut keep: Option<Value> = None;
+    if let Some(lid) = brief.get("logo").and_then(|v| v.get("id")).and_then(|v| v.as_str()) {
+        let lid = lid.trim().to_string();
+        if let Some(cand) = cands
+            .iter()
+            .find(|c| c.get("id").and_then(|v| v.as_str()).map(|s| s.trim() == lid) == Some(true))
+        {
+            let why: String = brief
+                .get("logo")
+                .and_then(|v| v.get("why"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .chars()
+                .take(240)
+                .collect();
+            let caption = cand.get("caption").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            keep = Some(json!({"id": lid, "why": why, "caption": caption}));
+        }
+    }
+    if let Some(obj) = brief.as_object_mut() {
+        match keep {
+            Some(v) => {
+                obj.insert("logo".into(), v);
+            }
+            None => {
+                obj.remove("logo");
+            }
+        }
+    }
+}
+
 /// One rewrite pass over a brief that scored obvious slop. Returns the model's
 /// clean JSON; the caller keeps it only if the score actually improved.
 fn repair_brief(brief: &Value, slop: &Value) -> Result<Value, String> {
@@ -1494,6 +1559,7 @@ fn run_brief_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<Va
     let goal = build_goal(conn, params);
     let vision = call_brief(&goal, &pairs)?;
     let mut brief = parse_direction(&chat_content(&vision)?)?;
+    apply_brief_constraints(&mut brief, params);
     // A suggestion that reads like every other model's output is not worth
     // showing. Score it on the named slop tells; if it is obvious (>= 31), one
     // rewrite pass tries to clean it, and the lower-scoring brief wins.
@@ -2309,7 +2375,7 @@ fn yaml_scalar(raw: &str) -> String {
         || t.contains('{')
         || t.starts_with('-');
     if risky {
-        format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\""))
+        format!("\"{}\"", t.replace('\\', "\\").replace('"', "\""))
     } else {
         t.to_string()
     }

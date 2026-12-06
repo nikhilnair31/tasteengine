@@ -1609,6 +1609,7 @@ async fn main() {
         .route("/api/inspire/meta", get(inspire_meta_route))
         .route("/api/inspire/recent", get(inspire_recent_route))
         .route("/api/fonts/lookup", get(font_lookup_route))
+        .route("/api/fonts/pick", get(font_pick_route))
         .route("/api/fontfile/{id}", get(font_file_route))
         .route("/api/inspire/preview", post(inspire_preview_start_route))
         .route("/api/inspire/preview/{job_id}", get(inspire_preview_status_route))
@@ -1624,6 +1625,7 @@ async fn main() {
         .route("/api/{*rest}", axum::routing::any(api_not_found))
         .route("/mcp", axum::routing::any(mcp_handler))
         .route("/mcp/", axum::routing::any(mcp_handler))
+        .route("/logos/{file}", get(logo_file_route))
         .route("/media/{name}", get(serve_media))
         .fallback_service(static_svc)
         .layer(middleware::from_fn_with_state(cfg.clone(), auth_middleware))
@@ -1710,6 +1712,11 @@ async fn admin_recompute_fused(
 
 const INSPIRE_PROJECTS: &[&str] = &["web", "app", "game", "poster", "identity", "engine", "mixed"];
 const INSPIRE_PLATFORMS: &[&str] = &["web", "android", "ios", "desktop", "any"];
+/// The build kinds the brief prompt offers. A request may force one, which stops
+/// "make me a game" from depending on how the ask happens to be phrased.
+const BRIEF_KINDS: &[&str] = &[
+    "website", "app", "game", "object", "electronics", "3dprint", "interior", "print", "other",
+];
 const INSPIRE_VIBES: &[&str] = &[
     "retro-futuristic", "brutalist", "minimal", "dark", "playful",
     "editorial", "organic", "techy", "glassy", "noisy",
@@ -1767,6 +1774,19 @@ async fn inspire_start_route(
         .and_then(|v| v.as_array())
         .map(|a| a.iter().filter_map(|s| s.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).take(12).collect())
         .unwrap_or_default();
+    // One-click kind: the brief otherwise guesses the kind from the ask text.
+    let mut kind = get("kind").and_then(|v| v.as_str()).unwrap_or("").trim().to_lowercase();
+    if !BRIEF_KINDS.contains(&kind.as_str()) {
+        kind = String::new();
+    }
+    // A website or an app needs a mark. Logos come from the Logo Modernism
+    // archive, offered as candidates so the model picks one instead of inventing
+    // a logo id. Objects, games and electronics do not get this section.
+    let logo_candidates = if mode == "brief" && matches!(kind.as_str(), "website" | "app") && !about.is_empty() {
+        fetch_logo_candidates(&about).await
+    } else {
+        Vec::new()
+    };
     let params = json!({
         "mode": mode,
         "project": project,
@@ -1774,6 +1794,8 @@ async fn inspire_start_route(
         "vibe": string_list(get("vibe"), Some(INSPIRE_VIBES)),
         "style": string_list(get("style"), None),
         "about": about,
+        "kind": kind,
+        "logo_candidates": logo_candidates,
         "seed_id": seed_id,
         "seed_ids": seed_ids,
     });
@@ -1843,6 +1865,97 @@ async fn font_lookup_route(
     .into_response()
 }
 
+/// Logo Modernism candidates for a website/app brief. The model picks one id and
+/// writes the one-liner; an id it was not offered is dropped later, so an invented
+/// logo can never reach the page.
+async fn fetch_logo_candidates(about: &str) -> Vec<Value> {
+    let q: String = about.chars().take(160).collect();
+    let base = std::env::var("LOGO_BASE").unwrap_or_else(|_| "http://172.17.0.1:8034".to_string());
+    let url = format!("{base}/search?n=12&q={}", urlencode(&q));
+    let raw = tokio::task::spawn_blocking(move || {
+        ureq::get(&url)
+            .timeout(std::time::Duration::from_secs(8))
+            .call()
+            .ok()
+            .and_then(|r| r.into_string().ok())
+    })
+    .await
+    .ok()
+    .flatten();
+    let Some(raw) = raw else { return Vec::new() };
+    let Ok(rows) = serde_json::from_str::<Value>(&raw) else {
+        return Vec::new();
+    };
+    let Some(arr) = rows.as_array() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for r in arr {
+        let id = r.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+        if id <= 0 {
+            continue;
+        }
+        // The caption is OCR of a book page: some rows are pipe noise, so keep
+        // only rows with at least two real words.
+        let caption = r
+            .get("client")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .trim_matches('|')
+            .replace('|', " ");
+        let caption = caption.split_whitespace().collect::<Vec<_>>().join(" ");
+        let words = caption
+            .split_whitespace()
+            .filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3)
+            .count();
+        if words < 2 {
+            continue;
+        }
+        let caption: String = caption.chars().take(120).collect();
+        out.push(json!({"id": id.to_string(), "caption": caption.trim()}));
+        if out.len() >= 6 {
+            break;
+        }
+    }
+    out
+}
+
+/// Serve a Logo Modernism mark through our own origin (the archive is behind the
+/// same host firewall as font-roulette, and the browser must not need CORS).
+async fn logo_file_route(axum::extract::Path(file): axum::extract::Path<String>) -> Response {
+    // axum allows one parameter per path segment, so the extension rides in the
+    // same segment as the id and is stripped here ("/api/logos/4508.jpg").
+    let id = file.trim_end_matches(".jpg").trim_end_matches(".png").to_string();
+    if id.parse::<u32>().is_err() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let base = std::env::var("LOGO_BASE").unwrap_or_else(|_| "http://172.17.0.1:8034".to_string());
+    let url = format!("{base}/check/{id}.jpg");
+    let bytes = tokio::task::spawn_blocking(move || {
+        ureq::get(&url)
+            .timeout(std::time::Duration::from_secs(20))
+            .call()
+            .ok()
+            .map(|r| {
+                let mut buf = Vec::new();
+                let _ = std::io::Read::read_to_end(&mut r.into_reader(), &mut buf);
+                buf
+            })
+    })
+    .await
+    .ok()
+    .flatten();
+    match bytes {
+        Some(b) if !b.is_empty() => (
+            [(axum::http::header::CONTENT_TYPE, "image/jpeg")],
+            b,
+        )
+            .into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 fn urlencode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
@@ -1853,6 +1966,92 @@ fn urlencode(s: &str) -> String {
         }
     }
     out
+}
+
+/// Font candidates for a brief's vibe, from the local font engine's embedding
+/// search. Dingbat/symbol/initial families are dropped: they are never a body or
+/// display face for a build, and they used to win the vibe match outright.
+async fn font_pick_route(
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let query = q.get("q").cloned().unwrap_or_default();
+    let n: usize = q
+        .get("n")
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(5)
+        .clamp(1, 8);
+    if query.trim().is_empty() {
+        return Json(json!({"fonts": []})).into_response();
+    }
+    let fr = std::env::var("FR_BASE").unwrap_or_else(|_| "http://172.17.0.1:8035".to_string());
+    let url = format!("{fr}/api/vibe?n={}&q={}", (n * 4).min(40), urlencode(query.trim()));
+    let raw = tokio::task::spawn_blocking(move || {
+        ureq::get(&url)
+            .timeout(std::time::Duration::from_secs(20))
+            .call()
+            .ok()
+            .and_then(|r| r.into_string().ok())
+    })
+    .await
+    .ok()
+    .flatten();
+    let Some(raw) = raw else {
+        return Json(json!({"fonts": [], "error": "font engine unreachable"})).into_response();
+    };
+    let parsed: Value = serde_json::from_str(&raw).unwrap_or(json!({}));
+    let rows = parsed.get("fonts").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let junk = ["dingbat", "initial", "symbol", "icon", "kids"];
+    // Ranking is embedding order, so a usable face has to be PREFERRED, not just
+    // un-banned: handwriting, horror and grid novelty faces win the vibe match
+    // outright otherwise.
+    let usable = |group: &str, category: &str| {
+        ["basic", "techno", "gothic"].iter().any(|g| group.contains(g))
+            || ["sans serif", "serif", "display", "fixed width", "monospace"]
+                .iter()
+                .any(|c| category.contains(c))
+    };
+    let mut out: Vec<Value> = Vec::new();
+    let mut rest: Vec<Value> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for f in rows {
+        let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+        let group = f.get("group").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+        let category = f.get("category").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+        if name.is_empty() || name.len() > 32 {
+            continue;
+        }
+        if junk.iter().any(|j| group.contains(j) || category.contains(j)) {
+            continue;
+        }
+        let key = name.to_lowercase();
+        if !seen.insert(key) {
+            continue;
+        }
+        let row = json!({
+            "id": f.get("id").cloned().unwrap_or(json!(null)),
+            "name": name,
+            "category": f.get("category").cloned().unwrap_or(json!("")),
+            "group": f.get("group").cloned().unwrap_or(json!("")),
+            "license": f.get("license").cloned().unwrap_or(json!("")),
+            "source_url": f.get("url").or_else(|| f.get("source_url")).cloned().unwrap_or(json!("")),
+            "source": f.get("source").cloned().unwrap_or(json!("")),
+        });
+        if usable(&group, &category) {
+            out.push(row);
+        } else {
+            rest.push(row);
+        }
+        if out.len() >= n {
+            break;
+        }
+    }
+    for row in rest {
+        if out.len() >= n {
+            break;
+        }
+        out.push(row);
+    }
+    Json(json!({"fonts": out})).into_response()
 }
 
 /// Serve a font file through our own origin so @font-face needs no CORS dance.

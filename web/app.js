@@ -2316,6 +2316,12 @@ function normalizeGridSize(value) {
   const n = Number.isFinite(raw) ? raw : GRID_SIZE.default;
   return GRID_SIZE_PRESETS[gridSizePreset(n)] || GRID_SIZE.default;
 }
+const BRIEF_KINDS = [
+  ["auto", "auto"], ["website", "website"], ["app", "app"], ["game", "game"],
+  ["object", "object"], ["electronics", "electronics"], ["3dprint", "3d print"],
+  ["interior", "interior"], ["print", "print"],
+];
+const BRIEF_KIND_VALUES = BRIEF_KINDS.map(([v]) => v);
 const DEFAULT_SETTINGS = {
   theme: "dark",
   style: "dithering",
@@ -2323,6 +2329,7 @@ const DEFAULT_SETTINGS = {
   gridSize: GRID_SIZE.default,
   sort: "random",
   sidebarOpen: false,
+  briefKind: "auto",
   rows: { meta: false, note: false, explainer: false, similar: true },
 };
 function loadSettings() {
@@ -2334,6 +2341,7 @@ function loadSettings() {
       style: DEFAULT_SETTINGS.style,  // only dithering; flat was removed
       sort: ["random", "alpha_asc", "alpha_desc", "recent", "oldest", "frequent"].includes(s.sort) ? s.sort : DEFAULT_SETTINGS.sort,
       gridSize: normalizeGridSize(s.gridSize ?? s.density),
+      briefKind: BRIEF_KIND_VALUES.includes(s.briefKind) ? s.briefKind : "auto",
       rows: { ...DEFAULT_SETTINGS.rows, ...(s.rows || {}) },
     };
   } catch (e) {
@@ -2365,6 +2373,7 @@ async function loadServerSettings() {
         animations: remote.animations !== false,
         sort: ["random", "alpha_asc", "alpha_desc", "recent", "oldest", "frequent"].includes(remote.sort) ? remote.sort : DEFAULT_SETTINGS.sort,
         gridSize: normalizeGridSize(remote.gridSize ?? remote.density),
+        briefKind: BRIEF_KIND_VALUES.includes(remote.briefKind) ? remote.briefKind : "auto",
         rows: { ...DEFAULT_SETTINGS.rows, ...(remote.rows || {}) },
       };
       state.sort = settings.sort;
@@ -4638,6 +4647,23 @@ function closeInspireView() {
   $("main").classList.remove("inspire-open");
   $("inspire").classList.add("hidden");
 }
+/* One-click build kind. Without it the brief guesses the kind from the ask text,
+   so "make me a game" depended on phrasing. The choice rides settings sync. */
+function paintBriefKind() {
+  const host = $("brief-kind-select");
+  if (!host) return;
+  const cur = BRIEF_KIND_VALUES.includes(settings.briefKind) ? settings.briefKind : "auto";
+  host.innerHTML = BRIEF_KINDS.map(([v, label]) =>
+    `<button type="button" class="chip${v === cur ? " active" : ""}" data-kind="${v}" aria-pressed="${v === cur}">${label}</button>`).join("");
+  host.querySelectorAll(".chip").forEach((c) => {
+    c.onclick = () => {
+      settings.briefKind = c.dataset.kind || "auto";
+      saveSettings();
+      paintBriefKind();
+    };
+  });
+}
+
 function openInspireView() {
   collapseHoverRail();
   closeDetail();
@@ -4646,6 +4672,7 @@ function openInspireView() {
   closeGroupsView();
   fadeInView($("inspire"));
   $("main").classList.add("inspire-open");
+  paintBriefKind();
   loadInspireGallery();
   pushView("inspire");
 }
@@ -4749,7 +4776,7 @@ function runInspire(about, seedId = "", seedIds = []) {
       : about ? "building a brief for: " + about : "picking an idea from the vault…";
   $("inspire-results").classList.add("hidden");
   setInspireGalleryVisible(false);
-  const body = { mode: "brief", project: "mixed", platform: "any", about, seed_id: seedId, seed_ids: seedIds };
+  const body = { mode: "brief", project: "mixed", platform: "any", about, seed_id: seedId, seed_ids: seedIds, kind: settings.briefKind === "auto" ? "" : settings.briefKind };
   api("/api/inspire", { method: "POST", body })
     .then((started) => watchInspireJob(started.job_id, status))
     .catch((err) => {
@@ -4786,7 +4813,7 @@ async function watchInspireJob(jobId, status) {
       status.textContent = "";
       const result = job.result || {};
       if (result.mode === "brief") {
-        renderBrief(result);
+        renderBrief(result, jobId);
         if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
         return;
       }
@@ -5074,7 +5101,7 @@ async function openInspireJob(jobId) {
     if (status) status.textContent = "";
     const result = job.result;
     if (result.mode === "brief") {
-      renderBrief(result);
+      renderBrief(result, jobId);
     } else {
       renderInspireResult(result);
       renderInspirePreviewComposer(result, jobId);
@@ -5087,7 +5114,7 @@ async function openInspireJob(jobId) {
   }
 }
 
-function renderBrief(result) {
+function renderBrief(result, jobId) {
   const host = $("inspire-results");
   if (!host) return;
   const b = result.brief || {};
@@ -5117,17 +5144,12 @@ function renderBrief(result) {
       }).join("")}</div>`
     : "";
 
-  const typeHtml = (fams.length || (ts && ts.scale_note))
-    ? `<h4 class="brief-section-title">type</h4>${fams.length ? `<div class="inspire-families">${fams.map((f) => {
-        const fam = String(f.family || "").trim();
-        const specimen = familySpecimenUrl(fam);
-        const famStyle = cssFamilyString(fam);
-        const nameEl = specimen
-          ? `<a class="family-name-link" style="font-family:${famStyle}" href="${escHtmlAttr(specimen)}" target="_blank" rel="noopener">${esc(fam || "untitled")} ↗</a>`
-          : `<span class="family-name" style="font-family:${famStyle}">${esc(fam || "untitled")}</span>`;
-        const match = f.match ? `<span class="family-role">${esc(f.match)}</span>` : "";
-        return `<div class="inspire-family" data-family="${escHtmlAttr(fam)}" style="font-family:${famStyle}"><div class="family-meta">${nameEl}<span class="family-role">${esc(f.role || "body")}</span>${match}</div><p class="family-why">${esc(f.why || "")}</p></div>`;
-      }).join("")}</div>` : ""}${ts && ts.scale_note ? `<p class="inspire-text">${esc(ts.scale_note)}</p>` : ""}`
+  // Font section: five real candidates from the local font engine, not a
+  // family name the model guessed (that path fell back to a Google specimen).
+  const fontQuery = [themes.map((t) => t.name).join(" "), b.one_liner || "", b.kind || ""]
+    .join(" ").trim().slice(0, 200);
+  const typeHtml = fontQuery
+    ? `<h4 class="brief-section-title">font</h4><div class="inspire-families" id="brief-font-picks" data-q="${escHtmlAttr(fontQuery)}"></div>${ts && ts.scale_note ? `<p class="inspire-text">${esc(ts.scale_note)}</p>` : ""}`
     : "";
 
   const buildHtml = (build.shape || parts.length)
@@ -5152,6 +5174,27 @@ function renderBrief(result) {
     ? `<h4 class="brief-section-title">build prompt</h4><div class="brief-prompt" id="brief-prompt-box"><button type="button" class="brief-copy" id="brief-copy">copy</button>${esc(b.build_prompt)}</div>`
     : "";
 
+  const logo = b.logo && b.logo.id ? b.logo : null;
+  const logoHtml = logo
+    ? `<h4 class="brief-section-title">logo</h4><div class="brief-logo">
+        <div class="brief-logo-mark" data-ph><img id="brief-logo-img" data-src="/logos/${escAttr(String(logo.id))}.jpg" alt="suggested logo mark"></div>
+        <div class="brief-logo-text"><p class="inspire-text">${esc(logo.why || "")}</p>
+        <p class="inspire-refs-note">Logo Modernism plate ${esc(String(logo.id))}${logo.caption ? " · " + esc(logo.caption) : ""}</p></div>
+      </div>`
+    : "";
+
+  const rendersHtml = `
+    <div class="brief-renders">
+      <button class="row-toggle" type="button" id="brief-renders-toggle" aria-expanded="false"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
+      <div class="row-body hidden" id="brief-renders-body">
+        <div class="brief-render-actions">
+          <button type="button" class="btn-primary" id="brief-render-btn">render 3 samples</button>
+          <p class="import-status" id="brief-render-status"></p>
+        </div>
+        <div class="inspire-preview-shots" id="brief-render-shots"></div>
+      </div>
+    </div>`;
+
   const refsHtml = refs.length
     ? '<h4 class="brief-section-title">from your vault</h4><div class="inspire-refs">' + refs.map((c, i) => '<div class="brief-ref"><span class="brief-ref-id">' + esc(c.ref || ("r" + i)) + "</span>" + similarCardHtml(c, i) + "</div>").join("") + '</div><p class="inspire-refs-note">click any card to open it.</p>'
     : "";
@@ -5174,10 +5217,11 @@ function renderBrief(result) {
     <div class="inspire-head"><h3>${esc(b.title || "build brief")}</h3></div>
     ${chips ? `<div class="brief-chips">${chips}</div>` : ""}
     ${b.one_liner ? `<p class="brief-one-liner">${esc(b.one_liner)}</p>` : ""}
+    ${logoHtml}
     ${themesHtml}
     ${palHtml}
     ${typeHtml}
-    ${buildHtml}
+    ${rendersHtml}
     ${makeHtml}
     ${stealHtml}
     ${promptHtml}
@@ -5214,7 +5258,19 @@ function renderBrief(result) {
   }));
   bindSimilarCards(host);
   hydrateSimilarMedia(host, refs, null);
+  bindBriefRenders(b, pal, themes, jobId);
+  loadBriefFontPicks();
   bakeBriefFonts(host);
+  const logoImg = host.querySelector("#brief-logo-img");
+  if (logoImg && logoImg.dataset.src) {
+    // Plain <img src>, like /media thumbs: /logos is outside the /api auth layer,
+    // so no header or blob round-trip is needed.
+    logoImg.addEventListener("error", () => {
+      const box = logoImg.closest(".brief-logo");
+      if (box) box.remove();
+    });
+    logoImg.src = logoImg.dataset.src;
+  }
 }
 
 /* Resolve every brief type family through the local font engine and serve the
@@ -5226,8 +5282,16 @@ async function bakeBriefFonts(host) {
     const fam = (card.dataset.family || "").trim();
     if (!fam) return;
     try {
-      const data = await api("/api/fonts/lookup?family=" + encodeURIComponent(fam));
-      const match = data && data.match;
+      // A font-roulette pick already carries its catalogue id, so skip the
+      // exact-name lookup (which misses names like "Patrick Hand SC").
+      const pickId = (card.dataset.fontId || "").trim();
+      let match = null;
+      if (/^[0-9]+$/.test(pickId)) {
+        match = { id: pickId, source_url: "" };
+      } else {
+        const data = await api("/api/fonts/lookup?family=" + encodeURIComponent(fam));
+        match = data && data.match;
+      }
       if (!match || !/^[a-z0-9_-]+$/i.test(String(match.id || ""))) return;
       const face = "bf-" + match.id;
       if (!bakedBriefFaces.has(face)) {
@@ -5409,6 +5473,151 @@ function resetInspirePreview() {
   }
   const shots = $("inspire-preview-shots");
   if (shots) shots.innerHTML = "";
+}
+
+function armBriefPreview(b, ctx, jobId) {
+  if (!jobId) return;
+  const pal = Array.isArray(ctx.palette) ? ctx.palette : [];
+  const parts = Array.isArray(ctx.parts) ? ctx.parts : [];
+  const themes = Array.isArray(ctx.themes) ? ctx.themes : [];
+  const shape = (b.build && b.build.shape) || "";
+  const direction = {
+    title: b.title || "",
+    summary: [b.one_liner, shape].filter(Boolean).join(" — "),
+    palette: pal,
+    materials: {
+      name: (themes[0] && themes[0].name) || "build",
+      concept: shape,
+      facets: parts.map((p) => ({ name: p.name || "", what: p.what || "" })),
+    },
+    tags: themes.map((t) => t.name).filter(Boolean),
+  };
+  renderInspirePreviewComposer({ direction }, jobId);
+}
+
+/* Renders section: one button, no prompt box. It renders three samples from the
+   brief already on screen (that is the whole point of inspire) and the section
+   expands once the pictures land. */
+function bindBriefRenders(b, pal, themes, jobId) {
+  const toggle = $("brief-renders-toggle");
+  const body = $("brief-renders-body");
+  const btn = $("brief-render-btn");
+  const status = $("brief-render-status");
+  const shots = $("brief-render-shots");
+  if (!toggle || !body || !btn || !shots) return;
+  const setOpen = (open) => {
+    toggle.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    body.classList.toggle("hidden", !open);
+  };
+  toggle.addEventListener("click", () => setOpen(body.classList.contains("hidden")));
+  const parts = (b.build && Array.isArray(b.build.parts)) ? b.build.parts : [];
+  const shape = (b.build && b.build.shape) || "";
+  const direction = {
+    title: b.title || "",
+    summary: [b.one_liner, shape].filter(Boolean).join(" — "),
+    palette: Array.isArray(pal) ? pal : [],
+    materials: {
+      name: (themes[0] && themes[0].name) || b.kind || "build",
+      concept: shape,
+      facets: parts.map((p) => ({ name: p.name || "", what: p.what || "" })),
+    },
+    tags: (themes || []).map((t) => t.name).filter(Boolean),
+  };
+  const subject = [b.title, b.one_liner].filter(Boolean).join(" — ") || "this build";
+  btn.addEventListener("click", async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = "rendering…";
+    if (status) { status.className = "import-status"; status.textContent = ""; }
+    shots.innerHTML = "";
+    setOpen(true);
+    try {
+      const started = await api("/api/inspire/preview", {
+        method: "POST",
+        body: { inspire_job_id: jobId || "", direction, subject },
+      });
+      while (true) {
+        await new Promise((r) => setTimeout(r, 1600));
+        let job;
+        try {
+          job = await api("/api/inspire/preview/" + encodeURIComponent(started.job_id));
+        } catch (err) {
+          if (err.message === "auth required") return;
+          continue;
+        }
+        if (!job || job.state === "missing") {
+          if (status) { status.className = "import-status error"; status.textContent = "render job vanished"; }
+          return;
+        }
+        if (job.state === "error") {
+          if (status) { status.className = "import-status error"; status.textContent = "render failed: " + (job.error || "unknown"); }
+          return;
+        }
+        if (job.state === "done") {
+          const imgs = (job.result && job.result.images) || [];
+          const variants = ["quiet variant", "material variant", "bold variant"];
+          shots.innerHTML = imgs.map((n, i) => previewShotHtml(n, variants[i] || ("variant " + (i + 1)))).join("");
+          shots.querySelectorAll(".preview-shot").forEach((fig) => {
+            const holder = fig.querySelector(".preview-shot-img");
+            const name = fig.dataset.media || "";
+            const im = document.createElement("img");
+            im.alt = "sample render";
+            im.src = mediaUrl(name);
+            im.addEventListener("load", () => {
+              if (!holder.isConnected) return;
+              holder.replaceWith(im);
+              requestAnimationFrame(() => im.classList.add("is-ready"));
+            }, { once: true });
+            im.addEventListener("error", () => {
+              if (holder.isConnected) holder.innerHTML = "<span class='preview-shot-pending'>render unavailable</span>";
+            }, { once: true });
+          });
+          shots.querySelectorAll(".shot-dl").forEach((d) => d.addEventListener("click", (e) => {
+            e.preventDefault();
+            const fig = e.target.closest(".preview-shot");
+            if (fig) downloadShot(fig);
+          }));
+          setOpen(true);
+          return;
+        }
+      }
+    } catch (err) {
+      if (err.message !== "auth required" && status) {
+        status.className = "import-status error";
+        status.textContent = "render failed: " + err.message;
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  });
+}
+
+/* Five real fonts from the local engine, baked into their own faces. */
+async function loadBriefFontPicks() {
+  const host = $("brief-font-picks");
+  if (!host) return;
+  const q = (host.dataset.q || "").trim();
+  if (!q) { host.remove(); return; }
+  try {
+    const data = await api("/api/fonts/pick?n=5&q=" + encodeURIComponent(q));
+    const fonts = (data && data.fonts) || [];
+    if (!fonts.length) { host.remove(); return; }
+    host.innerHTML = fonts.map((f) => {
+      const name = String(f.name || "").trim();
+      const link = f.source_url || "";
+      const nameEl = link
+        ? `<a class="family-name-link" href="${escHtmlAttr(link)}" target="_blank" rel="noopener">${esc(name)} ↗</a>`
+        : `<span class="family-name">${esc(name)}</span>`;
+      const meta = [f.category, f.license].filter(Boolean).map((x) => `<span class="family-role">${esc(x)}</span>`).join("");
+      return `<div class="inspire-family" data-family="${escHtmlAttr(name)}" data-font-id="${escHtmlAttr(String(f.id || ""))}"><div class="family-meta">${nameEl}${meta}</div><p class="family-why">the quick brown fox jumps over the lazy dog</p></div>`;
+    }).join("");
+    bakeBriefFonts(host);
+  } catch (_) {
+    host.remove();
+  }
 }
 
 function renderInspirePreviewComposer(result, inspireJobId) {
