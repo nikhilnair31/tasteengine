@@ -3844,7 +3844,14 @@ function clearBootPending() {
   document.documentElement.removeAttribute("data-boot-pending");
 }
 function syncTopbarVar() {
-  const t = document.getElementById("toolbar") || document.querySelector(".topbar");
+  // The inspire tab hides the vault toolbar (display:none), so measuring it
+  // returned 0 there and every sticky panel in that view pinned to the very
+  // top of the screen — over the brief bar and the first card row. Measure the
+  // bar that is actually at the top of the current view.
+  const inspire = $("main") && $("main").classList.contains("inspire-open");
+  const t = inspire
+    ? document.getElementById("brief-bar")
+    : document.getElementById("toolbar") || document.querySelector(".topbar");
   if (t) document.documentElement.style.setProperty("--topbar-h", t.offsetHeight + "px");
 }
 function onResize() {
@@ -5050,6 +5057,7 @@ $("detail").addEventListener("click", (e) => { if (e.target === $("detail")) clo
 /* ---------- inspire (bolt runs on the search-box text) ---------- */
 function closeInspireView() {
   $("main").classList.remove("inspire-open");
+  syncTopbarVar();   // back to the vault toolbar's height
   $("inspire").classList.add("hidden");
   setBulkBar();
 }
@@ -5062,6 +5070,9 @@ function openInspireView() {
   closeGroupsView();
   fadeInView($("inspire"));
   $("main").classList.add("inspire-open");
+  // The vault toolbar is hidden in this view, so --topbar-h has to be measured
+  // from the brief bar or the kind/sort panels pin to the top of the screen.
+  syncTopbarVar();
   loadInspireGallery();
   pushView("inspire");
 }
@@ -5394,6 +5405,15 @@ function renderInspireGallery(jobs) {
   bindInspireControls();
 }
 
+// One painter for the inspire tool buttons: the glyph carries the open state.
+function paintBriefToolBtn(btn, open, closedIcon) {
+  if (!btn) return;
+  const wrap = btn.querySelector(".ic");
+  if (wrap && closedIcon) wrap.innerHTML = open ? ICONS.x : closedIcon;
+  btn.classList.toggle("active", !!open);
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
 function bindInspireControls() {
   const fbtn = $("brief-kind-filter");
   const sbtn = $("brief-sort");
@@ -5403,10 +5423,11 @@ function bindInspireControls() {
   const setOpen = (panel, other, btn, otherBtn) => {
     const open = panel.classList.toggle("hidden") === false;
     other.classList.add("hidden");
-    btn.classList.toggle("active", open);
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
-    otherBtn.classList.remove("active");
-    otherBtn.setAttribute("aria-expanded", "false");
+    // The glyph follows its own panel, exactly like the vault toolbar: X while
+    // open, the original mark when closed. Color-only "active" left the filter
+    // showing a funnel with its panel open.
+    paintBriefToolBtn(btn, open, ICONS.filters);
+    paintBriefToolBtn(otherBtn, false, SORT_ICON);
   };
   if (fbtn && fpanel) {
     fbtn.onclick = () => {
@@ -5421,8 +5442,7 @@ function bindInspireControls() {
           inspireKind = c.dataset.kind || "";
           renderInspireGallery(galleryJobs);
           fpanel.classList.add("hidden");
-          fbtn.classList.remove("active");
-          fbtn.setAttribute("aria-expanded", "false");
+          paintBriefToolBtn(fbtn, false, ICONS.filters);
         };
       });
       setOpen(fpanel, spanel, fbtn, sbtn);
@@ -5441,8 +5461,7 @@ function bindInspireControls() {
             inspireSort = c.dataset.sort || "newest";
             renderInspireGallery(galleryJobs);
             spanel.classList.add("hidden");
-            sbtn.classList.remove("active");
-            sbtn.setAttribute("aria-expanded", "false");
+            paintBriefToolBtn(sbtn, false, SORT_ICON);
           };
         });
       }
@@ -5485,6 +5504,8 @@ async function openInspireJob(jobId) {
     const el = $(id);
     if (el) el.classList.add("hidden");
   });
+  paintBriefToolBtn($("brief-kind-filter"), false, ICONS.filters);
+  paintBriefToolBtn($("brief-sort"), false, SORT_ICON);
   try { history.pushState({ view: "inspire", job: jobId }, "", "/inspire"); } catch (_) {}
   const status = $("insp-status");
   if (status) {
