@@ -2363,6 +2363,9 @@ const DEFAULT_SETTINGS = {
   sidebarOpen: false,
   briefKind: "auto",
   rows: { meta: false, note: false, explainer: false, similar: true },
+  // brief (inspire direction) section collapse state, keyed by section label.
+  // Empty = every section starts open; a key appears once you touch one.
+  briefRows: {},
 };
 function loadSettings() {
   try {
@@ -2375,9 +2378,10 @@ function loadSettings() {
       gridSize: normalizeGridSize(s.gridSize ?? s.density),
       briefKind: BRIEF_KIND_VALUES.includes(s.briefKind) ? s.briefKind : "auto",
       rows: { ...DEFAULT_SETTINGS.rows, ...(s.rows || {}) },
+      briefRows: { ...(s.briefRows || {}) },
     };
   } catch (e) {
-    return { ...DEFAULT_SETTINGS, rows: { ...DEFAULT_SETTINGS.rows } };
+    return { ...DEFAULT_SETTINGS, rows: { ...DEFAULT_SETTINGS.rows }, briefRows: {} };
   }
 }
 let settings = loadSettings();
@@ -2407,6 +2411,7 @@ async function loadServerSettings() {
         gridSize: normalizeGridSize(remote.gridSize ?? remote.density),
         briefKind: BRIEF_KIND_VALUES.includes(remote.briefKind) ? remote.briefKind : "auto",
         rows: { ...DEFAULT_SETTINGS.rows, ...(remote.rows || {}) },
+        briefRows: { ...(remote.briefRows || {}) },
       };
       state.sort = settings.sort;
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -5504,12 +5509,29 @@ async function openInspireJob(jobId) {
   }
 }
 
-/* Every brief section is a collapsible block (no hairline dividers). */
+/* Every brief section is a collapsible block (no hairline dividers). The
+   collapsed/expanded state is remembered per section, the same way the detail
+   panel's rows are, so a section you closed stays closed on the next brief. */
+function briefRowKey(label) {
+  return String(label || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+function briefRowOpen(key, fallback) {
+  const rows = settings.briefRows || {};
+  return key in rows ? !!rows[key] : fallback;
+}
+function briefSetRow(key, open) {
+  if (!key) return;
+  settings.briefRows = settings.briefRows || {};
+  settings.briefRows[key] = !!open;
+  saveSettings();
+}
 function briefSection(label, body, open = true) {
   if (!body) return "";
+  const key = briefRowKey(label);
+  const isOpen = briefRowOpen(key, open);
   return `<section class="brief-block">
-    <button class="row-toggle${open ? " open" : ""}" type="button" aria-expanded="${open ? "true" : "false"}"><span>${esc(label)}</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
-    <div class="row-body${open ? "" : " hidden"}">${body}</div>
+    <button class="row-toggle${isOpen ? " open" : ""}" type="button" data-brief-row="${key}" aria-expanded="${isOpen ? "true" : "false"}"><span>${esc(label)}</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
+    <div class="row-body${isOpen ? "" : " hidden"}">${body}</div>
   </section>`;
 }
 
@@ -5521,6 +5543,7 @@ function bindBriefSections(host) {
       btn.setAttribute("aria-expanded", String(open));
       const body = btn.nextElementSibling;
       if (body) body.classList.toggle("hidden", !open);
+      briefSetRow(btn.dataset.briefRow, open);
     });
   });
 }
@@ -5589,10 +5612,11 @@ function renderBrief(result, jobId) {
       </div>`
     : "";
 
+  const rendersOpen = briefRowOpen("renders", false);
   const rendersHtml = `
     <section class="brief-block brief-renders">
-      <button class="row-toggle" type="button" id="brief-renders-toggle" aria-expanded="false"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
-      <div class="row-body hidden" id="brief-renders-body">
+      <button class="row-toggle${rendersOpen ? " open" : ""}" type="button" id="brief-renders-toggle" data-brief-row="renders" aria-expanded="${rendersOpen ? "true" : "false"}"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
+      <div class="row-body${rendersOpen ? "" : " hidden"}" id="brief-renders-body">
         <div class="brief-render-actions">
           <button type="button" class="btn-primary" id="brief-render-btn">render 2 samples</button>
           <p class="import-status" id="brief-render-status"></p>
@@ -5994,7 +6018,11 @@ function bindBriefRenders(b, pal, themes, jobId) {
     toggle.setAttribute("aria-expanded", String(open));
     body.classList.toggle("hidden", !open);
   };
-  toggle.addEventListener("click", () => setOpen(body.classList.contains("hidden")));
+  toggle.addEventListener("click", () => {
+    const open = body.classList.contains("hidden");
+    setOpen(open);
+    briefSetRow("renders", open);
+  });
 
   /* Paint one render artifact (media names, same-origin /media thumbs). */
   const paintShots = (images) => {
