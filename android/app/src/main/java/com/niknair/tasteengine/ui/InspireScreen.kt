@@ -851,22 +851,26 @@ private fun InspireGallery(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                                // no word: a filled corner says which it is.
-                                // brief = accent rose, sparks = teal.
+                                // no word: an L bracket in the top-left corner
+                                // says which it is. brief = accent rose,
+                                // sparks = amber — far enough apart to tell at a
+                                // glance, unlike rose against teal.
                                 Canvas(
                                     Modifier
-                                        .align(Alignment.TopEnd)
-                                        .size(16.dp),
+                                        .align(Alignment.TopStart)
+                                        .size(22.dp),
                                 ) {
-                                    val c = if (b.mode == "sparks") Color(0xFF7CD4C8) else t.accentStrong
-                                    drawPath(
-                                        androidx.compose.ui.graphics.Path().apply {
-                                            moveTo(size.width, 0f)
-                                            lineTo(0f, 0f)
-                                            lineTo(size.width, size.height)
-                                            close()
-                                        },
+                                    val c = if (b.mode == "sparks") Color(0xFFF0B429) else t.accentStrong
+                                    val thick = 3.dp.toPx()
+                                    drawRect(
                                         c,
+                                        topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                        size = androidx.compose.ui.geometry.Size(size.width, thick),
+                                    )
+                                    drawRect(
+                                        c,
+                                        topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                        size = androidx.compose.ui.geometry.Size(thick, size.height),
                                     )
                                 }
                             }
@@ -878,7 +882,7 @@ private fun InspireGallery(
                                     .fillMaxWidth()
                                     .height(3.dp)
                                     .background(
-                                        if (b.mode == "sparks") Color(0xFF7CD4C8) else t.accentStrong,
+                                        if (b.mode == "sparks") Color(0xFFF0B429) else t.accentStrong,
                                     ),
                             )
                             Spacer(Modifier.height(6.dp))
