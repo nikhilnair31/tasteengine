@@ -4,7 +4,7 @@
 //! Pipeline enqueue writes the jobs row and queues in-memory; the real
 //! worker lands with the pipeline port (jobs stay 'queued' until then).
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 use regex::Regex;
 use rusqlite::Connection;
@@ -12,28 +12,6 @@ use serde_json::{json, Map, Value};
 
 use crate::vault;
 
-pub fn now_sql() -> String {
-    // mirror of sqlite datetime('now'): "YYYY-MM-DD HH:MM:SS" UTC
-    let t = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64;
-    let days = t.div_euclid(86400);
-    let secs = t.rem_euclid(86400);
-    let (h, m, s) = (secs / 3600, (secs % 3600) / 60, secs % 60);
-    // civil-from-days (Howard Hinnant's algorithm)
-    let z = days + 719468;
-    let era = z.div_euclid(146097);
-    let doe = z.rem_euclid(146097);
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let mth = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if mth <= 2 { y + 1 } else { y };
-    format!("{y:04}-{mth:02}-{d:02} {h:02}:{m:02}:{s:02}")
-}
 
 pub fn token_hex8() -> String {
     // python secrets.token_hex(8): 16 hex chars from 8 random bytes
@@ -56,63 +34,7 @@ pub fn trash_days() -> i64 {
     env_num("TV_TRASH_DAYS", 7)
 }
 
-// python html.unescape for the entities that appear in real titles/bodies;
-// numeric refs handled exactly, named refs cover the common set.
-fn unescape_html(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    let bytes = value.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'&' {
-            if let Some(semi) = value[i..].find(';') {
-                let ent = &value[i + 1..i + semi];
-                let decoded = decode_entity(ent);
-                if let Some(d) = decoded {
-                    out.push_str(&d);
-                    i += semi + 1;
-                    continue;
-                }
-            }
-        }
-        let ch = value[i..].chars().next().unwrap();
-        out.push(ch);
-        i += ch.len_utf8();
-    }
-    out
-}
 
-fn decode_entity(ent: &str) -> Option<String> {
-    if let Some(rest) = ent.strip_prefix('#') {
-        let code = if let Some(hexpart) = rest.strip_prefix(['x', 'X']) {
-            u32::from_str_radix(hexpart, 10).ok().or(None);
-            u32::from_str_radix(hexpart, 16).ok()
-        } else {
-            rest.parse::<u32>().ok()
-        };
-        return code.and_then(char::from_u32).map(|c| c.to_string());
-    }
-    let named: &[(&str, &str)] = &[
-        ("amp", "&"), ("lt", "<"), ("gt", ">"), ("quot", "\""), ("apos", "'"),
-        ("nbsp", "\u{a0}"), ("mdash", "\u{2014}"), ("ndash", "\u{2013}"),
-        ("hellip", "\u{2026}"), ("rsquo", "\u{2019}"), ("lsquo", "\u{2018}"),
-        ("rdquo", "\u{201d}"), ("ldquo", "\u{201c}"), ("copy", "\u{a9}"),
-        ("reg", "\u{ae}"), ("trade", "\u{2122}"), ("deg", "\u{b0}"),
-        ("eacute", "\u{e9}"), ("egrave", "\u{e8}"), ("agrave", "\u{e0}"),
-        ("ccedil", "\u{e7}"), ("uuml", "\u{fc}"), ("ouml", "\u{f6}"),
-        ("auml", "\u{e4}"), ("szlig", "\u{df}"), ("ntilde", "\u{f1}"),
-        ("times", "\u{d7}"), ("middot", "\u{b7}"), ("bull", "\u{2022}"),
-        ("prime", "\u{2032}"), ("dagger", "\u{2020}"), ("sect", "\u{a7}"),
-        ("para", "\u{b6}"), ("laquo", "\u{ab}"), ("raquo", "\u{bb}"),
-        ("pound", "\u{a3}"), ("euro", "\u{20ac}"), ("yen", "\u{a5}"),
-        ("cent", "\u{a2}"),
-    ];
-    for (name, val) in named {
-        if *name == ent {
-            return Some((*val).to_string());
-        }
-    }
-    None
-}
 
 // ---------- ingest.platform_of ----------
 
@@ -171,28 +93,10 @@ pub fn enqueue_staged(conn: &Connection, item_id: &str) {
     crate::pipeline::enqueue_staged(conn, item_id);
 }
 
-pub fn set_job(conn: &Connection, item_id: &str, state: &str) {
-    let _ = conn.execute(
-        "INSERT INTO jobs(item_id, state, error, updated_at) VALUES(?,?,NULL,?) \
-         ON CONFLICT(item_id) DO UPDATE SET state=excluded.state, error=NULL, updated_at=excluded.updated_at",
-        rusqlite::params![item_id, state, now_sql()],
-    );
-}
 
-pub fn create_jobs_table(conn: &Connection) {
-    let _ = conn.execute(
-        "CREATE TABLE IF NOT EXISTS jobs(item_id TEXT PRIMARY KEY, state TEXT, error TEXT, updated_at TEXT)",
-        [],
-    );
-}
 
 // ---------- explain queue (worker stub until the explain port) ----------
 
-static EXPLAIN_PENDING: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
-
-fn explain_pending() -> &'static Mutex<std::collections::HashSet<String>> {
-    EXPLAIN_PENDING.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
-}
 
 pub fn queue_explain(conn: &Connection, item_id: &str, force: bool) {
     crate::explain::queue_explain(conn, item_id, force);
@@ -204,21 +108,8 @@ pub fn backfill_explainers(conn: &Connection, limit: i64, force: bool) -> i64 {
 
 // ---------- helpers ----------
 
-pub fn norm_ws_pub(value: &str) -> String {
-    norm_ws(value)
-}
 
-fn norm_ws(value: &str) -> String {
-    value.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")
-}
 
-fn is_placeholder_title(value: &str) -> bool {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| {
-        Regex::new(r"(?i)^(?:x post(?:\s+\d+)?|x\.com|twitter\.com|instagram\.com|reddit\.com|reddit - the heart of the internet|reddit link|saved image|shared file|[a-z0-9.-]+\.[a-z]{2,})$").unwrap()
-    });
-    re.is_match(&norm_ws(value))
-}
 
 fn first_note_url(text: &str) -> String {
     static RE: OnceLock<Regex> = OnceLock::new();
@@ -986,13 +877,3 @@ pub fn share_target(
 }
 
 
-/// local HH:MM for an epoch-ms timestamp (python time.localtime semantics)
-pub fn time_hhmm_from_ms(ts_ms: i64) -> String {
-    let secs = ts_ms.div_euclid(1000);
-    // local offset
-    let days = secs.div_euclid(86_400);
-    let rem = secs.rem_euclid(86_400);
-    let (h, m) = (rem / 3600, (rem % 3600) / 60);
-    let _ = days;
-    format!("{h:02}:{m:02}")
-}

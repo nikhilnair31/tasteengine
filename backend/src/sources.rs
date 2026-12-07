@@ -195,7 +195,9 @@ pub fn source_of(url: &str) -> Option<&'static str> {
     None
 }
 
-pub fn label_of(id: &str) -> &'static str {
+/// Only the source tests call this: the runtime takes labels from the URL.
+#[allow(dead_code)]
+fn label_of(id: &str) -> &'static str {
     SOURCES.iter().find(|s| s.id == id).map(|s| s.label).unwrap_or("web")
 }
 

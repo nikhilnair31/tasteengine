@@ -122,7 +122,6 @@ pub fn fetch_scalar_val(conn: &Connection, sql: &str, params: &[Value]) -> i64 {
 }
 
 pub fn rusqlite_params(params: &[Value]) -> Vec<rusqlite::types::Value> {
-    use rusqlite::types::Value as SV;
     params
         .iter()
         .map(|v| to_rusqlite_value(v))
@@ -148,10 +147,6 @@ pub fn to_rusqlite_value(v: &Value) -> rusqlite::types::Value {
 
 fn pyround(x: f64, nd: usize) -> f64 {
     format!("{:.*}", nd, x).parse().unwrap_or(x)
-}
-
-fn pyround_i(x: f64) -> i64 {
-    format!("{:.0}", x).parse::<f64>().unwrap_or(x) as i64
 }
 
 // ---------- palette aggregation (media.aggregate_palettes) ----------
@@ -817,7 +812,6 @@ pub fn file_fingerprint(path: &std::path::Path) -> Option<Fingerprint> {
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0);
     let key = (path.to_path_buf(), md.len(), mtime);
-    struct FpCache;
     static FP_CACHE: OnceLock<Mutex<std::collections::HashMap<(std::path::PathBuf, u64, u64), Fingerprint>>> = OnceLock::new();
     let cache = FP_CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
     let mut map = cache.lock_ok();

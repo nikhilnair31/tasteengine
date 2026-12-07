@@ -48,16 +48,6 @@ pub fn sniff_image(data: &[u8]) -> bool {
     image::load_from_memory(data).is_ok()
 }
 
-pub fn sniff_video(path: &Path) -> bool {
-    let out = std::process::Command::new("ffprobe")
-        .args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0"])
-        .arg(path)
-        .output();
-    match out {
-        Ok(o) => String::from_utf8_lossy(&o.stdout).contains("video"),
-        Err(_) => false,
-    }
-}
 
 /// video.probe: (width, height, duration_seconds)
 pub fn video_probe(path: &Path) -> (i64, i64, f64) {

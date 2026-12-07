@@ -17,7 +17,7 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | Backend: REST API, pipeline, CLIP search, MCP | `backend/` | one Docker container (`make image && make up`) |
 | Website | `web/` | served by the backend, no build step |
 | REST API | `backend/src/main.rs` | `http://localhost:8770/api/*`, see `docs/api.md` |
-| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 34 tools, see `docs/mcp.md` |
+| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 35 tools, see `docs/mcp.md` |
 | Browser extension | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
 | Android app | `android/` | `./gradlew :app:assembleRelease` (sign with your own keystore) |
 | CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te`, see below |
@@ -191,12 +191,13 @@ te settings gridSize=6                         # merge, not replace
 te sources pause x                             # stop pulling one source
 te gates                        # per-source cooldowns and budgets
 te origin <media_id>            # proves the stored original is byte-identical
+te briefs rm <job_id>...        # delete finished briefs from the gallery
 ```
 
 Verbs: `ls`, `search`, `save`, `detail`, `delete`, `rm`, `explain`, `refresh`,
 `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `sparks`,
-`preview`, `export`, `settings`, `slop`, `import`, `sources`, `gates`, `origin`,
-`token`. `te` also reads `TV_USER`/`TV_PASS` when `TE_BASIC` is unset, so
+`preview`, `briefs`, `export`, `settings`, `slop`, `import`, `sources`, `gates`,
+`origin`, `token`. `te` also reads `TV_USER`/`TV_PASS` when `TE_BASIC` is unset, so
 `docker exec taste-engine /app/te gates` works inside the container.
 
 ## Library
@@ -306,6 +307,7 @@ each one named, so a generated page can be fixed instead of just judged.
 | Seed from saved posts | hover bolt, detail bolt, tray | detail bolt, tray | `seed_id` / `seed_ids` | `seed_ids` | `--seed` | — |
 | Render samples from a job | yes | yes | `POST /api/inspire/{job}/preview` | `preview`, `preview_status` | `preview` | — |
 | Export a brief | HTML, markdown | HTML share sheet, markdown | JSON, md, HTML | `export_brief` (`json`/`md`/`html`) | `export` | — |
+| Delete briefs from the gallery | yes (tray) | yes (long-press tray) | `POST /api/inspire/delete` | `delete_briefs` | `briefs rm` | — |
 | Brief quality band | yes | yes | in job result | via `export_brief` | `brief` output | — |
 
 Deliberate differences, not gaps: Android settings are local to the device and
@@ -330,12 +332,12 @@ port, so one URL serves the app and the agent:
 }
 ```
 
-34 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
+35 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
 `get_vault_images`, `get_item`, `similar_items`, `vault_meta`, `list_followups`,
 `inspire_styles`, `import_bookmarks`, `get_settings`, `export_brief`. Jobs:
 `inspire`, `inspire_status`, `brief`, `brief_status`, `sparks`, `preview`,
 `preview_status`, `explain_item`. Write: `save_url`, `save_text`, `delete_item`,
-`delete_items`, `set_followup_status`, `attach_note`, `set_tags`, `trash_restore`,
+`delete_items`, `delete_briefs`, `set_followup_status`, `attach_note`, `set_tags`, `trash_restore`,
 `trash_destroy`, `cleanup_delete`, `set_settings`, `pause_source`,
 `resume_source`. Pure: `slop_score`.
 

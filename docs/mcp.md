@@ -1,6 +1,6 @@
 # MCP server — `/mcp` on :8770
 
-Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 34 tools.
+Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 35 tools.
 Registered in Hermes as `taste-engine` (`hermes mcp test taste-engine`).
 
 **Rule: MCP tools and REST routes share one code path.** `search_vault` calls
@@ -24,6 +24,7 @@ re-implement search or similar inside `mcp.rs`.
 | `list_followups` | open follow-up actions with product links |
 | `import_bookmarks` | bulk import from CSV/JSON file text |
 | `delete_item` | delete an item and its media |
+| `delete_briefs` | Delete finished briefs or spark sheets from the gallery. Takes `job_ids[]` (max 200); a job the worker still holds is skipped and reported, and its preview runs go with it. Returns `{deleted, skipped}` |
 | `delete_items` | bulk delete: move up to 200 ids to trash in one call |
 | `set_followup_status` | mark a follow-up open, done or dismissed |
 | `attach_note` | set or replace an item's free-text note |
@@ -86,7 +87,7 @@ Tool schemas are hand-written JSON in `backend/src/mcp.rs`. Every
 "Connecting…" forever.
 
 After any `mcp.rs` edit: rebuild, restart the container, then
-`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 34`.
+`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 35`.
 
 ## Transport notes
 

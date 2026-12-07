@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
@@ -402,7 +402,6 @@ fn process_inner(conn: &Connection, item_id: &str, force_enrich: bool) -> Result
             "UPDATE items SET extra=? WHERE id=?",
             rusqlite::params![Value::Object(extra.clone()).to_string(), item_id],
         );
-        item = fetch_item(conn, item_id).ok_or("not found")?;
     }
     transcribe_existing_audio(conn, item_id);
     item = fetch_item(conn, item_id).ok_or("not found")?;
@@ -633,7 +632,7 @@ fn process_inner(conn: &Connection, item_id: &str, force_enrich: bool) -> Result
 
     // 2b. instagram: attach the real MP4 + carousel slides
     if url_lower.contains("instagram.com/") {
-        total_media = attach_ig_media(conn, item_id, &url, total_media);
+        let _ = attach_ig_media(conn, item_id, &url, total_media);
     }
 
     // 3. embed media

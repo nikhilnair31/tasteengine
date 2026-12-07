@@ -7,6 +7,13 @@ follow semantic versioning.
 
 ### Added
 
+- **Deleting briefs is a real verb on every write surface.** The website's
+  selection tray gained a `delete` button scoped to the briefs gallery
+  (ctrl/shift-click cards, confirm once, `POST /api/inspire/delete`), MCP gained
+  `delete_briefs(job_ids[])` returning `{deleted, skipped}`, and the CLI gained
+  `te briefs rm <job_id>...`. Same route as the app's long-press tray, so a job
+  the worker still holds is skipped everywhere rather than half-deleted.
+
 - **Sparks reach both clients.** Web: a `1 build` / `sparks` toggle inside the
   steer sheet (press and hold a card's bolt). Android 0.15.0: the same two chips
   in the inspire sheet. A sparks run renders as a numbered scan sheet — name, one

@@ -10,7 +10,7 @@ use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
-use axum::extract::{Multipart, Path, Query, State};
+use axum::extract::{Multipart, Query};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use base64::Engine;
@@ -50,6 +50,7 @@ struct Cfg {
     tv_user: String,
     tv_pass: String,
     share_token: String,
+    #[allow(dead_code)]
     realm: String,
 }
 
@@ -506,7 +507,7 @@ async fn share_target(
         a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
     };
     if user.is_empty() && !token_ok {
-        let mut resp = api_error(StatusCode::UNAUTHORIZED, "auth required");
+        let resp = api_error(StatusCode::UNAUTHORIZED, "auth required");
         return resp;
     }
     match write::share_target(&app.vault.conn.lock_ok(), &url, &title, &text, &token, &files) {
@@ -637,8 +638,6 @@ async fn item_similar(
     let limit_raw = int_of(&q.get("limit").cloned());
     let limit = limit_raw.clamp(1, 500);
     let offset = int_of(&q.get("offset").cloned()).max(0);
-    let kind = q.get("kind").cloned().unwrap_or_default();
-    let source = q.get("source").cloned().unwrap_or_default();
     with_conn(&app, |conn| match maintain::all_similar_ranked(conn, &item_id) {
         Err(e) => api_error(status_of(&e), &e.1),
         Ok(ranked) => {
@@ -914,6 +913,7 @@ struct TasteModel {
     docs: Vec<std::collections::HashMap<String, f64>>,
     /// Origin post URL per corpus doc (source map). Empty when loaded from the
     /// raw corpus fallback, which has no URLs.
+    #[allow(dead_code)]
     origins: Vec<String>,
 }
 
@@ -1646,44 +1646,8 @@ async fn main() {
 
 // ---------- cluster handlers (groups) ----------
 
-async fn clusters_list_route(
-    axum::extract::State(app): axum::extract::State<Arc<App>>,
-    Query(q): Query<std::collections::HashMap<String, String>>,
-) -> Response {
-    let min_size = q.get("min_size").and_then(|v| v.parse::<i64>().ok()).unwrap_or(4);
-    let limit = q.get("limit").and_then(|v| v.parse::<i64>().ok()).unwrap_or(200);
-    with_conn(&app, |conn| Json(cluster::list(conn, min_size, limit)).into_response())
-}
 
-async fn clusters_random_route(
-    axum::extract::State(app): axum::extract::State<Arc<App>>,
-    Query(q): Query<std::collections::HashMap<String, String>>,
-) -> Response {
-    let min_size = q.get("min_size").and_then(|v| v.parse::<i64>().ok()).unwrap_or(6);
-    let limit = q.get("limit").and_then(|v| v.parse::<i64>().ok()).unwrap_or(24);
-    let exclude: Vec<i64> = q
-        .get("exclude")
-        .map(|v| v.split(',').filter_map(|s| s.trim().parse::<i64>().ok()).collect())
-        .unwrap_or_default();
-    let filter = cluster::GroupFilter::from_query(&q);
-    with_conn(&app, |conn| match cluster::random(conn, min_size, &exclude, limit, &filter) {
-        Some(v) => Json(v).into_response(),
-        None => api_error(StatusCode::NOT_FOUND, "no cluster yet: POST /api/admin/recompute-clusters"),
-    })
-}
 
-async fn clusters_get_route(
-    axum::extract::State(app): axum::extract::State<Arc<App>>,
-    Path(group_id): Path<i64>,
-    Query(q): Query<std::collections::HashMap<String, String>>,
-) -> Response {
-    let limit = q.get("limit").and_then(|v| v.parse::<i64>().ok()).unwrap_or(48);
-    let filter = cluster::GroupFilter::from_query(&q);
-    with_conn(&app, |conn| match cluster::get(conn, group_id, limit, &filter) {
-        Some(v) => Json(v).into_response(),
-        None => api_error(StatusCode::NOT_FOUND, "no such group"),
-    })
-}
 
 async fn admin_recompute_clusters(
     axum::extract::State(app): axum::extract::State<Arc<App>>,
@@ -1818,7 +1782,7 @@ async fn font_lookup_route(
     if family.trim().is_empty() {
         return Json(json!({"match": null})).into_response();
     }
-    let target = family.trim().to_lowercase();
+    let _target = family.trim().to_lowercase();
     let fr = std::env::var("FR_BASE").unwrap_or_else(|_| "http://172.17.0.1:8035".to_string());
     let url = format!("{fr}/api/search?n=30&q={}", urlencode(&family));
     let body = tokio::task::spawn_blocking(move || {

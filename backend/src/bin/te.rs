@@ -126,7 +126,7 @@ fn main() {
     }
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("usage: te <ls|search|save|detail|delete|rm|explain|refresh|note|tags|followup|trash|cleanup|inspire|brief|sparks|preview|export|settings|slop|import|sources|gates|origin|token> [args]");
+        eprintln!("usage: te <ls|search|save|detail|delete|rm|explain|refresh|note|tags|followup|trash|cleanup|inspire|brief|sparks|preview|briefs|export|settings|slop|import|sources|gates|origin|token> [args]");
         exit(2);
     }
     let pos = positional(&args);
@@ -615,6 +615,21 @@ fn main() {
             }
             eprintln!("timed out waiting for render {render}");
             exit(1);
+        }
+        "briefs" => {
+            // `te briefs rm <job>...` — the gallery verb the website and the app have.
+            let sub = pos.get(1).cloned().unwrap_or_default();
+            let ids: Vec<String> = pos.get(2..).unwrap_or(&[]).to_vec();
+            if sub != "rm" || ids.is_empty() {
+                eprintln!("usage: te briefs rm <job_id> [job_id ...]");
+                exit(2);
+            }
+            let body = serde_json::json!({ "job_ids": ids }).to_string();
+            let (code, out) = req("POST", "/api/inspire/delete", Some(body));
+            pretty(&out);
+            if code >= 400 {
+                exit(1);
+            }
         }
         "rm" | "remove" => {
             let ids: Vec<String> = pos.get(1..).unwrap_or(&[]).to_vec();

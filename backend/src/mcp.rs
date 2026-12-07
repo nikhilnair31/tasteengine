@@ -6,10 +6,8 @@
 //! (the streamable-http spec allows application/json for non-streaming
 //! responses). Every tool shares the same code path as the HTTP routes.
 
-use std::sync::Arc;
 
-use axum::body::Body;
-use axum::http::{header, Request, StatusCode};
+use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -18,7 +16,6 @@ use crate::context;
 use crate::explain;
 use crate::inspire;
 use crate::maintain;
-use crate::mediaio;
 use crate::slop;
 use crate::vault;
 use crate::write;
@@ -63,6 +60,7 @@ fn tool_defs() -> Value {
             {"name": "export_brief", "description": "Export one finished job. format=json (default) returns the machine-readable artifact {job_id, state, updated_at, mode, result}; format=md returns the markdown brief; format=html returns the self-contained export page as text. Works for brief, sparks and direction jobs.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}, "format": {"type": "string", "enum": ["json", "md", "html"], "default": "json"}}, "required": ["job_id"]}},
             {"name": "preview", "description": "Render the preview samples (2 images) of a finished brief or direction job. The server folds the job's own brief into a render direction, so no direction JSON is needed; pass subject only to override what is in frame. Default returns {job_id} — poll preview_status, whose result.images lists the rendered files.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}, "subject": {"type": "string", "default": ""}, "wait_seconds": {"type": "integer", "default": 0}}, "required": ["job_id"]}},
             {"name": "preview_status", "description": "Check a render job. On done, result.images lists the rendered image files with their URLs.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}, "wait_seconds": {"type": "integer", "default": 0}}, "required": ["job_id"]}},
+            {"name": "delete_briefs", "description": "Delete finished briefs or spark sheets from the Inspire gallery. Takes job_ids[] (max 200). A job the worker still holds (queued / working) is skipped and reported, its preview runs go with it. Returns {deleted, skipped}.", "inputSchema": {"type": "object", "properties": {"job_ids": {"type": "array", "items": {"type": "string"}}}, "required": ["job_ids"]}},
             {"name": "delete_items", "description": "Bulk delete: move up to 200 saved items to trash in one call. Recoverable — trashed items can be restored with trash_restore.", "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "string"}}}, "required": ["ids"]}},
             {"name": "get_settings", "description": "Read the vault's per-user UI settings (grid size, theme, panel state and the rest).", "inputSchema": {"type": "object", "properties": {}}},
             {"name": "set_settings", "description": "Replace the vault's per-user UI settings with the given object. Pass the whole object: this is a replace, not a merge.", "inputSchema": {"type": "object", "properties": {"settings": {"type": "object"}}, "required": ["settings"]}},
@@ -519,6 +517,26 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
                 await_preview(&conn, &job_id, wait)
             }
         }
+        "delete_briefs" => {
+            let ids: Vec<String> = arg("job_ids")
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .map(|v| match v {
+                    Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                })
+                .filter(|s| !s.trim().is_empty())
+                .collect();
+            if ids.is_empty() {
+                tool_error("job_ids must be a non-empty list")
+            } else if ids.len() > 200 {
+                tool_error("delete at most 200 briefs at once")
+            } else {
+                tool_text(&inspire::delete_jobs(&conn, &ids))
+            }
+        }
         "delete_items" => {
             let ids: Vec<String> = arg("ids")
                 .as_array()
@@ -693,7 +711,3 @@ fn rpc_error(id: Value, code: i32, message: &str) -> Response {
         .into_response()
 }
 
-/// MCP auth gate: the app-level Basic auth middleware already covers /mcp.
-pub fn not_found_response() -> Response {
-    (StatusCode::NOT_FOUND, Body::empty()).into_response()
-}

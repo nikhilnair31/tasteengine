@@ -22,7 +22,6 @@ fn http_get(url: &str, timeout_secs: u64, extra_headers: &[(&str, &str)]) -> Res
     }
     let resp = req.call().map_err(|e| e.to_string())?;
     let mut body = String::new();
-    use std::io::Read;
     std::io::Read::read_to_string(&mut resp.into_reader(), &mut body).map_err(|e| e.to_string())?;
     Ok(body)
 }
@@ -84,7 +83,7 @@ fn store_kind_for_host(host: &str) -> String {
     "shopping".into()
 }
 
-fn re_once(key: &'static str, pattern: &'static str) -> &'static Regex {
+fn re_once(key: &'static str, _pattern: &'static str) -> &'static Regex {
     static CACHE: OnceLock<HashMap<&'static str, Regex>> = OnceLock::new();
     let map = CACHE.get_or_init(|| {
         let mut m = HashMap::new();
@@ -814,7 +813,6 @@ pub fn scrape_og(url: &str) -> Value {
     let html = match agent.get(url).call() {
         Ok(resp) => {
             let mut body = String::new();
-            use std::io::Read;
             let _ = std::io::Read::read_to_string(&mut resp.into_reader(), &mut body);
             body
         }
@@ -983,22 +981,6 @@ pub fn linkthumb_outlinks(url: &str) -> Vec<Value> {
 
 // ---------- instagram helpers (via yt-dlp / embed pages) ----------
 
-pub fn ig_video_url(url: &str) -> String {
-    let out = std::process::Command::new("yt-dlp")
-        .args(["--no-warnings", "--skip-download", "--no-playlist", "--get-url", "--format", "best[ext=mp4]/best"])
-        .arg(url)
-        .output()
-        .ok();
-    if let Some(o) = out {
-        for line in String::from_utf8_lossy(&o.stdout).lines() {
-            let line = line.trim();
-            if line.starts_with("http") && line.contains(".mp4") {
-                return line.to_string();
-            }
-        }
-    }
-    String::new()
-}
 
 pub fn ig_music_info(url: &str) -> Value {
     static RE: OnceLock<Regex> = OnceLock::new();

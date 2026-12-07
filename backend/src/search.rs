@@ -8,7 +8,6 @@
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use rusqlite::Connection;
-use rusqlite::OpenFlags;
 use serde_json::{json, Map, Value};
 use crate::lock::LockExt;
 
@@ -467,7 +466,6 @@ fn media_digest(conn: &Connection, item_id: &str) -> String {
     if name.is_empty() {
         return String::new();
     }
-    struct DigestCache;
     static DIGEST_CACHE: OnceLock<Mutex<std::collections::HashMap<String, String>>> = OnceLock::new();
     let cache = DIGEST_CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
     let mut map = cache.lock_ok();
@@ -555,10 +553,6 @@ fn pyround3(x: f64) -> f64 {
     format!("{:.3}", x).parse().unwrap_or(x)
 }
 
-/// Open a read-only clone of vault.db for index work.
-pub fn open_readonly(path: &str) -> rusqlite::Result<Connection> {
-    Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-}
 
 /// Silence unused-import risk if Mutex is removed by future refactors.
 #[allow(dead_code)]

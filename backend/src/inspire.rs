@@ -15,7 +15,6 @@ use crate::briefcheck;
 use crate::mediaio;
 use crate::slop;
 use crate::vault;
-use crate::write;
 use crate::lock::LockExt;
 
 pub const EMBED_DIM: usize = 512;
@@ -189,7 +188,7 @@ fn index_fingerprint(conn: &Connection) -> (i64, i64, usize) {
     )
 }
 
-fn class_vectors(conn: &Connection) -> Vec<Vec<f32>> {
+fn class_vectors(_conn: &Connection) -> Vec<Vec<f32>> {
     let mut slot = class_slot().lock_ok();
     if let Some(v) = &*slot {
         return v.clone();

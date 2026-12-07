@@ -1,6 +1,5 @@
 //! One-to-one HTML export of a finished inspire run — port of inspire_export.py.
 
-use std::io::Read;
 
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -303,7 +302,7 @@ pub fn build_export_html(conn: &Connection, job_id: &str) -> Result<(String, Str
         .and_then(|v| v.as_array())
         .map(|a| a.iter().filter_map(|w| w.as_str()).map(|s| s.to_string()).collect())
         .unwrap_or_default();
-    let warning_html = if !warnings.is_empty() {
+    let _warning_html = if !warnings.is_empty() {
         format!("<p class=\"note\">palette note: {}</p>", esc(warnings.join(" ")))
     } else {
         String::new()

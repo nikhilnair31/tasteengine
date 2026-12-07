@@ -8,7 +8,6 @@ use serde_json::{json, Map, Value};
 use crate::maintain;
 use crate::mediaio;
 use crate::vault;
-use crate::write;
 
 fn superscript_number(number: usize) -> String {
     let digits = ["\u{2070}", "\u{00b9}", "\u{00b2}", "\u{00b3}", "\u{2074}", "\u{2075}", "\u{2076}", "\u{2077}", "\u{2078}", "\u{2079}"];
@@ -293,7 +292,7 @@ pub fn vault_context(conn: &Connection, query: &str, seed_ids: &[String], limit:
 
     let mut candidates: HashMap<String, (f64, Vec<String>)> = HashMap::new();
     let mut order: Vec<String> = Vec::new();
-    let mut add_candidate = |item_id: &str, score: f64, matched_by: &str,
+    let add_candidate = |item_id: &str, score: f64, matched_by: &str,
                              candidates: &mut HashMap<String, (f64, Vec<String>)>,
                              order: &mut Vec<String>| {
         if item_id.is_empty() {

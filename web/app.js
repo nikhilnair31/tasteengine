@@ -3924,7 +3924,7 @@ const SEL_HOSTS = {
 };
 const SEL_VERBS = {
   posts: ["bulk-inspire", "bulk-delete"],
-  briefs: ["bulk-export"],
+  briefs: ["bulk-export", "bulk-brief-delete"],
   followups: ["bulk-done", "bulk-dismiss"],
 };
 let selScope = "posts";
@@ -4054,6 +4054,8 @@ function setBulkBar() {
   if (ins) ins.title = `inspire from ${n}`;
   const exp = $("bulk-export");
   if (exp) exp.title = `export ${n} brief${n === 1 ? "" : "s"} as markdown`;
+  const bdel = $("bulk-brief-delete");
+  if (bdel) bdel.title = `delete ${n} brief${n === 1 ? "" : "s"}`;
   // keep card visuals in sync with the set (every surface, not just the grid)
   selPaint();
 }
@@ -4121,6 +4123,31 @@ function bulkInspireSelected() {
 
 /* Briefs tray verb: each brief already has a markdown artifact server-side, so
    export is the honest bulk verb here (there is no brief delete route). */
+/* Finished briefs and spark sheets are deletable from the gallery, the same way
+   the app does it: one tray, one confirm, one route. */
+async function bulkDeleteBriefs() {
+  const ids = [...bulkSelected];
+  if (!ids.length) return;
+  if (!window.confirm(`delete ${ids.length} brief${ids.length === 1 ? "" : "s"}?`)) return;
+  const btn = $("bulk-brief-delete");
+  if (btn) btn.disabled = true;
+  try {
+    const result = await api("/api/inspire/delete", { method: "POST", body: { job_ids: ids } });
+    const gone = new Set(ids);
+    document.querySelectorAll("#inspire-gallery .inspire-gallery-card[data-job]").forEach((el) => {
+      if (gone.has(el.dataset.job)) el.remove();
+    });
+    clearBulkSelection();
+    if (Date.now() - galleryLoaded > 800) loadInspireGallery();
+    const n = result && result.deleted != null ? Number(result.deleted) : ids.length;
+    if (n !== ids.length) console.warn("some briefs were skipped", result);
+  } catch (err) {
+    if (err.message !== "auth required") console.warn("brief delete failed:", err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function bulkExportBriefs() {
   const ids = [...bulkSelected];
   if (!ids.length) return;
@@ -4181,6 +4208,7 @@ $("bulk-clear")?.addEventListener("click", clearBulkSelection);
 $("bulk-delete")?.addEventListener("click", bulkDeleteSelected);
 $("bulk-inspire")?.addEventListener("click", bulkInspireSelected);
 $("bulk-export")?.addEventListener("click", bulkExportBriefs);
+$("bulk-brief-delete")?.addEventListener("click", bulkDeleteBriefs);
 $("bulk-done")?.addEventListener("click", () => bulkFollowupStatus("done"));
 $("bulk-dismiss")?.addEventListener("click", () => bulkFollowupStatus("dismissed"));
 // icon-only buttons, real Material Symbols SVGs (single source: ICONS)
@@ -4188,6 +4216,7 @@ if ($("bulk-delete")) $("bulk-delete").innerHTML = ic("trash");
 if ($("bulk-inspire")) $("bulk-inspire").innerHTML = ic("zap");
 if ($("bulk-clear")) $("bulk-clear").innerHTML = ic("x");
 if ($("bulk-export")) $("bulk-export").innerHTML = ic("download");
+if ($("bulk-brief-delete")) $("bulk-brief-delete").innerHTML = ic("trash");
 if ($("bulk-done")) $("bulk-done").innerHTML = ic("check");
 if ($("bulk-dismiss")) $("bulk-dismiss").innerHTML = ic("x");
 

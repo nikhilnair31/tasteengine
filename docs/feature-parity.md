@@ -33,7 +33,7 @@ code on 2026-12-06, not against intentions.
 | Follow-ups: list | yes | yes | yes | `list_followups` | — | — |
 | Follow-ups: set status | yes | yes | yes | `set_followup_status` | `followup` | — |
 | Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status`, `brief`, `brief_status` | `inspire`, `brief` | — |
-| Delete briefs from the gallery | — | yes (long-press, tray delete) | yes (`POST /api/inspire/delete`) | — | — | — |
+| Delete briefs from the gallery | yes (ctrl/shift tray) | yes (long-press, tray delete) | yes (`POST /api/inspire/delete`) | `delete_briefs` | `briefs rm` | — |
 | Sparks (many one-line ideas) | yes (steer sheet: `1 build` / `sparks`) | yes (mode chips in the inspire sheet) | yes (`mode=sparks`) | `sparks` | `sparks` | — |
 | Seed a brief from saved posts | yes (hover bolt, detail bolt, bulk) | yes (detail bolt, selection-bar bolt) | yes (`seed_id` / `seed_ids`) | `brief`, `inspire`, `sparks` (`seed_ids`) | `--seed` on `brief` / `inspire` / `sparks` | — |
 | Slop gate on a generated brief | yes | yes | yes (in job result) | — | `brief` output | — |
@@ -64,9 +64,9 @@ call.
 1. **Android lacks CSV import** (web/API/MCP/CLI all have it). It also has
    no tag editing, no note attach, and no `DESIGN.md` export (the HTML export
    went in with 0.14.0), and sparks has a reader but no HTML export.
-2. **Brief gallery delete is API-only.** The route (`POST /api/inspire/delete`)
-   exists and the app drives it; web has no gallery multi-select and neither MCP
-   nor the CLI names the verb.
+2. **Brief gallery delete has no operator surface on the extension** — the
+   extension is save-only by design, so deleting briefs stays on the four
+   surfaces that own write verbs.
 3. **Groups are gone everywhere** — removed as a feature, not a gap.
 4. **Android settings are local** (`SharedPreferences`) and never reach
    `/api/settings`, so density and theme do not travel between web and phone.
