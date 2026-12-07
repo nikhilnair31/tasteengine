@@ -1104,11 +1104,23 @@ pub fn recent(conn: &Connection, limit: i64) -> Value {
             .and_then(|v| v.as_str())
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or(Value::Null);
+        let mode = result.get("mode").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let brief = result.get("brief").cloned().unwrap_or(Value::Null);
-        // only re-openable build briefs belong in the gallery
-        if brief.is_null() || result.get("mode").and_then(|v| v.as_str()) != Some("brief") {
+        let sparks = result.get("sparks").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        // build briefs and spark sheets are both re-openable; a direction job is not
+        if brief.is_null() && sparks.is_empty() {
             continue;
         }
+        if mode != "brief" && mode != "sparks" {
+            continue;
+        }
+        // a spark sheet has no title of its own, so it borrows its first spark
+        let spark_title = sparks
+            .first()
+            .and_then(|s| s.get("title"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         let refs = result.get("refs").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         let first_ref = refs.first();
         let thumb = first_ref
@@ -1139,9 +1151,18 @@ pub fn recent(conn: &Connection, limit: i64) -> Value {
             "updated_at": row.get("updated_at").cloned().unwrap_or(json!("")),
             "mode": params.get("mode").cloned().unwrap_or(json!("brief")),
             "about": params.get("about").cloned().unwrap_or(json!("")),
-            "title": brief.get("title").cloned().unwrap_or(json!("")),
-            "kind": brief.get("kind").cloned().unwrap_or(json!("")),
-            "one_liner": brief.get("one_liner").cloned().unwrap_or(json!("")),
+            "title": brief
+                .get("title")
+                .cloned()
+                .unwrap_or_else(|| json!(spark_title)),
+            "kind": brief
+                .get("kind")
+                .cloned()
+                .unwrap_or_else(|| json!(if mode == "sparks" { "sparks" } else { "" })),
+            "one_liner": brief
+                .get("one_liner")
+                .cloned()
+                .unwrap_or_else(|| json!(if mode == "sparks" { format!("{} ideas", sparks.len()) } else { String::new() })),
             "thumb": thumb,
             "aspect": aspect,
             "slop": result.get("slop").cloned().unwrap_or(Value::Null),
@@ -1872,6 +1893,21 @@ fn run_brief_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<Va
 
 /// Trim one model line down to a bounded, whitespace-collapsed string. An empty
 /// result means the model filled the field with nothing usable.
+/// Read the first present key. Models drift to `name`/`line` often enough that a
+/// strict key check drops an otherwise usable sheet.
+fn spark_field(row: &Value, keys: &[&str]) -> String {
+    for key in keys {
+        if let Some(v) = row.get(key) {
+            if let Some(s) = v.as_str() {
+                if !s.trim().is_empty() {
+                    return s.to_string();
+                }
+            }
+        }
+    }
+    String::new()
+}
+
 fn spark_line(raw: Option<&Value>, max: usize) -> String {
     let text = raw.and_then(|v| v.as_str()).unwrap_or("");
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -1891,8 +1927,11 @@ fn normalize_sparks(raw: &Value, ref_count: usize, want: i64) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     for row in rows {
-        let title = spark_line(row.get("title"), 64);
-        let one_liner = spark_line(row.get("one_liner"), 160);
+        let title = spark_line(Some(&json!(spark_field(&row, &["title", "name", "idea"]))), 64);
+        let one_liner = spark_line(
+            Some(&json!(spark_field(&row, &["one_liner", "line", "summary", "what"]))),
+            160,
+        );
         if title.is_empty() || one_liner.is_empty() {
             continue;
         }
@@ -1912,7 +1951,10 @@ fn normalize_sparks(raw: &Value, ref_count: usize, want: i64) -> Vec<Value> {
         out.push(json!({
             "title": title,
             "one_liner": one_liner,
-            "why_now": spark_line(row.get("why_now"), 140),
+            "why_now": spark_line(
+                Some(&json!(spark_field(&row, &["why_now", "why", "why_it_fits"]))),
+                140,
+            ),
             "refs": refs,
         }));
         if out.len() as i64 >= want {
@@ -1956,8 +1998,10 @@ fn run_sparks_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<V
     let raw = parse_direction(&chat_content(&vision)?)?;
     let sparks = normalize_sparks(&raw, pairs.len(), want);
     if sparks.len() < SPARKS_MIN as usize {
+        // A bare count is undebuggable: say what the model actually sent, trimmed.
+        let excerpt: String = raw.to_string().chars().take(240).collect();
         return Err(format!(
-            "the model returned {} usable sparks (schema needs at least {SPARKS_MIN})",
+            "the model returned {} usable sparks (schema needs at least {SPARKS_MIN}); raw: {excerpt}",
             sparks.len()
         ));
     }
@@ -2609,6 +2653,94 @@ fn attach_render(conn: &Connection, preview_job_id: &str, preview_result: &Value
 }
 
 /// inspire.preview_start
+/// The render direction for a finished job, built in ONE place so the website,
+/// the app, MCP and the CLI all render the same thing for the same job. A
+/// direction job already carries `direction`; a brief is folded into one from
+/// its title, palette, themes and parts. Sparks have no single build, so they
+/// return an empty direction and the caller says so.
+pub fn direction_for_job(conn: &Connection, job_id: &str) -> Value {
+    let st = status(conn, job_id);
+    let result = st.get("result").cloned().unwrap_or(Value::Null);
+    if let Some(d) = result.get("direction") {
+        if d.as_object().map(|o| !o.is_empty()).unwrap_or(false) {
+            return d.clone();
+        }
+    }
+    let Some(b) = result.get("brief") else {
+        return json!({});
+    };
+    let text = |key: &str| b.get(key).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let shape = b
+        .get("build")
+        .and_then(|v| v.get("shape"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let parts = b
+        .get("build")
+        .and_then(|v| v.get("parts"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let themes = b.get("themes").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let facets: Vec<Value> = parts
+        .iter()
+        .map(|p| {
+            json!({
+                "name": p.get("name").and_then(|v| v.as_str()).unwrap_or(""),
+                "what": p.get("what").and_then(|v| v.as_str()).unwrap_or(""),
+            })
+        })
+        .collect();
+    let tags: Vec<Value> = themes
+        .iter()
+        .filter_map(|t| t.get("name").and_then(|v| v.as_str()))
+        .map(|t| json!(t))
+        .collect();
+    let summary: Vec<String> = [text("one_liner"), shape.clone()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect();
+    json!({
+        "title": text("title"),
+        "summary": summary.join(" — "),
+        "palette": b.get("palette").cloned().unwrap_or(json!([])),
+        "materials": {
+            "name": themes
+                .first()
+                .and_then(|t| t.get("name"))
+                .and_then(|v| v.as_str())
+                .unwrap_or_else(|| b.get("kind").and_then(|v| v.as_str()).unwrap_or("build")),
+            "concept": shape,
+            "facets": facets,
+        },
+        "tags": tags,
+    })
+}
+
+/// What to render by default for a job: the brief's own name plus its one-liner.
+pub fn subject_for_job(conn: &Connection, job_id: &str) -> String {
+    let st = status(conn, job_id);
+    let b = st.get("result").and_then(|r| r.get("brief"));
+    let pick = |key: &str| {
+        b.and_then(|b| b.get(key))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+    let bits: Vec<String> = [pick("title"), pick("one_liner")]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect();
+    if bits.is_empty() {
+        "this build".to_string()
+    } else {
+        bits.join(" — ")
+    }
+}
+
 pub fn preview_start(conn: &Connection, inspire_job_id: &str, direction: &Value, subject: &str) -> Result<String, String> {
     let direction = if direction.is_object() { direction.clone() } else { json!({}) };
     let subject: String = subject.trim().chars().take(600).collect();

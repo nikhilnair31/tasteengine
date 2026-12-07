@@ -1613,6 +1613,7 @@ async fn main() {
         .route("/api/fonts/pick", get(font_pick_route))
         .route("/fontfile/{id}", get(font_file_route))
         .route("/api/inspire/preview", post(inspire_preview_start_route))
+        .route("/api/inspire/{job_id}/preview", post(inspire_preview_from_job_route))
         .route("/api/inspire/preview/{job_id}", get(inspire_preview_status_route))
         .route("/api/inspire/{job_id}/export", get(inspire_export_route))
         .route("/api/inspire/{job_id}/brief.json", get(inspire_json_route))
@@ -2148,6 +2149,39 @@ async fn inspire_preview_start_route(
     with_conn(&state, |conn| match inspire::preview_start(conn, &inspire_job_id, &direction, &subject) {
         Ok(job_id) => Json(json!({"job_id": job_id})).into_response(),
         Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({"detail": e}))).into_response(),
+    })
+}
+
+/// Render samples for a finished job without the client having to invent a
+/// direction: the server folds the brief into one (same code the web uses in
+/// spirit) and defaults the subject to the brief's own name. This is the route
+/// MCP and the CLI call, so an agent renders exactly what a person would.
+async fn inspire_preview_from_job_route(
+    axum::extract::State(state): axum::extract::State<Arc<App>>,
+    axum::extract::Path(job_id): axum::extract::Path<String>,
+    body: Option<Json<Value>>,
+) -> Response {
+    let body = body.map(|Json(v)| v).unwrap_or(json!({}));
+    with_conn(&state, |conn| {
+        let direction = inspire::direction_for_job(conn, &job_id);
+        if direction.as_object().map(|o| o.is_empty()).unwrap_or(true) {
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({ "detail": "this job has no single build to render — run a brief first" })),
+            )
+                .into_response();
+        }
+        let asked = body
+            .get("subject")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let subject = if asked.is_empty() { inspire::subject_for_job(conn, &job_id) } else { asked };
+        match inspire::preview_start(conn, &job_id, &direction, &subject) {
+            Ok(preview_job) => Json(json!({ "job_id": preview_job, "subject": subject })).into_response(),
+            Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "detail": e }))).into_response(),
+        }
     })
 }
 

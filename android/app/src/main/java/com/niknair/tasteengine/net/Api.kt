@@ -233,21 +233,29 @@ object Api {
     // ---------------------------------------------------------------- inspire
 
     /** Build a brief from an ask. Empty ask = the server invents one from the vault. */
-    suspend fun inspireStart(about: String, seedIds: List<String> = emptyList()): JSONObject =
+    suspend fun inspireStart(
+        about: String,
+        seedIds: List<String> = emptyList(),
+        mode: String = "brief",
+        count: Int = 6,
+    ): JSONObject =
         withContext(Dispatchers.IO) {
             val seeds = JSONArray()
             seedIds.forEach { seeds.put(it) }
+            val fields = mutableListOf<Pair<String, Any>>(
+                "mode" to mode,
+                "project" to "mixed",
+                "platform" to "any",
+                "about" to about,
+                "seed_ids" to seeds,
+            )
+            // only a sparks run carries a count; a brief ignores it
+            if (mode == "sparks") fields.add("count" to count)
             exec(
                 buildRequest(
                     "api/inspire",
                     method = "POST",
-                    body = jsonPayload(
-                        "mode" to "brief",
-                        "project" to "mixed",
-                        "platform" to "any",
-                        "about" to about,
-                        "seed_ids" to seeds,
-                    ),
+                    body = jsonPayload(*fields.toTypedArray()),
                 )
             )
         }

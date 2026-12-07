@@ -279,6 +279,10 @@
       <form id="steer-form" autocomplete="off" onsubmit="return false">
         <label class="steer-label" for="steer-text">steer it <span id="steer-seeds" class="steer-seeds"></span></label>
         <textarea id="steer-text" rows="3" maxlength="600" placeholder="build around this post — keep …"></textarea>
+        <div class="steer-modes" id="steer-modes" role="radiogroup" aria-label="one build or a spread of ideas">
+          <button type="button" class="steer-mode" data-mode="brief" aria-pressed="true">1 build</button>
+          <button type="button" class="steer-mode" data-mode="sparks" aria-pressed="false">sparks</button>
+        </div>
         <div class="steer-row">
           <button type="button" id="steer-cancel" class="bulk-btn ghost" title="cancel" aria-label="cancel">x</button>
           <button type="submit" id="steer-fire" class="steer-fire" title="build the brief">build</button>

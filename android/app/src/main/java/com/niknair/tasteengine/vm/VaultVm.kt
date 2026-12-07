@@ -16,6 +16,8 @@ import com.niknair.tasteengine.net.Followup
 import com.niknair.tasteengine.net.FrameVaultHit
 import com.niknair.tasteengine.net.ItemCard
 import com.niknair.tasteengine.net.Parse
+import com.niknair.tasteengine.net.Spark
+import com.niknair.tasteengine.net.SparkParse
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -472,19 +474,28 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
     var briefAbout by mutableStateOf("")
         private set
     var briefJobId by mutableStateOf<String?>(null)
+
+    /** "brief" (one build) or "sparks" (a spread of one-liners). The mode is the
+     *  owner's only extra choice; the fast path stays one brief. */
+    var inspireMode by mutableStateOf("brief")
+
+    /** A finished sparks run. Empty for a brief, so the screen can branch on it. */
+    var sparks by mutableStateOf<List<Spark>>(emptyList())
         private set
 
     /** Ask for a build brief. Empty about = the server picks an idea from the vault. */
-    fun runBrief(about: String, seedIds: List<String> = emptyList()) {
+    fun runBrief(about: String, seedIds: List<String> = emptyList(), mode: String = inspireMode) {
         if (briefLoading) return
         briefAbout = about
         briefLoading = true
         briefError = null
         brief = null
+        sparks = emptyList()
         briefJobId = null
+        inspireMode = if (mode == "sparks") "sparks" else "brief"
         viewModelScope.launch {
             try {
-                val started = Api.inspireStart(about, seedIds)
+                val started = Api.inspireStart(about, seedIds, mode = inspireMode)
                 val jobId = started.optString("job_id")
                 if (jobId.isEmpty()) throw IllegalStateException("no job id")
                 briefJobId = jobId
@@ -495,8 +506,14 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                     val job = Api.inspireStatus(jobId)
                     when (job.optString("state")) {
                         "done" -> {
-                            brief = BriefParse.fromJob(job)
-                            if (brief == null) briefError = "the server returned no brief"
+                            if (inspireMode == "sparks") {
+                                val rows = SparkParse.fromJob(job)
+                                sparks = rows
+                                if (rows.isEmpty()) briefError = "the server returned no sparks"
+                            } else {
+                                brief = BriefParse.fromJob(job)
+                                if (brief == null) briefError = "the server returned no brief"
+                            }
                             break
                         }
                         "error" -> {
@@ -578,12 +595,23 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
             try {
                 val job = Api.inspireStatus(jobId)
                 if (job.optString("state") != "done") throw IllegalStateException("that brief is not ready")
-                val b = BriefParse.fromJob(job)
-                if (b == null) throw IllegalStateException("this run is too old to reopen as a build brief")
                 val about = job.optJSONObject("result")?.optString("about") ?: ""
-                briefAbout = about
-                briefJobId = jobId
-                brief = b
+                val rows = SparkParse.fromJob(job)
+                if (rows.isNotEmpty()) {
+                    briefAbout = about
+                    briefJobId = jobId
+                    inspireMode = "sparks"
+                    sparks = rows
+                    brief = null
+                } else {
+                    val b = BriefParse.fromJob(job)
+                        ?: throw IllegalStateException("this run is too old to reopen as a build brief")
+                    briefAbout = about
+                    briefJobId = jobId
+                    inspireMode = "brief"
+                    sparks = emptyList()
+                    brief = b
+                }
             } catch (e: Exception) {
                 briefError = e.message ?: "could not open that brief"
             } finally {

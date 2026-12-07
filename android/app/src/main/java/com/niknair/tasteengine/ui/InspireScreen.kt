@@ -70,6 +70,7 @@ import com.niknair.tasteengine.AppFont
 import com.niknair.tasteengine.net.Api
 import com.niknair.tasteengine.net.Brief
 import com.niknair.tasteengine.net.BriefLogo
+import com.niknair.tasteengine.net.Spark
 import com.niknair.tasteengine.vm.VaultVm
 import com.niknair.tasteengine.vm.RecentBrief
 import kotlinx.coroutines.launch
@@ -139,6 +140,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         BriefBody(
             vm = vm,
             brief = brief,
+            sparks = vm.sparks,
             about = vm.briefAbout,
             loading = brief == null && vm.briefLoading,
             error = vm.briefError,
@@ -252,6 +254,20 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     }
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            SectionLabel("mode")
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Chip("1 build", active = vm.inspireMode == "brief", count = null) {
+                    vm.inspireMode = "brief"
+                }
+                Chip("sparks", active = vm.inspireMode == "sparks", count = null) {
+                    vm.inspireMode = "sparks"
+                }
+            }
             if (kinds.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 SectionLabel("kind")
@@ -301,6 +317,7 @@ private fun shareHtml(context: Context, jobId: String, title: String, html: Stri
 private fun BriefBody(
     vm: VaultVm,
     brief: Brief?,
+    sparks: List<Spark>,
     about: String,
     loading: Boolean,
     error: String?,
@@ -319,6 +336,12 @@ private fun BriefBody(
             error + "\n\ntap back to return to the list",
             modifier = modifier.fillMaxSize(),
         )
+        brief == null && !loading && sparks.isNotEmpty() -> SparkList(
+            sparks = sparks,
+            about = about,
+            openDetail = openDetail,
+            modifier = modifier.fillMaxSize(),
+        )
         brief == null && !loading -> InspireGallery(
             vm = vm,
             recent = recent,
@@ -329,7 +352,7 @@ private fun BriefBody(
         )
         brief == null -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             PulseText(
-                if (about.isBlank()) "picking from your vault…" else "mixing references for “$about”…",
+                if (about.isBlank()) "picking from your vault…" else "pulling references for “$about”…",
                 t.accentStrong,
             )
         }
@@ -680,6 +703,76 @@ private fun InspireGallery(
         }
     }
 
+
+/** Sparks: a scan sheet. Name, one line, why it fits, and how many saved posts
+ *  it came from. Tap a row to open its first reference. */
+@Composable
+private fun SparkList(
+    sparks: List<Spark>,
+    about: String,
+    openDetail: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val t = LocalTaste.current
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+    ) {
+        item {
+            Text(
+                about.ifBlank { "sparks" },
+                color = t.text,
+                fontSize = 20.sp,
+                fontFamily = AppFont,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            Text(
+                "${sparks.size} ideas",
+                color = t.muted,
+                fontSize = 11.sp,
+                fontFamily = AppFont,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+        }
+        items(sparks.size) { i ->
+            val spark = sparks[i]
+            val firstRef = spark.refIds.firstOrNull()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = firstRef != null) { firstRef?.let(openDetail) }
+                    .background(t.surface2)
+                    .border(1.dp, t.lineSoft, RoundedCornerShape(0.dp))
+                    .padding(10.dp),
+            ) {
+                    Text(
+                        "${i + 1}. ${spark.title}",
+                        color = t.accentStrong,
+                        fontSize = 14.sp,
+                        fontFamily = AppFont,
+                    )
+                    if (spark.oneLiner.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(spark.oneLiner, color = t.text, fontSize = 13.sp, fontFamily = AppFont)
+                    }
+                    if (spark.whyNow.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(spark.whyNow, color = t.muted, fontSize = 11.sp, fontFamily = AppFont)
+                    }
+                    if (spark.refIds.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "${spark.refIds.size} saved post${if (spark.refIds.size == 1) "" else "s"}",
+                            color = t.muted,
+                            fontSize = 11.sp,
+                            fontFamily = AppFont,
+                        )
+                    }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
 
 @Composable
 private fun BriefTitle(text: String) {

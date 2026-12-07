@@ -60,7 +60,9 @@ fn tool_defs() -> Value {
             {"name": "cleanup_delete", "description": "Delete a selection from cleanup: moves the given item ids to trash, keeping group leaders. Max 200 ids.", "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "string"}}}, "required": ["ids"]}},
             {"name": "slop_score", "description": "Score a page's markup for AI-made design tells. Returns 0-100 (lower is better), a band, and every fired rule by name.", "inputSchema": {"type": "object", "properties": {"html": {"type": "string"}}, "required": ["html"]}},
             {"name": "sparks", "description": "SPARKS from the saved taste vault: 6-10 one-line build ideas off the same references, each with a name, one line of what to make, one line of why it fits, and its ref ids. No palette, no fonts, no steps — a scan sheet. Use this when the user wants a spread of ideas instead of one build. Pass seed_ids to anchor the spread on saved posts. Default returns {job_id} — poll brief_status (the job id works there and in export_brief).", "inputSchema": {"type": "object", "properties": {"about": {"type": "string", "default": ""}, "seed_ids": {"type": "array", "items": {"type": "string"}}, "count": {"type": "integer", "default": 8}, "wait_seconds": {"type": "integer", "default": 0}}}},
-            {"name": "export_brief", "description": "Return one finished job as a JSON artifact: {job_id, state, updated_at, mode, result}. Works for brief, sparks and direction jobs. This is the machine-readable export — no HTML, no markdown.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}}, "required": ["job_id"]}},
+            {"name": "export_brief", "description": "Export one finished job. format=json (default) returns the machine-readable artifact {job_id, state, updated_at, mode, result}; format=md returns the markdown brief; format=html returns the self-contained export page as text. Works for brief, sparks and direction jobs.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}, "format": {"type": "string", "enum": ["json", "md", "html"], "default": "json"}}, "required": ["job_id"]}},
+            {"name": "preview", "description": "Render the preview samples (2 images) of a finished brief or direction job. The server folds the job's own brief into a render direction, so no direction JSON is needed; pass subject only to override what is in frame. Default returns {job_id} — poll preview_status, whose result.images lists the rendered files.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}, "subject": {"type": "string", "default": ""}, "wait_seconds": {"type": "integer", "default": 0}}, "required": ["job_id"]}},
+            {"name": "preview_status", "description": "Check a render job. On done, result.images lists the rendered image files with their URLs.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}, "wait_seconds": {"type": "integer", "default": 0}}, "required": ["job_id"]}},
             {"name": "delete_items", "description": "Bulk delete: move up to 200 saved items to trash in one call. Recoverable — trashed items can be restored with trash_restore.", "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "string"}}}, "required": ["ids"]}},
             {"name": "get_settings", "description": "Read the vault's per-user UI settings (grid size, theme, panel state and the rest).", "inputSchema": {"type": "object", "properties": {}}},
             {"name": "set_settings", "description": "Replace the vault's per-user UI settings with the given object. Pass the whole object: this is a replace, not a merge.", "inputSchema": {"type": "object", "properties": {"settings": {"type": "object"}}, "required": ["settings"]}},
@@ -135,6 +137,28 @@ fn await_job(conn: &Connection, job_id: &str, wait_seconds: i64, status_tool: &s
                 "hint": format!("poll {status_tool}(job_id)"),
             }));
         }
+    }
+}
+
+/// Block on a render job when the caller asked for it. Same contract as a job
+/// tool: 30s floor so a caller cannot spin, and a hint instead of a hang.
+fn await_preview(conn: &Connection, job_id: &str, wait_seconds: i64) -> Value {
+    let deadline =
+        std::time::Instant::now() + std::time::Duration::from_secs(wait_seconds.clamp(30, 480) as u64);
+    loop {
+        let st = inspire::preview_status(conn, job_id);
+        let state = st.get("state").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if ["done", "error", "missing"].contains(&state.as_str()) {
+            return tool_text(&st);
+        }
+        if std::time::Instant::now() >= deadline {
+            return tool_text(&json!({
+                "job_id": job_id,
+                "state": "working",
+                "hint": "poll preview_status(job_id)",
+            }));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
     }
 }
 
@@ -418,6 +442,27 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
         }
         "export_brief" => {
             let job_id = astr("job_id");
+            let format = {
+                let f = astr("format").to_lowercase();
+                if f.is_empty() { "json".to_string() } else { f }
+            };
+            if format == "html" {
+                return match crate::inspire_export::build_export_html(&conn, &job_id) {
+                    Ok((_name, html)) => tool_text_plain(&html),
+                    Err(e) => tool_error(&format!("html export failed: {e}")),
+                };
+            }
+            if format == "md" {
+                let md = if inspire::status(&conn, &job_id).get("result").and_then(|r| r.get("mode")).and_then(|v| v.as_str()) == Some("direction") {
+                    inspire::design_markdown(&conn, &job_id)
+                } else {
+                    inspire::brief_markdown(&conn, &job_id)
+                };
+                return match md {
+                    Ok(text) => tool_text_plain(&text),
+                    Err(e) => tool_error(&format!("markdown export failed: {e}")),
+                };
+            }
             let st = inspire::status(&conn, &job_id);
             if st.get("result").is_none() {
                 tool_error(&format!("no finished result for {job_id}"))
@@ -434,6 +479,44 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
                     "mode": mode,
                     "result": st.get("result").cloned().unwrap_or(Value::Null),
                 }))
+            }
+        }
+        "preview" => {
+            let job_id = astr("job_id");
+            let direction = inspire::direction_for_job(&conn, &job_id);
+            if direction.as_object().map(|o| o.is_empty()).unwrap_or(true) {
+                return tool_error(&format!("{job_id} has no single build to render — run a brief first"));
+            }
+            let asked = astr("subject");
+            let subject = if asked.trim().is_empty() {
+                inspire::subject_for_job(&conn, &job_id)
+            } else {
+                asked.trim().to_string()
+            };
+            match inspire::preview_start(&conn, &job_id, &direction, &subject) {
+                Ok(preview_job) => {
+                    let wait = arg("wait_seconds").as_i64().unwrap_or(0);
+                    if wait <= 0 {
+                        tool_text(&json!({
+                            "job_id": preview_job,
+                            "subject": subject,
+                            "state": "queued",
+                            "hint": "poll preview_status(job_id)",
+                        }))
+                    } else {
+                        await_preview(&conn, &preview_job, wait)
+                    }
+                }
+                Err(e) => tool_error(&e),
+            }
+        }
+        "preview_status" => {
+            let job_id = astr("job_id");
+            let wait = arg("wait_seconds").as_i64().unwrap_or(0);
+            if wait <= 0 {
+                tool_text(&inspire::preview_status(&conn, &job_id))
+            } else {
+                await_preview(&conn, &job_id, wait)
             }
         }
         "delete_items" => {

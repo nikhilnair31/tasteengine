@@ -17,10 +17,10 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | Backend: REST API, pipeline, CLIP search, MCP | `backend/` | one Docker container (`make image && make up`) |
 | Website | `web/` | served by the backend, no build step |
 | REST API | `backend/src/main.rs` | `http://localhost:8770/api/*`, documented in `docs/api.md` |
-| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 32 tools, documented in `docs/mcp.md` |
+| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 34 tools, documented in `docs/mcp.md` |
 | Browser extensions | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
 | Android app | `android/` | release APK from `./gradlew :app:assembleRelease` (sign with your own keystore) |
-| CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `rm`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `sparks`, `export`, `settings`, `slop`, `import`, `sources`, `gates`, `origin`, `token` |
+| CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `rm`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `sparks`, `preview`, `export`, `settings`, `slop`, `import`, `sources`, `gates`, `origin`, `token` |
 | Slop score | `backend/src/slop/` | `POST /api/slop` with raw HTML |
 
 Every piece talks to the one backend with HTTP Basic (`TV_USER` / `TV_PASS`) or a
@@ -162,7 +162,7 @@ The app is a client: grid, detail, and a share target, so any app's share sheet
 can save into the vault. Selection bars are icon-only with the same hairline as
 the buttons beside them: posts carry a bolt (build from the selection) and a
 trash, follow-ups carry done and dismiss, and the inspire gallery carries a
-trash for the long-pressed briefs. Current build: 0.14.1 (versionCode 74). There is no desktop app and no screen capture in this
+trash for the long-pressed briefs. Current build: 0.15.0 (versionCode 75). There is no desktop app and no screen capture in this
 repo. Capture happens only where you point it: the extension, the share sheet,
 the CLI, or an agent over MCP.
 
@@ -176,6 +176,7 @@ te search "moody industrial" --limit 10
 te ls --kind image --source pinterest
 te brief "a handheld synth" --seed <item_id>   # one concrete build, seeded
 te sparks --count 6                            # six one-line ideas instead
+te preview <job_id>                            # render 3 samples from that brief
 te export <job_id> --json                      # the machine-readable artifact
 te settings gridSize=6                         # merge, not replace
 te sources pause x                             # stop pulling one source
@@ -212,7 +213,7 @@ never shows a blank page or the wall underneath it.
 
 Inspire briefs are inspiration, not a spec: pick a build kind with one click,
 read themes / palette / five real typefaces from the local font engine, and press
-`renders` to generate three samples from the brief itself — no prompt to type.
+`renders` to generate two samples from the brief itself — no prompt to type.
 Website and app briefs also get a logo mark from the Logo Modernism archive with
 a one-line reason it fits.
 
@@ -281,25 +282,27 @@ Android has no note attach, tag editing or CSV import. Operator tooling (source
 gates, tokens, slop scoring, imports, duplicate and cluster recompute) lives in
 the CLI, the REST API and MCP only, on every platform.
 
-### Brief quality and seeding (planned)
+### Brief quality and seeding (shipped, Dec 6 2026)
 
-What the next pass changes, in order:
+Five deterministic gates run on every brief before it reaches a client. No second
+model call, one corrective retry each:
 
-1. **Seeds become evidence.** Today a seed id biases embedding sampling and names
-   the seed in the goal line, but the seed's own text, explainer and palette are
-   not handed to the model as a labelled reference. They will be, so "build from
-   this post" means the post.
-2. **A kind contract.** Briefs are validated server-side against the kind that
-   was picked: an electronics brief must carry a bill of materials, a power
-   budget and a pin table, and must not carry a type system; a game brief must
-   carry a core loop, mechanics with input/feedback/fail states, a premise and a
-   scope ceiling. One corrective retry on violation.
-3. **A stricter slop gate.** `score_brief` already scores the rendered brief and
-   retries once above 31, but the per-line rule is not enforced: every theme,
-   part and step should have to carry a number, a name or a ref id, and
-   adjective-only lines should fail.
+1. **Seeds are evidence.** A seeded run hands the model the seed's own text,
+   explainer and palette as a labelled reference, above the numbered vault refs,
+   and keeps the rotating lens so consecutive seeds cannot collapse onto the same
+   face value.
+2. **A kind contract.** The returned JSON is validated against the kind that was
+   picked: an electronics brief must carry a bill of materials, a power budget and
+   a pin table and must not carry a type system; a game brief must carry a core
+   loop, mechanics with input/feedback/fail states, a premise and a scope ceiling.
+   A violation gets one corrective retry, then fails loudly.
+3. **A per-line slop rule.** Every theme, part and step must carry a number, a
+   name or a ref id; adjective-only lines and ungrounded sections fire named rules
+   (`adjective-only`, `ungrounded`) and count against the slop score.
 4. **Recency dedupe.** The last ten brief titles and theme words are injected as
    "do not repeat", with one retry when overlap passes 40%.
+5. **Slop gate.** A brief scoring 31 or worse gets one rewrite pass and the
+   lower-scoring version wins.
 
 ### Sparks (shipped, Dec 6 2026)
 
@@ -310,8 +313,11 @@ a spark with no name or no line is dropped, duplicate names collapse, and a ref
 id that is not one of the job's references is dropped rather than rendered as a
 dead chip. Clients stay dumb — whatever comes back is already valid.
 
-Same task, three doorways: `sparks` MCP tool, `te sparks "an idea" --count 6`,
-and the REST mode. `count` is clamped 3–10 on both sides.
+Same task, five doorways: the steer sheet on the website (`1 build` / `sparks`,
+press and hold a card's bolt), the inspire sheet on Android (mode chips), the
+`sparks` MCP tool, `te sparks "an idea" --count 6`, and the REST mode. `count` is
+clamped 3–10 on both sides. A sparks sheet reopens from the Inspire gallery on
+both clients, and its refs open the saved post they came from.
 
 ### Operator parity (shipped, Dec 6 2026)
 
@@ -358,9 +364,9 @@ markdown and the self-contained page.
   fires at once. The tray clears on fire and the wall's scroll position is
   restored when you return.
 
-Still open: seeds are not yet handed to the model as labelled evidence, the kind
-contract and the slop gate are not enforced on briefs, and `sparks` mode does not
-exist. Those are backend jobs and are listed in `docs/feature-parity.md`.
+All four brief jobs shipped: seeds are labelled evidence, the kind contract and
+the per-line slop gate are enforced with one corrective retry, recency dedupe is in,
+and `sparks` mode exists on every surface.
 
 ### What the next pass does
 
@@ -522,10 +528,11 @@ port, so one URL serves the app and the agent:
 }
 ```
 
-32 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
+34 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
 `get_vault_images`, `get_item`, `similar_items`, `vault_meta`, `list_followups`,
 `inspire_styles`, `import_bookmarks`, `get_settings`, `export_brief`. Jobs:
-`inspire`, `inspire_status`, `brief`, `brief_status`, `sparks`, `explain_item`.
+`inspire`, `inspire_status`, `brief`, `brief_status`, `sparks`, `preview`,
+`preview_status`, `explain_item`.
 Write: `save_url`, `save_text`, `delete_item`, `delete_items`,
 `set_followup_status`, `attach_note`, `set_tags`, `trash_restore`,
 `trash_destroy`, `cleanup_delete`, `set_settings`, `pause_source`,

@@ -1,6 +1,6 @@
 # MCP server — `/mcp` on :8770
 
-Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 32 tools.
+Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 34 tools.
 Registered in Hermes as `taste-engine` (`hermes mcp test taste-engine`).
 
 **Rule: MCP tools and REST routes share one code path.** `search_vault` calls
@@ -34,6 +34,8 @@ re-implement search or similar inside `mcp.rs`.
 | `slop_score` | score arbitrary markup for AI-made design tells, 0–100, fired rules named |
 | `brief` / `brief_status` | BUILD BRIEF: one concrete thing to make (any kind), with themes, palette, type, parts, steps, a steal list, and a ready `build_prompt`. Empty `about` = the server invents an idea. Takes `seed_ids` |
 | `sparks` | SPARKS: 3–10 (default 8) one-line build ideas off the same references — `{title, one_liner, why_now, refs}` each, no palette, no fonts, no steps. Takes `seed_ids` and `count` |
+| `preview` | Render 3 sample images for a finished brief or direction job. The server folds the job's own brief into the render direction, so no direction JSON is needed; `subject` only overrides what is in frame. Takes `wait_seconds` |
+| `preview_status` | Poll a render job. On done, `result.images` lists the rendered files. Takes `wait_seconds` |
 | `inspire` / `inspire_status` / `inspire_styles` | design-direction jobs (palette + typography + one material system, optional renders) and the style index. `inspire` takes `seed_ids` |
 | `export_brief` | one finished job as a JSON artifact: `{job_id, state, updated_at, mode, result}` |
 | `get_settings` / `set_settings` | read or replace the per-user UI settings |
@@ -84,7 +86,7 @@ Tool schemas are hand-written JSON in `backend/src/mcp.rs`. Every
 "Connecting…" forever.
 
 After any `mcp.rs` edit: rebuild, restart the container, then
-`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 32`.
+`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 34`.
 
 ## Transport notes
 

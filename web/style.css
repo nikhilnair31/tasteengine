@@ -2362,6 +2362,15 @@ a.fu-title:hover { color: var(--accent-strong); }
   border: 1px solid var(--line); border-radius: 0;
 }
 #steer-text:focus { outline: none; border-color: var(--accent-dim); }
+.steer-modes { display: flex; gap: 0; margin-top: 10px; }
+.steer-mode {
+  height: 30px; padding: 0 12px;
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--line-strong); border-radius: 0;
+  font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; cursor: pointer;
+}
+.steer-mode + .steer-mode { margin-left: -1px; }
+.steer-mode[aria-pressed="true"] { background: var(--text); color: var(--accent); border-color: var(--text); }
 .steer-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .steer-fire {
   height: 38px; padding: 0 16px;

@@ -4212,7 +4212,7 @@ const STEER_HOLD_MS = 550;
 let steerHoldTimer = 0;
 let steerHoldFired = false;
 let steerHoldTarget = null;
-let steerCtx = { seedId: "", seedIds: [], title: "" };
+let steerCtx = { seedId: "", seedIds: [], title: "", mode: "brief" };
 
 function steerHoldSwallowed(btn) {
   if (steerHoldTarget !== btn || !steerHoldFired) return false;
@@ -4241,7 +4241,8 @@ function openSteerSheet(seedId, seedIds, title) {
   const sheet = $("steer-sheet");
   const text = $("steer-text");
   if (!sheet || !text) return;
-  steerCtx = { seedId: seedId || "", seedIds: Array.isArray(seedIds) ? seedIds : [], title: title || "" };
+  steerCtx = { seedId: seedId || "", seedIds: Array.isArray(seedIds) ? seedIds : [], title: title || "", mode: "brief" };
+  paintSteerMode();
   const n = steerCtx.seedIds.length || (steerCtx.seedId ? 1 : 0);
   const seeds = $("steer-seeds");
   if (seeds) seeds.textContent = n > 1 ? `${n} posts` : n === 1 ? "1 post" : "";
@@ -4266,25 +4267,48 @@ function openSteerSheet(seedId, seedIds, title) {
 
 function closeSteerSheet() {
   $("steer-sheet")?.classList.add("hidden");
-  steerCtx = { seedId: "", seedIds: [], title: "" };
+  steerCtx = { seedId: "", seedIds: [], title: "", mode: "brief" };
+}
+
+/* One build or a spread of ideas. The mode lives in the opt-in steer sheet, so
+   the fast path (a plain bolt click) stays exactly what it was: one build. */
+function paintSteerMode() {
+  const row = $("steer-modes");
+  if (row) {
+    row.querySelectorAll(".steer-mode").forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.dataset.mode === steerCtx.mode ? "true" : "false");
+    });
+  }
+  const fire = $("steer-fire");
+  if (fire) {
+    const label = steerCtx.mode === "sparks" ? "sparks" : "build";
+    fire.textContent = label;
+    fire.title = steerCtx.mode === "sparks" ? "a spread of one-line ideas" : "build the brief";
+  }
 }
 
 function fireSteerSheet() {
   const text = $("steer-text");
   const about = (text && text.value || "").trim();
-  const { seedId, seedIds } = steerCtx;
+  const { seedId, seedIds, mode } = steerCtx;
   closeSteerSheet();
   $("sort-menu").classList.add("hidden");
   $("filters").classList.add("collapsed");
   closeCleanupView();
   openInspireView();
   clearBulkSelection();
-  runInspire(about, seedId, seedIds);
+  runInspire(about, seedId, seedIds, mode);
 }
 
 $("steer-form")?.addEventListener("submit", (e) => {
   e.preventDefault();
   fireSteerSheet();
+});
+$("steer-modes")?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".steer-mode");
+  if (!btn) return;
+  steerCtx.mode = btn.dataset.mode === "sparks" ? "sparks" : "brief";
+  paintSteerMode();
 });
 $("steer-cancel")?.addEventListener("click", closeSteerSheet);
 $("steer-text")?.addEventListener("keydown", (e) => {
@@ -5069,7 +5093,8 @@ window.addEventListener("popstate", () => {
 });
 $("cmd-inspire").addEventListener("click", inspireTab);
 
-function runInspire(about, seedId = "", seedIds = []) {
+function runInspire(about, seedId = "", seedIds = [], mode = "brief") {
+  const sparks = mode === "sparks";
   resetInspireControls();
   resetInspirePreview();
   const askBox = $("brief-q");
@@ -5081,10 +5106,11 @@ function runInspire(about, seedId = "", seedIds = []) {
     ? `using ${nSeeds} posts as visual seeds…`
     : seedId
       ? "using this post as the visual seed…"
-      : about ? "building a brief for: " + about : "picking an idea from the vault…";
+      : about ? `finding ${sparks ? "sparks" : "a brief"} for: ` + about : `picking ${sparks ? "ideas" : "an idea"} from the vault…`;
   $("inspire-results").classList.add("hidden");
   setInspireGalleryVisible(false);
-  const body = { mode: "brief", project: "mixed", platform: "any", about, seed_id: seedId, seed_ids: seedIds };
+  const body = { mode: sparks ? "sparks" : "brief", project: "mixed", platform: "any", about, seed_id: seedId, seed_ids: seedIds };
+  if (sparks) body.count = 6;
   api("/api/inspire", { method: "POST", body })
     .then((started) => watchInspireJob(started.job_id, status))
     .catch((err) => {
@@ -5095,7 +5121,7 @@ function runInspire(about, seedId = "", seedIds = []) {
 }
 
 async function watchInspireJob(jobId, status) {
-  const phase = { queued: "sampling your vault…", working: "writing the brief…" };
+  const phase = { queued: "sampling your vault…", working: "writing it…" };
   while (true) {
     await new Promise((resolve) => setTimeout(resolve, 1300));
     let job;
@@ -5122,6 +5148,11 @@ async function watchInspireJob(jobId, status) {
       const result = job.result || {};
       if (result.mode === "brief") {
         renderBrief(result, jobId);
+        if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
+        return;
+      }
+      if (result.mode === "sparks") {
+        renderSparks(result, jobId);
         if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
         return;
       }
@@ -5430,6 +5461,8 @@ async function openInspireJob(jobId) {
     const result = job.result;
     if (result.mode === "brief") {
       renderBrief(result, jobId);
+    } else if (result.mode === "sparks") {
+      renderSparks(result, jobId);
     } else {
       renderInspireResult(result);
       renderInspirePreviewComposer(result, jobId);
@@ -5663,6 +5696,52 @@ async function bakeBriefFonts(host) {
       }
     } catch (_) {}
   }));
+}
+
+/* Sparks: a scan sheet, not a brief. Same reference wall, none of the sections a
+   single build needs (no palette, no fonts, no steps). Server already dropped
+   malformed rows, so this only lays out what survived. */
+function renderSparks(result, jobId) {
+  setInspireGalleryVisible(false);
+  const host = $("inspire-results");
+  if (!host) return;
+  const rows = Array.isArray(result.sparks) ? result.sparks : [];
+  const refs = Array.isArray(result.refs) ? result.refs : [];
+  const about = (result.about || "").trim();
+  const heading = about || "sparks";
+  const chip = `<span class="brief-chip">sparks · ${rows.length}</span>`;
+  const listHtml = rows.length
+    ? `<ol class="brief-steps spark-list">${rows.map((s) => {
+        const title = String(s.title || "").trim();
+        const line = String(s.one_liner || "").trim();
+        const why = String(s.why_now || "").trim();
+        const chips = Array.isArray(s.refs) && s.refs.length ? `<div class="inspire-facet-refs">${inspRefChips(s.refs, refs)}</div>` : "";
+        return `<li><strong>${esc(title)}</strong>${line ? ` ${esc(line)}` : ""}${why ? `<em>${esc(why)}</em>` : ""}${chips}</li>`;
+      }).join("")}</ol>`
+    : `<p class="inspire-refs-note">no sparks survived the schema — run it again.</p>`;
+  const refsHtml = refs.length
+    ? '<div class="inspire-refs">' + refs.map((c, i) => '<div class="brief-ref"><span class="brief-ref-id">' + esc(c.ref || ("r" + i)) + "</span>" + similarCardHtml(c, i) + "</div>").join("") + '</div><p class="inspire-refs-note">click any card to open it.</p>'
+    : "";
+  host.innerHTML = `
+  <div class="inspire-output">
+    <div class="inspire-head"><h3>${esc(heading)}</h3></div>
+    <div class="brief-chips">${chip}</div>
+    ${briefSection("sparks", listHtml)}
+    ${briefSection("from your vault", refsHtml, false)}
+  </div>`;
+  host.classList.remove("hidden");
+  bindBriefSections(host);
+  const copyBtn = $("inspire-copy");
+  if (copyBtn) copyBtn.classList.add("hidden");
+  const exportBtn = $("inspire-export");
+  if (exportBtn) exportBtn.classList.add("hidden");
+  host.querySelectorAll(".inspire-ref-chip").forEach((c) => c.addEventListener("click", () => {
+    const id = c.dataset.refId;
+    if (id) openDetail(id);
+  }));
+  bindSimilarCards(host);
+  hydrateSimilarMedia(host, refs, null);
+  if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
 }
 
 function renderInspireResult(result) {

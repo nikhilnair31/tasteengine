@@ -126,7 +126,7 @@ fn main() {
     }
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("usage: te <ls|search|save|detail|delete|rm|explain|refresh|note|tags|followup|trash|cleanup|inspire|brief|sparks|export|settings|slop|import|sources|gates|origin|token> [args]");
+        eprintln!("usage: te <ls|search|save|detail|delete|rm|explain|refresh|note|tags|followup|trash|cleanup|inspire|brief|sparks|preview|export|settings|slop|import|sources|gates|origin|token> [args]");
         exit(2);
     }
     let pos = positional(&args);
@@ -563,6 +563,58 @@ fn main() {
             if code >= 400 {
                 exit(1);
             }
+        }
+        "preview" => {
+            let job = pos.get(1).cloned().unwrap_or_default();
+            if job.is_empty() {
+                eprintln!("usage: te preview <job_id> [--subject \"...\"]");
+                exit(2);
+            }
+            // The server builds the render direction from the job's own brief, so
+            // the CLI never has to invent one the way a client would.
+            let mut body = serde_json::json!({});
+            if let Some(subject) = flag(&args, "--subject") {
+                if !subject.trim().is_empty() {
+                    body["subject"] = serde_json::json!(subject.trim());
+                }
+            }
+            let (code, out) = req("POST", &format!("/api/inspire/{job}/preview"), Some(body.to_string()));
+            if code >= 400 {
+                pretty(&out);
+                exit(1);
+            }
+            let v: serde_json::Value = serde_json::from_str(&out).unwrap_or_default();
+            let render = v.get("job_id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            eprintln!(
+                "render {render} queued for: {}",
+                v.get("subject").and_then(|x| x.as_str()).unwrap_or("")
+            );
+            for _ in 0..180 {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                let (_, st) = req("GET", &format!("/api/inspire/preview/{render}"), None);
+                let s: serde_json::Value = serde_json::from_str(&st).unwrap_or_default();
+                match s.get("state").and_then(|x| x.as_str()).unwrap_or("") {
+                    "done" => {
+                        let images = s
+                            .get("result")
+                            .and_then(|r| r.get("images"))
+                            .and_then(|i| i.as_array())
+                            .cloned()
+                            .unwrap_or_default();
+                        for img in images {
+                            println!("{}", img.as_str().unwrap_or(&img.to_string()));
+                        }
+                        return;
+                    }
+                    "error" | "missing" => {
+                        pretty(&st);
+                        exit(1);
+                    }
+                    _ => {}
+                }
+            }
+            eprintln!("timed out waiting for render {render}");
+            exit(1);
         }
         "rm" | "remove" => {
             let ids: Vec<String> = pos.get(1..).unwrap_or(&[]).to_vec();

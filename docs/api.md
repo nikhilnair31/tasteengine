@@ -67,7 +67,8 @@ the route reads it.
 | GET | `/api/inspire/{job_id}` | poll state + result. A finished job also carries `renders` — the most recent preview images stored against it, so a reopened brief still shows its samples |
 | GET | `/api/inspire/meta` | style index counts |
 | GET | `/api/inspire/recent?limit=` | finished briefs, newest first: `job_id`, `title`, `about`, `kind`, `thumb`, `slop`, `updated_at` — powers the Inspire gallery |
-| POST | `/api/inspire/preview` | start preview image generation |
+| POST | `/api/inspire/preview` | start preview image generation from a direction the client already has |
+| POST | `/api/inspire/{job_id}/preview` | start previews from a finished job: the server builds the render direction from that job's own brief and defaults `subject` to its title + one-liner. Optional body `{subject}`. Answers 422 when the job has no single build (a sparks sheet) |
 | GET | `/api/inspire/preview/{job_id}` | poll preview |
 | POST | `/api/inspire/delete` | bulk delete finished briefs. Body: `job_ids[]` (max 200). A job the worker still holds (`queued` / `working`) is skipped; its preview runs go with it. Returns `{deleted, skipped}` |
 | GET | `/api/inspire/{job_id}/export` | self-contained HTML export |

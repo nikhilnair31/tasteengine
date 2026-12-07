@@ -34,7 +34,7 @@ code on 2026-12-06, not against intentions.
 | Follow-ups: set status | yes | yes | yes | `set_followup_status` | `followup` | — |
 | Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status`, `brief`, `brief_status` | `inspire`, `brief` | — |
 | Delete briefs from the gallery | — | yes (long-press, tray delete) | yes (`POST /api/inspire/delete`) | — | — | — |
-| Sparks (many one-line ideas) | — | — | yes (`mode=sparks`) | `sparks` | `sparks` | — |
+| Sparks (many one-line ideas) | yes (steer sheet: `1 build` / `sparks`) | yes (mode chips in the inspire sheet) | yes (`mode=sparks`) | `sparks` | `sparks` | — |
 | Seed a brief from saved posts | yes (hover bolt, detail bolt, bulk) | yes (detail bolt, selection-bar bolt) | yes (`seed_id` / `seed_ids`) | `brief`, `inspire`, `sparks` (`seed_ids`) | `--seed` on `brief` / `inspire` / `sparks` | — |
 | Slop gate on a generated brief | yes | yes | yes (in job result) | — | `brief` output | — |
 | Slop score for arbitrary markup | — | — | yes (`POST /api/slop`) | `slop_score` | `slop` | — |
@@ -44,7 +44,7 @@ code on 2026-12-06, not against intentions.
 | Bulk delete (max 200) | yes (selection bar) | yes | yes (`POST /api/cleanup/delete`) | `delete_items` | `rm` | — |
 | Source gates / pause / report | — | — | yes | `pause_source`, `resume_source` | `gates`, `sources pause\|resume` | — |
 | API tokens | — | — | yes | — | `token` | — |
-| Preview image for a brief | yes | yes (`renders`) | yes (in job status) | — | — | — |
+| Preview image for a brief | yes | yes (`renders`) | yes (`POST /api/inspire/{job}/preview`, status) | `preview`, `preview_status` | `preview` (poll) | — |
 | Export brief as JSON | — | — | yes (`/brief.json`) | `export_brief` | `export` (default) | — |
 | Export brief as standalone HTML | yes | yes (share sheet) | yes | — | `export --html` | — |
 | Export `DESIGN.md` / `brief.md` | yes | — | yes | — | `export --md` | — |
@@ -63,16 +63,32 @@ call.
 
 1. **Android lacks CSV import** (web/API/MCP/CLI all have it). It also has
    no tag editing, no note attach, and no `DESIGN.md` export (the HTML export
-   went in with 0.14.0). No sparks screen either.
-2. **MCP has no preview**: an agent can generate a brief and export its JSON,
-   but cannot ask for the rendered PNG samples or the HTML page. The preview
-   route is REST-only.
+   went in with 0.14.0), and sparks has a reader but no HTML export.
+2. **Brief gallery delete is API-only.** The route (`POST /api/inspire/delete`)
+   exists and the app drives it; web has no gallery multi-select and neither MCP
+   nor the CLI names the verb.
 3. **Groups are gone everywhere** — removed as a feature, not a gap.
 4. **Android settings are local** (`SharedPreferences`) and never reach
    `/api/settings`, so density and theme do not travel between web and phone.
    (Accepted by the owner, 2026-12-06: settings stay local on purpose.)
-5. **Sparks has no client surface** yet — the mode, the MCP tool and the CLI verb
-   ship ahead of the web and Android UI.
+
+## Closed on 2026-12-06 (cohesion pass)
+
+- **MCP preview.** `preview` and `preview_status` render samples for a finished
+  job. The server builds the render direction from the job's own brief
+  (`inspire::direction_for_job`), so an agent never has to invent direction JSON
+  the way the browser does. `POST /api/inspire/{job_id}/preview` is the REST twin.
+- **`export_brief` takes `format`**: `json` (default), `md`, `html` — the JSON, the
+  markdown brief and the self-contained page, so an agent can hand a person any
+  of the three.
+- **Sparks on both clients.** Web: a `1 build` / `sparks` toggle inside the
+  opt-in steer sheet, rendered as a numbered scan sheet with ref chips that open
+  the saved post. Android 0.15.0: the same two chips in the inspire sheet, a
+  spark list where a tap opens the first ref. A sparks sheet also reopens from
+  the Inspire gallery (`/api/inspire/recent` now returns spark jobs beside briefs).
+- **Brief gates enforced.** Per-line slop rules (`adjective-only`, `ungrounded`),
+  kind contract, recency dedupe and seeds-as-evidence all run in `inspire.rs` /
+  `briefcheck.rs` before a client sees a brief.
 
 ## Closed on 2026-12-06 (operator surfaces)
 

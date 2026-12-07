@@ -201,13 +201,30 @@ pub fn score_brief(brief: &Value) -> Value {
         markup && score(prompt).get("score").and_then(|v| v.as_i64()).unwrap_or(0) >= 20,
     );
 
+    // a line that only names a vibe ("sleek and modern") cannot be built from:
+    // every theme, part and step must carry a number, a name or a ref id
+    let vague = vague_line_count(brief);
+    push(
+        "adjective-only",
+        "lines that name a vibe and nothing buildable",
+        6,
+        vague >= 2,
+    );
+    push(
+        "ungrounded",
+        "themes or parts with no reference id",
+        4,
+        ungrounded_section(brief, "themes") || ungrounded_section(brief, "parts"),
+    );
+
     let pct = if cap == 0 { 0 } else { (total * 100 / cap).min(100) };
     let mut out = json!({
         "score": pct,
         "band": band_for(pct as i64),
         "fired": fired,
-        "rules": 7,
+        "rules": 9,
         "kind": "brief",
+        "vague_lines": vague,
     });
     if markup {
         let html = score(prompt);
@@ -216,6 +233,115 @@ pub fn score_brief(brief: &Value) -> Value {
             .insert("html".into(), html);
     }
     out
+}
+
+/// Words that describe a mood and specify nothing. A line built only from these
+/// (plus glue words) tells a builder nothing it can act on.
+const VAGUE_WORDS: &[&str] = &[
+    "sleek", "modern", "minimal", "bold", "clean", "elegant", "striking", "playful",
+    "warm", "cool", "dark", "light", "refined", "organic", "geometric", "industrial",
+    "cozy", "soft", "flat", "matte", "glossy", "neutral", "vibrant", "muted",
+    "timeless", "premium", "futuristic", "retro", "raw", "grunge", "airy", "compact",
+    "dense", "simple", "subtle", "quiet", "tactile", "cinematic", "editorial",
+    "brutalist", "aesthetic", "vibe", "feel", "look", "style", "energy", "mood",
+];
+
+const GLUE_WORDS: &[&str] = &[
+    "a", "an", "the", "and", "or", "of", "for", "with", "to", "in", "on", "at", "by",
+    "from", "is", "are", "it", "its", "this", "that", "your", "very", "more", "most",
+    "as", "into", "than", "then", "but", "not", "no", "all", "one", "two", "up", "out",
+    "over", "under", "so", "be", "that",
+];
+
+fn words_of(line: &str) -> Vec<String> {
+    line.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric() && c != '-' && c != '_')
+        .filter(|w| !w.is_empty())
+        .map(|w| w.to_string())
+        .collect()
+}
+
+/// A ref token ("r3") or any digit makes a line concrete.
+fn has_number_or_ref(line: &str) -> bool {
+    if line.chars().any(|c| c.is_ascii_digit()) {
+        return true;
+    }
+    words_of(line).iter().any(|w| {
+        w.len() >= 2 && w.starts_with('r') && w[1..].chars().all(|c| c.is_ascii_digit())
+    })
+}
+
+/// True when the line is only mood words and glue: "sleek modern minimal".
+fn is_vague_line(line: &str) -> bool {
+    let words = words_of(line);
+    if words.len() < 2 || has_number_or_ref(line) {
+        return false;
+    }
+    let mut vague_seen = false;
+    for w in &words {
+        if VAGUE_WORDS.contains(&w.as_str()) {
+            vague_seen = true;
+        } else if !GLUE_WORDS.contains(&w.as_str()) {
+            // a real noun, a dimension, a material — the line is buildable
+            return false;
+        }
+    }
+    vague_seen
+}
+
+fn vague_line_count(brief: &Value) -> i64 {
+    let mut n = 0i64;
+    let mut check = |line: &str| {
+        if is_vague_line(line) {
+            n += 1;
+        }
+    };
+    if let Some(themes) = brief.get("themes").and_then(|v| v.as_array()) {
+        for t in themes {
+            for key in ["name", "why"] {
+                if let Some(s) = t.get(key).and_then(|v| v.as_str()) {
+                    check(s);
+                }
+            }
+        }
+    }
+    if let Some(parts) = brief.get("build").and_then(|v| v.get("parts")).and_then(|v| v.as_array()) {
+        for p in parts {
+            if let Some(s) = p.get("what").and_then(|v| v.as_str()) {
+                check(s);
+            }
+        }
+    }
+    if let Some(make) = brief.get("make").and_then(|v| v.as_array()) {
+        for m in make {
+            for key in ["step", "detail"] {
+                if let Some(s) = m.get(key).and_then(|v| v.as_str()) {
+                    check(s);
+                }
+            }
+        }
+    }
+    n
+}
+
+/// True when a section exists but none of its entries cite a ref id.
+fn ungrounded_section(brief: &Value, key: &str) -> bool {
+    let arr = if key == "parts" {
+        brief.get("build").and_then(|v| v.get("parts")).and_then(|v| v.as_array())
+    } else {
+        brief.get("themes").and_then(|v| v.as_array())
+    };
+    let Some(arr) = arr else { return false };
+    if arr.is_empty() {
+        return false;
+    }
+    arr.iter().all(|e| {
+        e.get("refs")
+            .and_then(|v| v.as_array())
+            .map(|r| r.is_empty())
+            .unwrap_or(true)
+            && e.get("ref").is_none()
+    })
 }
 
 fn collect_strings(v: &Value, out: &mut String) {
@@ -284,5 +410,58 @@ mod tests {
           <p>Seamless and robust. Elevate your unlock.</p></body></html>"#);
         assert!(v["score"].as_i64().unwrap() > 40, "got {}", v["score"]);
         assert!(!v["fired"].as_array().unwrap().is_empty());
+    }
+
+    /// A brief whose lines only name a mood, and whose themes cite no ref, must
+    /// fire both of the per-line rules. This is the shape a model drifts into
+    /// when it has nothing concrete to say.
+    #[test]
+    fn vague_brief_fires_adjective_and_ungrounded() {
+        let brief = json!({
+            "themes": [
+                {"name": "sleek modern minimal", "why": "clean and bold"},
+                {"name": "warm and organic", "why": "soft and quiet"}
+            ],
+            "make": [
+                {"step": "keep it elegant", "detail": "refined and premium"}
+            ]
+        });
+        let v = score_brief(&brief);
+        let fired: Vec<String> = v["fired"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x["id"].as_str().unwrap_or("").to_string())
+            .collect();
+        assert!(fired.contains(&"adjective-only".to_string()), "fired {:?}", fired);
+        assert!(fired.contains(&"ungrounded".to_string()), "fired {:?}", fired);
+        assert!(v["vague_lines"].as_i64().unwrap() >= 2);
+    }
+
+    /// The same brief written the way the prompt asks for: a name, a number, a
+    /// ref id. Neither rule may fire on it.
+    #[test]
+    fn concrete_brief_does_not_fire_line_rules() {
+        let brief = json!({
+            "themes": [
+                {"name": "crimson eggshell over charcoal", "why": "two-tone shell, r3", "refs": ["r3"]},
+                {"name": "3mm exposed screws at the corners", "why": "serviceable panel", "refs": ["r7"]}
+            ],
+            "build": {"parts": [
+                {"what": "ABS case, 180x110x40mm", "refs": ["r7"]}
+            ]},
+            "make": [
+                {"step": "1: sand to 400 grit", "detail": "flat matte finish"}
+            ]
+        });
+        let v = score_brief(&brief);
+        let fired: Vec<String> = v["fired"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x["id"].as_str().unwrap_or("").to_string())
+            .collect();
+        assert!(!fired.contains(&"adjective-only".to_string()), "fired {:?}", fired);
+        assert!(!fired.contains(&"ungrounded".to_string()), "fired {:?}", fired);
     }
 }

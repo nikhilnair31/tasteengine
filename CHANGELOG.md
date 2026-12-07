@@ -7,6 +7,41 @@ follow semantic versioning.
 
 ### Added
 
+- **Sparks reach both clients.** Web: a `1 build` / `sparks` toggle inside the
+  steer sheet (press and hold a card's bolt). Android 0.15.0: the same two chips
+  in the inspire sheet. A sparks run renders as a numbered scan sheet — name, one
+  line, why it fits — and a tap (app) or a ref chip (web) opens the saved post it
+  came from. Spark sheets also reopen from the Inspire gallery:
+  `/api/inspire/recent` now returns spark jobs beside briefs.
+
+- **MCP preview, and `export_brief` in three formats.** New `preview` and
+  `preview_status` tools render 3 samples for a finished job. The server folds the
+  job's own brief into the render direction (`inspire::direction_for_job`) instead
+  of trusting a client to invent one, and defaults the subject to the brief's
+  title plus one-liner. The REST twin is `POST /api/inspire/{job_id}/preview`
+  (422 for a sparks sheet, which has no single build). `export_brief` now takes
+  `format` = `json` | `md` | `html`. MCP 32 → 34 tools, and `te preview <job>`
+  covers the CLI.
+
+### Fixed
+
+- **Sparks sheets could come back empty.** The schema wall required exactly
+  `title` / `one_liner` / `why_now`, so a model that answered with `name` / `line`
+  / `why` had every row dropped and the job failed with a bare count. Field reads
+  now accept those aliases, and the failure message quotes the model's actual
+  output (first 240 chars) instead of only a number.
+
+- **Brief Gates.** Five deterministic checks now run on every brief, each with one
+  corrective retry and no second model call:
+  seeds are handed to the model as labelled evidence (`seed_evidence_block`) with
+  the rotating lens kept on seeded runs; the returned JSON is validated against
+  the picked kind (`briefcheck::validate` — required sections present, forbidden
+  absent); the last ten brief titles and theme words are injected as "do not
+  repeat" (`briefcheck::overlap`, retry past 40%); and two new per-line slop rules
+  fire on briefs — `adjective-only` (a theme/part/step that carries no number, name
+  or ref id) and `ungrounded` (a themes or parts section where nothing cites a
+  ref). `score_brief` reports `rules: 9` and `vague_lines`.
+
 - **Android 0.14.1: briefs can be deleted from the gallery, and the selection bar wears the same outline as its neighbours.** Long-press an inspire brief to pick it (tap toggles while picking); the tray shows `N selected` and one square outlined trash button, then `x`. New aggregate route `POST /api/inspire/delete` takes `{job_ids[]}` (max 200), skips jobs the worker still holds (`queued` / `working`), drops their preview runs, and answers `{deleted, skipped}`. The posts and follow-ups selection bars use the same outlined icon slot (`SelectionIcon`), matching the `x` button's hairline, and the inspire gallery card lost its small muted echo line under the title. versionCode 74.
 
 - **Sparks: many ideas, not one build.** `mode=sparks` on `POST /api/inspire`

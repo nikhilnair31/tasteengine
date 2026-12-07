@@ -415,6 +415,49 @@ data class Brief(
     val slopRepaired: Boolean = false,
 )
 
+/** One spark: a name, one line of what to make, why it fits now, and the refs
+ *  it came from. `refIds` are the saved items behind those tokens, so a chip
+ *  can open the post instead of printing "r3". */
+data class Spark(
+    val title: String,
+    val oneLiner: String,
+    val whyNow: String = "",
+    val refIds: List<String> = emptyList(),
+)
+
+object SparkParse {
+    /** job = the inspire_status payload for a sparks run. Null for any other mode. */
+    fun fromJob(job: JSONObject?): List<Spark> {
+        val result = job?.optJSONObject("result") ?: return emptyList()
+        if (result.optString("mode") != "sparks") return emptyList()
+        val byToken = HashMap<String, String>()
+        result.optJSONArray("refs")?.let { a ->
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val token = o.optString("ref")
+                val id = o.optString("id")
+                if (token.isNotEmpty() && id.isNotEmpty()) byToken[token] = id
+            }
+        }
+        val arr = result.optJSONArray("sparks") ?: return emptyList()
+        val out = mutableListOf<Spark>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val title = o.optString("title")
+            if (title.isEmpty()) continue
+            val ids = mutableListOf<String>()
+            o.optJSONArray("refs")?.let { r ->
+                for (j in 0 until r.length()) {
+                    val token = r.optString(j)
+                    byToken[token]?.let { if (!ids.contains(it)) ids.add(it) }
+                }
+            }
+            out.add(Spark(title, o.optString("one_liner"), o.optString("why_now"), ids))
+        }
+        return out
+    }
+}
+
 /** A mark the model picked out of the Logo Modernism archive: id + why it fits. */
 data class BriefLogo(val id: String, val why: String, val caption: String)
 
