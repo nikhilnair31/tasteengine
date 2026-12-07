@@ -705,9 +705,19 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         return s
     }
 
-    /** Drop the shown brief so the ask box comes back. */
+    /** True while a brief or a sparks run is on screen over the inspire grid.
+     *  Back must close THIS, not fall through to the posts tab. */
+    val resultOpen: Boolean
+        get() = brief != null || sparks.isNotEmpty() || briefError != null
+
+    /** Drop the shown brief (or sparks run) so the ask box comes back. */
     fun clearBrief() {
         brief = null
+        // A sparks run lives beside the brief, not inside it: leaving it set
+        // made back on a spark result jump to posts AND kept the old run on
+        // screen the next time the inspire tab was opened.
+        sparks = emptyList()
+        inspireMode = "brief"
         briefError = null
         briefAbout = ""
         briefJobId = null

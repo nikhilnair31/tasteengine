@@ -64,11 +64,12 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     LaunchedEffect(Unit) { vm.bootstrap() }
-                    BackHandler(enabled = stack.isNotEmpty() || vm.brief != null || vm.briefError != null || tab != AppTab.POSTS) {
+                    BackHandler(enabled = stack.isNotEmpty() || vm.resultOpen || tab != AppTab.POSTS) {
                         if (stack.isNotEmpty()) {
                             stack.removeAt(stack.lastIndex)
-                        } else if (vm.brief != null || vm.briefError != null) {
-                            // close the open brief, stay on the inspire list
+                        } else if (vm.resultOpen) {
+                            // close the open brief or sparks run, stay on the
+                            // inspire grid; only a second back leaves the tab
                             vm.clearBrief()
                         } else {
                             tab = AppTab.POSTS
