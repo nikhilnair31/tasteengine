@@ -231,7 +231,10 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .background(t.canvas)
-                    .navigationBarsPadding(),
+                    .navigationBarsPadding()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 ResultAction(onClick = { shareBrief() }) {
                     Icon(
@@ -399,8 +402,8 @@ private fun RowScope.ResultAction(
 ) {
     Column(
         Modifier
-            .weight(1f)
-            .fillMaxHeight()
+            .width(56.dp)
+            .height(BottomBarHeight)
             .clickable { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
