@@ -159,7 +159,10 @@ default is `http://localhost:8770`, which reaches a server on the same device.
 From an emulator, use `http://10.0.2.2:8770`.
 
 The app is a client: grid, detail, and a share target, so any app's share sheet
-can save into the vault. There is no desktop app and no screen capture in this
+can save into the vault. Selection bars are icon-only with the same hairline as
+the buttons beside them: posts carry a bolt (build from the selection) and a
+trash, follow-ups carry done and dismiss, and the inspire gallery carries a
+trash for the long-pressed briefs. Current build: 0.14.1 (versionCode 74). There is no desktop app and no screen capture in this
 repo. Capture happens only where you point it: the extension, the share sheet,
 the CLI, or an agent over MCP.
 
@@ -219,6 +222,10 @@ refs) is a collapsible block with no dividers between them. With a brief open th
 ask bar and the filter / sort / grid-size controls step aside, because they belong
 to the briefs gallery, not to a single brief. Renders are stored per job, so
 reopening a brief still shows the samples you generated.
+
+The gallery is also where briefs are cleaned up: `POST /api/inspire/delete` takes
+`job_ids[]` and drops finished jobs (a job the worker still holds is skipped).
+The Android app drives it from a long-press selection in the gallery.
 
 What a card looks like stays put: the detail panel's collapse button and the
 meta / explainer / similar section toggles write into the same settings the
