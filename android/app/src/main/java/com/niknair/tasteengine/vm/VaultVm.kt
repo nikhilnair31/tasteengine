@@ -483,9 +483,15 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
     var sparks by mutableStateOf<List<Spark>>(emptyList())
         private set
 
+    /** Bumped whenever the shown run is dropped or replaced. A poll loop from an
+     *  abandoned run checks it before every write, so a late response can never
+     *  repaint a screen the user already left. */
+    private var briefGen = 0
+
     /** Ask for a build brief. Empty about = the server picks an idea from the vault. */
     fun runBrief(about: String, seedIds: List<String> = emptyList(), mode: String = inspireMode) {
         if (briefLoading) return
+        val gen = ++briefGen
         briefAbout = about
         briefLoading = true
         briefError = null
@@ -496,20 +502,29 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         renderError = ""
         renderBusy = false
         inspireMode = if (mode == "sparks") "sparks" else "brief"
+        // The run owns its mode. Reading vm.inspireMode inside the poll meant a
+        // chip tap mid-run could parse a brief result as sparks.
+        val runMode = inspireMode
         viewModelScope.launch {
             try {
-                val started = Api.inspireStart(about, seedIds, mode = inspireMode)
+                val started = Api.inspireStart(about, seedIds, mode = runMode)
                 val jobId = started.optString("job_id")
                 if (jobId.isEmpty()) throw IllegalStateException("no job id")
+                if (gen != briefGen) return@launch
                 briefJobId = jobId
                 var tries = 0
-                while (tries < 90) {
-                    delay(1500)
+                // 90 tries was 135s, and a brief that queues behind another job
+                // blew through it and reported "timed out" for work that was
+                // still running. Watch for up to ten minutes and give up
+                // quietly: the grid shows the brief when the server lands it.
+                while (tries < 400) {
+                    delay(if (tries == 0) 900 else 1500)
                     tries += 1
+                    if (gen != briefGen) return@launch
                     val job = Api.inspireStatus(jobId)
                     when (job.optString("state")) {
                         "done" -> {
-                            if (inspireMode == "sparks") {
+                            if (runMode == "sparks") {
                                 val rows = SparkParse.fromJob(job)
                                 sparks = rows
                                 if (rows.isEmpty()) briefError = "the server returned no sparks"
@@ -531,11 +546,17 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 }
-                if (brief == null && briefError == null) briefError = "timed out — try again"
+                if (gen == briefGen && brief == null && briefError == null) {
+                    // Not an error: the job is still alive on the server. Drop
+                    // back to the grid and refresh it, instead of showing a red
+                    // "timed out" over work that is still being written.
+                    briefJobId = null
+                    loadRecentBriefs()
+                }
             } catch (e: Exception) {
-                briefError = e.message ?: "brief failed"
+                if (gen == briefGen) briefError = e.message ?: "brief failed"
             } finally {
-                briefLoading = false
+                if (gen == briefGen) briefLoading = false
             }
         }
     }
@@ -594,11 +615,13 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
     /** Open one of the earlier briefs straight from its finished job. */
     fun openBriefJob(jobId: String) {
         if (jobId.isEmpty() || briefLoading) return
+        val gen = ++briefGen
         briefLoading = true
         briefError = null
         viewModelScope.launch {
             try {
                 val job = Api.inspireStatus(jobId)
+                if (gen != briefGen) return@launch
                 if (job.optString("state") != "done") throw IllegalStateException("that brief is not ready")
                 val about = job.optJSONObject("result")?.optString("about") ?: ""
                 val rows = SparkParse.fromJob(job)
@@ -618,9 +641,9 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                     brief = b
                 }
             } catch (e: Exception) {
-                briefError = e.message ?: "could not open that brief"
+                if (gen == briefGen) briefError = e.message ?: "could not open that brief"
             } finally {
-                briefLoading = false
+                if (gen == briefGen) briefLoading = false
             }
         }
     }
@@ -708,10 +731,12 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
     /** True while a brief or a sparks run is on screen over the inspire grid.
      *  Back must close THIS, not fall through to the posts tab. */
     val resultOpen: Boolean
-        get() = brief != null || sparks.isNotEmpty() || briefError != null
+        get() = brief != null || sparks.isNotEmpty() || briefError != null || briefLoading
 
     /** Drop the shown brief (or sparks run) so the ask box comes back. */
     fun clearBrief() {
+        briefGen += 1          // abandon any in-flight run
+        briefLoading = false
         brief = null
         // A sparks run lives beside the brief, not inside it: leaving it set
         // made back on a spark result jump to posts AND kept the old run on

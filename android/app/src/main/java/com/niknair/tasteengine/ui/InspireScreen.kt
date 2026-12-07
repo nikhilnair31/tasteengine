@@ -122,14 +122,17 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         if (brief == null) vm.loadRecentBriefs()
     }
 
-    // a post or a selection handed over a seed set: fire the brief at once,
-    // no modal between the tap and the job
+    // A post or a selection handed over a seed set: fire the brief at once, no
+    // modal between the tap and the job. Mode is forced to one BUILD — the bolt
+    // means "build around this", and an inspireMode left on "sparks" by an
+    // earlier run used to turn a selection of posts into six one-liners.
     LaunchedEffect(vm.pendingSeeds) {
         if (vm.pendingSeeds.isNotEmpty()) {
             val seeds = vm.consumeSeeds()
             ask = ""
             query = ""
-            vm.runBrief("", seeds)
+            vm.inspireMode = "brief"
+            vm.runBrief("", seeds, mode = "brief")
         }
     }
 
@@ -337,7 +340,7 @@ private fun BriefBody(
     val t = LocalTaste.current
     when {
         brief == null && !loading && error != null -> NoteBlock(
-            error + "\n\ntap back to return to the list",
+            error,
             modifier = modifier.fillMaxSize(),
         )
         brief == null && !loading && sparks.isNotEmpty() -> SparkList(
