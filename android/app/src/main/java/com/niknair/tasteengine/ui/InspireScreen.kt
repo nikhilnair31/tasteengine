@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -158,29 +159,27 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            // A brief or a sparks run is a page of its own: obsidian like a post
-            // card, not the crimson field. The chrome bars sit one step lighter.
-            .background(if (resultOpen) t.surface else t.field)
+            // A brief or a sparks run is a page of its own: the same canvas a
+            // post's detail paints on, not the crimson grid field.
+            .background(if (resultOpen) t.canvas else t.field)
             .statusBarsPadding(),
     ) {
         // A brief or a sparks run is a page of its own, like a post's detail:
         // a back control at the top and the actions at the bottom, instead of
         // leaving the reader to guess that system back is the way out.
         if (resultOpen) {
+            // the post detail's own bar: a plain 48dp IconButton on the canvas
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
-                    .background(t.surface2)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SelectionIcon(desc = "back to the inspire grid", onClick = { vm.clearBrief() }) {
+                IconButton(onClick = { vm.clearBrief() }) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
+                        contentDescription = "back",
                         tint = t.text,
-                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -255,7 +254,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(BottomBarHeight)
-                    .background(t.surface2)
+                    .background(t.surface)
                     .padding(start = 10.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -918,10 +917,13 @@ private fun Section(
 
 
 @Composable
-private fun BriefCard(content: @Composable () -> Unit) {
+private fun BriefCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     val t = LocalTaste.current
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(bottom = 6.dp)
             .background(t.surface2)
@@ -1072,9 +1074,13 @@ private fun BriefFontPicks(brief: Brief) {
     when {
         picks.isEmpty() && !failed -> PulseText("pulling fonts…", t.accentStrong)
         picks.isEmpty() -> NoteBlock("no fonts came back from the font engine")
-        else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            picks.forEach { p ->
-                BriefCard {
+        else -> LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(end = 12.dp),
+        ) {
+            items(picks.size) { i ->
+                val p = picks[i]
+                BriefCard(modifier = Modifier.width(210.dp)) {
                     Text(
                         p.name,
                         color = t.accentStrong,
@@ -1165,15 +1171,14 @@ private fun BriefRenders(vm: VaultVm) {
             Spacer(Modifier.weight(1f))
             // render: the same bolt used for "make something", in the same
             // 28dp icon button the rest of the app uses
-            SelectionIcon(
-                desc = if (vm.renderBusy) "rendering" else "render ${vm.renderCount} samples",
-                onClick = { if (!vm.renderBusy) vm.renderPreview() },
+            // a labelled chip, in the same family as L/M/H and the stepper —
+            // any square-with-a-glyph here read as another zap
+            Chip(
+                label = if (vm.renderBusy) "…" else "render",
+                active = false,
+                count = null,
             ) {
-                if (vm.renderBusy) {
-                    PulseText("…", t.accentStrong)
-                } else {
-                    BoltGlyph(t.accentStrong, Modifier.size(18.dp), desc = null)
-                }
+                if (!vm.renderBusy) vm.renderPreview()
             }
         }
         if (vm.renderError.isNotEmpty()) {
