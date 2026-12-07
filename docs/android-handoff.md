@@ -14,7 +14,7 @@ should mirror. Written to be enough to start work without reading the web diffs.
 | Models | `.../net/Models.kt` |
 | Local prefs | `Prefs.kt` — `Session` object, `SharedPreferences` named `taste` |
 | Theme | `Theme.kt`, tokens in `ui/Palette.kt` |
-| Version | `android/app/build.gradle.kts` — `versionCode 73`, `versionName 0.14.0` |
+| Version | `android/app/build.gradle.kts` — `versionCode 74`, `versionName 0.14.1` |
 
 Total UI code is ~4.9k lines of Kotlin across those files.
 
@@ -107,6 +107,20 @@ Still open (cosmetic unless noted):
    on 2026-12-06; listed only for completeness.
 3. **Settings are local only** — owner accepted this on 2026-12-06; density
    and theme intentionally do not travel.
+
+## Shipped in 0.14.1 (gallery delete, outlined selection icons)
+
+- **Delete briefs.** The inspire gallery is multi-select: long-press picks a brief, a tap toggles
+  while a selection exists, and the tray replaces the ask bar with `N selected` + one outlined
+  trash + `x`. `VaultVm.deleteRecentBriefs(ids)` posts `POST /api/inspire/delete`
+  (`{job_ids[]}`, max 200, skips `queued`/`working`, answers `{deleted, skipped}`), then drops
+  them from the local list and reloads.
+- **`SelectionIcon`** in `Components.kt`: 38dp square with the same `t.lineStrong` hairline the
+  ghost `x` FlatButton draws, so icon and text actions in a tray read as one family. Used by the
+  posts tray (bolt + trash), the follow-ups tray (done + dismiss) and the inspire tray (trash).
+  Do not use bare `ToolIcon` in a selection bar — it has no outline.
+- **Inspire gallery card** lost the muted `about` echo under the title (owner: the small line was
+  not helping). Title + quality score stay.
 
 ## Shipped in 0.14.0 (seed / recipe reader / export)
 

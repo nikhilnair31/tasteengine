@@ -212,22 +212,22 @@ fun GridScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 // bolt = build from this selection, trash = delete it
-                ToolIcon(active = false, onClick = {
+                SelectionIcon(desc = "inspire from ${selected.size}", onClick = {
                     val ids = selected.toList()
                     selected = emptySet()
                     onInspire(ids)
-                }, desc = "inspire from ${selected.size}") {
+                }) {
                     BoltGlyph(t.accentStrong, Modifier.size(20.dp), desc = null)
                 }
-                Spacer(Modifier.width(2.dp))
-                ToolIcon(active = false, onClick = {
+                Spacer(Modifier.width(6.dp))
+                SelectionIcon(desc = "delete selected", danger = true, onClick = {
                     selected.forEach { vm.deleteItem(it) }
                     Toast.makeText(context, "${selected.size} deleted", Toast.LENGTH_SHORT).show()
                     selected = emptySet()
-                }, desc = "delete selected") {
+                }) {
                     Icon(Icons.Default.Delete, contentDescription = null, tint = t.danger, modifier = Modifier.size(20.dp))
                 }
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(6.dp))
                 FlatButton("x", ghost = true, onClick = { selected = emptySet() })
             }
         } else Row(

@@ -175,18 +175,18 @@ fun FollowupsScreen(
                     selected = vm.followups.map { it.id }.toSet()
                 })
                 Spacer(Modifier.width(6.dp))
-                // same glyph as the follow-ups tab, so the action reads as "done"
-                ToolIcon(active = false, onClick = {
+                // same square outline as the posts selection bar's icons
+                SelectionIcon(desc = "mark done", onClick = {
                     selected.forEach { vm.updateFollowup(it, "done") }
                     selected = emptySet()
-                }, desc = "mark done") {
+                }) {
                     Icon(Icons.Default.Done, contentDescription = null, tint = t.accentStrong, modifier = Modifier.size(20.dp))
                 }
-                Spacer(Modifier.width(2.dp))
-                ToolIcon(active = false, onClick = {
+                Spacer(Modifier.width(6.dp))
+                SelectionIcon(desc = "dismiss", onClick = {
                     selected.forEach { vm.updateFollowup(it, "dismissed") }
                     selected = emptySet()
-                }, desc = "dismiss") {
+                }) {
                     Icon(Icons.Default.Close, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))

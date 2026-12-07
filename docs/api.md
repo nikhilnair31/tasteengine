@@ -69,6 +69,7 @@ the route reads it.
 | GET | `/api/inspire/recent?limit=` | finished briefs, newest first: `job_id`, `title`, `about`, `kind`, `thumb`, `slop`, `updated_at` — powers the Inspire gallery |
 | POST | `/api/inspire/preview` | start preview image generation |
 | GET | `/api/inspire/preview/{job_id}` | poll preview |
+| POST | `/api/inspire/delete` | bulk delete finished briefs. Body: `job_ids[]` (max 200). A job the worker still holds (`queued` / `working`) is skipped; its preview runs go with it. Returns `{deleted, skipped}` |
 | GET | `/api/inspire/{job_id}/export` | self-contained HTML export |
 | GET | `/api/inspire/{job_id}/brief.json` | JSON artifact: `{job_id, state, updated_at, mode, result}` |
 | GET | `/api/inspire/{job_id}/brief.md` | brief as markdown |

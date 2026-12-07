@@ -1618,6 +1618,7 @@ async fn main() {
         .route("/api/inspire/{job_id}/brief.json", get(inspire_json_route))
         .route("/api/inspire/{job_id}/brief.md", get(inspire_brief_md_route))
         .route("/api/inspire/{job_id}/design.md", get(inspire_design_md_route))
+        .route("/api/inspire/delete", post(inspire_delete_route))
         .route("/api/inspire/{job_id}", get(inspire_status_route))
         .route("/api/admin/recompute-clusters", post(admin_recompute_clusters))
         .route("/api/admin/recompute-fused", post(admin_recompute_fused))
@@ -2382,4 +2383,33 @@ mod tests {
         // line up with the corpus size.
         assert_eq!(pipe.origins.len(), pipe.docs.len());
     }
+}
+
+
+/// Bulk delete of finished brief jobs. Body: {"job_ids": ["..."]}.
+async fn inspire_delete_route(
+    axum::extract::State(state): axum::extract::State<Arc<App>>,
+    body: Option<Json<Value>>,
+) -> Response {
+    let body = body.map(|Json(v)| v).unwrap_or(json!({}));
+    let ids: Vec<String> = body
+        .get("job_ids")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| s.as_str())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .take(200)
+                .collect()
+        })
+        .unwrap_or_default();
+    if ids.is_empty() {
+        return (
+            axum::http::StatusCode::BAD_REQUEST,
+            Json(json!({"error": "job_ids required"})),
+        )
+            .into_response();
+    }
+    with_conn(&state, |conn| Json(inspire::delete_jobs(conn, &ids)).into_response())
 }

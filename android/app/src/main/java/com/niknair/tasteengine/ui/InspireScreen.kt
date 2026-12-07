@@ -2,6 +2,7 @@ package com.niknair.tasteengine.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -10,7 +11,9 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +89,8 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
     var sort by remember { mutableStateOf("newest") }
     var kind by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
+    // long-press a brief to pick it; the tray then deletes the batch
+    var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
     val brief = vm.brief
     val kinds = remember(vm.recentBriefs) {
         vm.recentBriefs.map { it.kind.lowercase() }.filter { it.isNotBlank() }.distinct().sorted()
@@ -139,6 +144,8 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             error = vm.briefError,
             recent = filteredRecent,
             onOpenRecent = vm::openBriefJob,
+            picked = picked,
+            onTogglePick = { id -> picked = if (id in picked) picked - id else picked + id },
             openDetail = openDetail,
             onCopyPrompt = {
                 scope.launch {
@@ -169,7 +176,35 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         // (enter fires the brief) and hamburger for filter/sort. No
         // navigationBarsPadding: the tab bar below already consumes the inset,
         // and stacking it here leaves a crimson gap between the two bars.
-        Row(
+        if (picked.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(BottomBarHeight)
+                    .background(t.surface)
+                    .padding(start = 14.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${picked.size} selected",
+                    color = t.accentStrong,
+                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                )
+                Spacer(Modifier.weight(1f))
+                SelectionIcon(desc = "delete ${picked.size} briefs", danger = true, onClick = {
+                    val ids = picked.toList()
+                    picked = emptySet()
+                    vm.deleteRecentBriefs(ids) { n ->
+                        Toast.makeText(context, "$n deleted", Toast.LENGTH_SHORT).show()
+                    }
+                }) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = t.danger, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+                FlatButton("x", ghost = true, onClick = { picked = emptySet() })
+            }
+        } else Row(
             Modifier
                 .fillMaxWidth()
                 .height(BottomBarHeight)
@@ -274,6 +309,8 @@ private fun BriefBody(
     openDetail: (String) -> Unit,
     onCopyPrompt: () -> Unit,
     onExportBrief: () -> Unit,
+    picked: Set<String> = emptySet(),
+    onTogglePick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTaste.current
@@ -286,6 +323,8 @@ private fun BriefBody(
             vm = vm,
             recent = recent,
             onOpen = onOpenRecent,
+            picked = picked,
+            onToggle = onTogglePick,
             modifier = modifier.fillMaxSize(),
         )
         brief == null -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -547,11 +586,14 @@ private fun MetaChip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun InspireGallery(
     vm: VaultVm,
     recent: List<RecentBrief>,
     onOpen: (String) -> Unit,
+    picked: Set<String> = emptySet(),
+    onToggle: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTaste.current
@@ -574,12 +616,20 @@ private fun InspireGallery(
             ) {
                 items(recent.size) { i ->
                     val b = recent[i]
+                    val isPicked = picked.contains(b.jobId)
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .background(t.surface)
-                            .border(1.dp, t.line, RoundedCornerShape(0.dp))
-                            .clickable { onOpen(b.jobId) }
+                            .background(if (isPicked) t.accentStrong.copy(alpha = 0.18f) else t.surface)
+                            .border(
+                                if (isPicked) 1.5.dp else 1.dp,
+                                if (isPicked) t.accentStrong else t.line,
+                                RoundedCornerShape(0.dp),
+                            )
+                            .combinedClickable(
+                                onClick = { if (picked.isEmpty()) onOpen(b.jobId) else onToggle(b.jobId) },
+                                onLongClick = { onToggle(b.jobId) },
+                            )
                             .padding(8.dp),
                     ) {
                         // the card image always shows when the job has one —
@@ -611,17 +661,6 @@ private fun InspireGallery(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (b.about.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                b.about.lowercase(),
-                                color = t.muted,
-                                fontSize = 10.sp,
-                                fontFamily = AppFont,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                         if (b.score >= 0) {
                             Spacer(Modifier.height(6.dp))
                             Text(

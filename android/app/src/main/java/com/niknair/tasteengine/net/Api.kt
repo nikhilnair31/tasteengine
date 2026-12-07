@@ -289,6 +289,17 @@ object Api {
         exec(buildRequest("api/inspire/recent", query = mapOf("limit" to limit.toString())))
     }
 
+    /** Drop finished brief jobs from the gallery. Queued/working jobs are skipped server-side. */
+    suspend fun inspireDelete(jobIds: List<String>): JSONObject = withContext(Dispatchers.IO) {
+        exec(
+            buildRequest(
+                "api/inspire/delete",
+                method = "POST",
+                body = jsonPayload("job_ids" to JSONArray(jobIds)),
+            )
+        )
+    }
+
     suspend fun inspireStatus(jobId: String): JSONObject = withContext(Dispatchers.IO) {
         exec(buildRequest("api/inspire/$jobId"))
     }

@@ -558,6 +558,17 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun deleteRecentBriefs(jobIds: List<String>, onDone: (Int) -> Unit) {
+        val ids = jobIds.distinct()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val deleted = runCatching { Api.inspireDelete(ids).optInt("deleted") }.getOrDefault(0)
+            recentBriefs = recentBriefs.filterNot { it.jobId in ids }
+            loadRecentBriefs()
+            onDone(deleted)
+        }
+    }
+
     /** Open one of the earlier briefs straight from its finished job. */
     fun openBriefJob(jobId: String) {
         if (jobId.isEmpty() || briefLoading) return

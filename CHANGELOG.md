@@ -7,6 +7,8 @@ follow semantic versioning.
 
 ### Added
 
+- **Android 0.14.1: briefs can be deleted from the gallery, and the selection bar wears the same outline as its neighbours.** Long-press an inspire brief to pick it (tap toggles while picking); the tray shows `N selected` and one square outlined trash button, then `x`. New aggregate route `POST /api/inspire/delete` takes `{job_ids[]}` (max 200), skips jobs the worker still holds (`queued` / `working`), drops their preview runs, and answers `{deleted, skipped}`. The posts and follow-ups selection bars use the same outlined icon slot (`SelectionIcon`), matching the `x` button's hairline, and the inspire gallery card lost its small muted echo line under the title. versionCode 74.
+
 - **Sparks: many ideas, not one build.** `mode=sparks` on `POST /api/inspire`
   returns 3–10 (default 8) one-line ideas off the same sampled references a
   brief would use — `{title, one_liner, why_now, refs}` each, no palette, no

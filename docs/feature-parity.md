@@ -33,6 +33,7 @@ code on 2026-12-06, not against intentions.
 | Follow-ups: list | yes | yes | yes | `list_followups` | — | — |
 | Follow-ups: set status | yes | yes | yes | `set_followup_status` | `followup` | — |
 | Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status`, `brief`, `brief_status` | `inspire`, `brief` | — |
+| Delete briefs from the gallery | — | yes (long-press, tray delete) | yes (`POST /api/inspire/delete`) | — | — | — |
 | Sparks (many one-line ideas) | — | — | yes (`mode=sparks`) | `sparks` | `sparks` | — |
 | Seed a brief from saved posts | yes (hover bolt, detail bolt, bulk) | yes (detail bolt, selection-bar bolt) | yes (`seed_id` / `seed_ids`) | `brief`, `inspire`, `sparks` (`seed_ids`) | `--seed` on `brief` / `inspire` / `sparks` | — |
 | Slop gate on a generated brief | yes | yes | yes (in job result) | — | `brief` output | — |

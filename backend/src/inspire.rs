@@ -2870,3 +2870,41 @@ mod spark_tests {
         assert_eq!(sparks_count(&json!({"count": 5})), 5);
     }
 }
+
+
+/// Delete brief jobs by id, for the gallery's bulk delete. A job the worker still
+/// holds (`queued` / `working`) is skipped, so a delete cannot pull the rug out of
+/// a running generation. Preview runs belonging to a deleted job go with it.
+pub fn delete_jobs(conn: &Connection, ids: &[String]) -> Value {
+    let mut deleted = 0i64;
+    let mut skipped = 0i64;
+    for raw in ids {
+        let id = raw.trim();
+        if id.is_empty() {
+            continue;
+        }
+        let state = vault::fetch_rows(conn, "SELECT state FROM inspire_jobs WHERE job_id=?", &[json!(id)])
+            .into_iter()
+            .next()
+            .and_then(|r| r.get("state").and_then(|v| v.as_str()).map(|s| s.to_string()))
+            .unwrap_or_default();
+        if state.is_empty() {
+            continue;
+        }
+        if state == "queued" || state == "working" {
+            skipped += 1;
+            continue;
+        }
+        let n = conn
+            .execute("DELETE FROM inspire_jobs WHERE job_id=?", rusqlite::params![id])
+            .unwrap_or(0);
+        if n > 0 {
+            deleted += n as i64;
+            let _ = conn.execute(
+                "DELETE FROM preview_jobs WHERE inspire_job_id=?",
+                rusqlite::params![id],
+            );
+        }
+    }
+    json!({"ok": true, "deleted": deleted, "skipped": skipped})
+}

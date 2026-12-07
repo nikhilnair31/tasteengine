@@ -523,6 +523,31 @@ fun ToolIcon(
     }
 }
 
+/**
+ * Selection-bar icon slot: 38dp square carrying the same hairline the ghost
+ * text buttons (the `x`) draw, so icon and text actions read as one family.
+ */
+@Composable
+fun SelectionIcon(
+    desc: String,
+    onClick: () -> Unit,
+    danger: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val t = LocalTaste.current
+    Box(
+        Modifier
+            .size(38.dp)
+            .background(Color.Transparent)
+            .border(1.dp, if (danger) t.danger else t.lineStrong, RoundedCornerShape(0.dp))
+            .semantics { contentDescription = desc }
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
 /** Funnel glyph for the chips toggle (no material equivalent in icons-core). */
 @Composable
 fun FunnelGlyph(tint: Color, modifier: Modifier = Modifier) {
