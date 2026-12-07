@@ -128,6 +128,22 @@ signs the Firefox/Zen build through the AMO unlisted API and writes
 `dist/taste-engine-saver-<version>-signed.xpi`: Zen's release channel refuses an
 unsigned XPI, so a signed artifact is the only permanent install.
 
+AMO no longer guarantees the old five-minute auto-approval for unlisted builds.
+Submissions can be held for human review for days before they are signed, and
+`web-ext sign` gives up after 30 minutes even though the upload stays queued. So
+the signing path is two steps: sign, then wait.
+
+```bash
+./scripts/sign-extension.sh                 # upload; may stop at "awaiting approval"
+./scripts/wait-signed-xpi.py <version-id>   # poll until signed, download, verify
+```
+
+`wait-signed-xpi.py` exits when the version's file status flips to `public`,
+checks the `META-INF` signature, and with `--deliver` copies the artifact to
+another machine and compares sha256 on both ends. Uploading again while a
+version is queued does not speed it up — each upload joins the back of the same
+queue — so give it time before bumping the version.
+
 ### Android
 
 ```bash
@@ -244,6 +260,7 @@ one you are on matters:
 | Bulk selection | ctrl/shift-click on posts, the briefs grid and follow-ups | long-press a card, then tap to add or remove | long-press, then tap |
 | Card corner actions | bolt, open, copy, delete on hover; delete separated by a gap | one 40px bolt; full row on long-press | — |
 | Follow-up status filter | yes | yes | yes (view sheet: open / done / dismissed) |
+| Delete briefs from the gallery | — | — | long-press + tray delete |
 | Recipe reader, follow-up → wiki | yes | yes | yes (reader sheet, copy, add to wiki) |
 | Brief export | HTML file + copy | HTML file + copy | HTML through the share sheet + copy markdown |
 
@@ -360,7 +377,7 @@ exist. Those are backend jobs and are listed in `docs/feature-parity.md`.
   inputs, a full-width stop-threshold row, every field pre-filled for a
   single-user setup, the schedule checkbox on its label's baseline, one-line
   auto-sync copy, and two buttons instead of four (`pull now`, which becomes
-  `stop`, plus `save settings`). Shipped in 1.7.1.
+  `stop`, plus `save settings`). Shipped in 1.7.2.
 
 ## How sourcing works (and your responsibility)
 
