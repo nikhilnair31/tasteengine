@@ -17,6 +17,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,6 +47,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,6 +70,7 @@ import org.json.JSONObject
 import coil.compose.AsyncImage
 import com.niknair.tasteengine.LocalTaste
 import com.niknair.tasteengine.AppFont
+import com.niknair.tasteengine.Session
 import com.niknair.tasteengine.net.Api
 import com.niknair.tasteengine.net.Brief
 import com.niknair.tasteengine.net.BriefLogo
@@ -356,78 +360,79 @@ private fun BriefBody(
                 t.accentStrong,
             )
         }
-        else -> LazyColumn(
-            modifier = modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
+        else -> Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
         ) {
-            item { BriefHead(brief, about) }
-            brief.logo?.let { item { BriefLogoCard(it) } }
+            BriefHead(brief, about)
+            brief.logo?.let { logo -> Section("logo", "logo") { BriefLogoCard(logo) } }
             if (brief.themes.isNotEmpty()) {
-                item { BriefTitle("themes") }
-                items(brief.themes.size) { i ->
-                    val th = brief.themes[i]
-                    BriefCard {
-                        Text(th.name, color = t.accentStrong, fontSize = 14.sp, fontFamily = AppFont, fontWeight = FontWeight.Medium)
-                        if (th.why.isNotEmpty()) {
-                            Spacer(Modifier.height(3.dp))
-                            Text(th.why, color = t.muted, fontSize = 12.sp, fontFamily = AppFont, lineHeight = 17.sp)
+                Section("themes", "themes", brief.themes.size.toString()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        brief.themes.forEach { th ->
+                            BriefCard {
+                                Text(th.name, color = t.accentStrong, fontSize = 14.sp, fontFamily = AppFont, fontWeight = FontWeight.Medium)
+                                if (th.why.isNotEmpty()) {
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(th.why, color = t.muted, fontSize = 12.sp, fontFamily = AppFont, lineHeight = 17.sp)
+                                }
+                            }
                         }
                     }
                 }
             }
             if (brief.palette.isNotEmpty()) {
-                item { BriefTitle("palette") }
-                item { PaletteRow(brief) }
+                Section("palette", "palette", brief.palette.size.toString()) { PaletteRow(brief) }
             }
-            item { BriefTitle("font") }
-            item { BriefFontPicks(brief) }
+            Section("font", "font") { BriefFontPicks(brief) }
             if (brief.scaleNote.isNotEmpty()) {
-                item {
+                Section("scale", "scale") {
                     Text(
                         brief.scaleNote,
                         color = t.muted,
                         fontSize = 12.sp,
                         fontFamily = AppFont,
                         lineHeight = 17.sp,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
                     )
                 }
             }
-            item { BriefRenders(brief) }
+            Section("renders", "renders") { BriefRenders(vm) }
             if (brief.make.isNotEmpty()) {
-                item { BriefTitle("make") }
-                items(brief.make.size) { i ->
-                    val s = brief.make[i]
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(
-                            "${i + 1}",
-                            color = t.accentStrong,
-                            fontSize = 13.sp,
-                            fontFamily = AppFont,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.width(22.dp),
-                        )
-                        Column {
-                            Text(s.step, color = t.text, fontSize = 13.sp, fontFamily = AppFont)
-                            if (s.detail.isNotEmpty()) {
-                                Text(s.detail, color = t.muted, fontSize = 12.sp, fontFamily = AppFont, lineHeight = 17.sp)
+                Section("make", "make", brief.make.size.toString()) {
+                    brief.make.forEachIndexed { i, st ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(
+                                "${i + 1}",
+                                color = t.accentStrong,
+                                fontSize = 13.sp,
+                                fontFamily = AppFont,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.width(22.dp),
+                            )
+                            Column {
+                                Text(st.step, color = t.text, fontSize = 13.sp, fontFamily = AppFont)
+                                if (st.detail.isNotEmpty()) {
+                                    Text(st.detail, color = t.muted, fontSize = 12.sp, fontFamily = AppFont, lineHeight = 17.sp)
+                                }
                             }
                         }
                     }
                 }
             }
             if (brief.steal.isNotEmpty()) {
-                item { BriefTitle("steal") }
-                items(brief.steal.size) { i ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                        Text("·", color = t.accentStrong, fontSize = 13.sp, modifier = Modifier.width(12.dp))
-                        Text(brief.steal[i], color = t.text, fontSize = 13.sp, fontFamily = AppFont, lineHeight = 18.sp)
+                Section("steal", "steal") {
+                    brief.steal.forEach { line ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            Text("·", color = t.accentStrong, fontSize = 13.sp, modifier = Modifier.width(12.dp))
+                            Text(line, color = t.text, fontSize = 13.sp, fontFamily = AppFont, lineHeight = 18.sp)
+                        }
                     }
                 }
             }
             if (brief.buildPrompt.isNotEmpty()) {
-                item { BriefTitle("build prompt") }
-                item {
+                Section("build prompt", "build prompt") {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -448,8 +453,7 @@ private fun BriefBody(
                 }
             }
             if (brief.refs.isNotEmpty()) {
-                item { BriefTitle("from your vault") }
-                item {
+                Section("refs", "from your vault", brief.refs.size.toString()) {
                     // horizontal strip: no empty gutter on the right, and the
                     // wall scrolls instead of wrapping into a ragged grid.
                     LazyRow(
@@ -501,28 +505,24 @@ private fun BriefBody(
                 }
             }
             if (brief.lensName.isNotEmpty()) {
-                item {
-                    Text(
-                        "open brainstorm · lens: ${brief.lensName}",
-                        color = t.muted,
-                        fontSize = 11.sp,
-                        fontFamily = AppFont,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
+                Text(
+                    "open brainstorm · lens: ${brief.lensName}",
+                    color = t.muted,
+                    fontSize = 11.sp,
+                    fontFamily = AppFont,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
             // the brief leaves the app as a file, not only as clipboard text
-            item {
-                FlowRow(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 18.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FlatButton(text = "copy markdown", ghost = true, onClick = onCopyPrompt)
-                    FlatButton(text = "export html", onClick = onExportBrief)
-                }
+            FlowRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 18.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FlatButton(text = "copy markdown", ghost = true, onClick = onCopyPrompt)
+                FlatButton(text = "export html", onClick = onExportBrief)
             }
         }
     }
@@ -774,10 +774,48 @@ private fun SparkList(
     }
 }
 
+/** One brief section: a header that folds, remembered per section the same way
+ *  the post detail remembers explainer / follow-ups, so a reopen keeps the state
+ *  you left it in. Bodies are outside the clickable header, so a button inside a
+ *  section can never toggle that section. */
 @Composable
-private fun BriefTitle(text: String) {
-    SectionLabel(text, Modifier.padding(top = 16.dp, bottom = 6.dp))
+private fun Section(
+    key: String,
+    title: String,
+    note: String = "",
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val t = LocalTaste.current
+    var open by remember { mutableStateOf(!Session.collapsed("brief-" + key)) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable {
+                    open = !open
+                    Session.setCollapsed("brief-" + key, !open)
+                }
+                .padding(top = 14.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                color = t.muted,
+                fontSize = 11.sp,
+                fontFamily = AppFont,
+                fontWeight = FontWeight.Medium,
+            )
+            if (note.isNotEmpty()) {
+                Spacer(Modifier.width(6.dp))
+                Text(note, color = t.muted.copy(alpha = 0.6f), fontSize = 10.sp, fontFamily = AppFont)
+            }
+            Spacer(Modifier.weight(1f))
+            Text(if (open) "▾" else "▸", color = t.muted, fontSize = 12.sp, fontFamily = AppFont)
+        }
+        if (open) content()
+    }
 }
+
 
 @Composable
 private fun BriefCard(content: @Composable () -> Unit) {
@@ -958,103 +996,34 @@ private fun BriefFontPicks(brief: Brief) {
 }
 
 @Composable
-private fun BriefRenders(brief: Brief) {
+private fun BriefRenders(vm: VaultVm) {
     val t = LocalTaste.current
-    val scope = rememberCoroutineScope()
-    var open by remember(brief.title) { mutableStateOf(false) }
-    var busy by remember(brief.title) { mutableStateOf(false) }
-    var images by remember(brief.title) { mutableStateOf<List<String>>(emptyList()) }
-    var error by remember(brief.title) { mutableStateOf("") }
-
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable { open = !open }
-                .padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("renders", color = t.muted, fontSize = 11.sp, fontFamily = AppFont, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
-            Text(if (open) "▾" else "▸", color = t.muted, fontSize = 12.sp, fontFamily = AppFont)
+    Column(Modifier.fillMaxWidth()) {
+        FlatButton(
+            text = when {
+                vm.renderBusy -> "rendering…"
+                vm.renderImages.isEmpty() -> "render 2 samples"
+                else -> "render 2 more"
+            },
+            onClick = { vm.renderPreview() },
+        )
+        if (vm.renderError.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(vm.renderError, color = t.danger, fontSize = 12.sp, fontFamily = AppFont)
         }
-        if (open) {
-            FlatButton(
-                text = if (busy) "rendering…" else "render 2 samples",
-                onClick = render@{
-                    if (busy) return@render
-                    busy = true
-                    error = ""
-                    images = emptyList()
-                    scope.launch {
-                        try {
-                            val direction = JSONObject()
-                                .put("title", brief.title)
-                                .put("summary", listOf(brief.oneLiner, brief.shape).filter { it.isNotEmpty() }.joinToString(" — "))
-                                .put("tags", JSONArray(brief.themes.map { it.name }))
-                            val pal = JSONArray()
-                            brief.palette.forEach { pal.put(JSONObject().put("hex", it.hex).put("role", it.role)) }
-                            direction.put("palette", pal)
-                            val facets = JSONArray()
-                            brief.parts.forEach { facets.put(JSONObject().put("name", it.name).put("what", it.what)) }
-                            direction.put(
-                                "materials",
-                                JSONObject()
-                                    .put("name", brief.themes.firstOrNull()?.name ?: brief.kind)
-                                    .put("concept", brief.shape)
-                                    .put("facets", facets),
-                            )
-                            val subject = listOf(brief.title, brief.oneLiner)
-                                .filter { it.isNotEmpty() }.joinToString(" — ").ifEmpty { "this build" }
-                            val started = Api.previewStart("", direction, subject).optString("job_id")
-                            if (started.isEmpty()) throw IllegalStateException("no render job")
-                            while (true) {
-                                delay(1600)
-                                val job = Api.previewStatus(started)
-                                when (job.optString("state")) {
-                                    "done" -> {
-                                        val res = job.optJSONObject("result")
-                                        val arr = res?.optJSONArray("images") ?: JSONArray()
-                                        images = (0 until arr.length()).map { arr.optString(it) }
-                                        open = true
-                                        break
-                                    }
-                                    "error" -> {
-                                        error = "render failed: " + job.optString("error", "unknown")
-                                        break
-                                    }
-                                    "missing" -> {
-                                        error = "render job vanished"
-                                        break
-                                    }
-                                }
-                            }
-                        } catch (e: Exception) {
-                            error = "render failed: " + (e.message ?: "unknown")
-                        } finally {
-                            busy = false
-                        }
-                    }
-                },
-            )
-            if (error.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text(error, color = t.danger, fontSize = 12.sp, fontFamily = AppFont)
-            }
-            if (images.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    images.forEach { name ->
-                        AsyncImage(
-                            model = Api.mediaUrl(name),
-                            contentDescription = "sample render",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(t.surface2)
-                                .border(1.dp, t.line, RoundedCornerShape(0.dp)),
-                        )
-                    }
+        if (vm.renderImages.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                vm.renderImages.forEach { name ->
+                    AsyncImage(
+                        model = Api.mediaUrl(name),
+                        contentDescription = "sample render",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(t.surface2)
+                            .border(1.dp, t.line, RoundedCornerShape(0.dp)),
+                    )
                 }
             }
         }

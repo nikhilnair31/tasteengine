@@ -413,6 +413,9 @@ data class Brief(
     val slopBand: String = "",
     val slopFired: List<String> = emptyList(),
     val slopRepaired: Boolean = false,
+    /** Every preview batch the server has stored against this job, oldest first.
+     *  Reopening a brief seeds the renders section from here instead of nothing. */
+    val renders: List<String> = emptyList(),
 )
 
 /** One spark: a name, one line of what to make, why it fits now, and the refs
@@ -492,6 +495,17 @@ object BriefParse {
         val b = result.optJSONObject("brief") ?: return null
         val build = b.optJSONObject("build")
         val typeSystem = b.optJSONObject("type_system")
+
+        val renders = mutableListOf<String>()
+        result.optJSONArray("renders")?.let { a ->
+            for (i in 0 until a.length()) {
+                val imgs = a.optJSONObject(i)?.optJSONArray("images") ?: continue
+                for (j in 0 until imgs.length()) {
+                    val name = imgs.optString(j)
+                    if (name.isNotEmpty()) renders.add(name)
+                }
+            }
+        }
 
         val themes = mutableListOf<BriefTheme>()
         b.optJSONArray("themes")?.let { a ->
@@ -581,6 +595,7 @@ object BriefParse {
             slopBand = slop?.optString("band") ?: "",
             slopFired = slopFired,
             slopRepaired = slop?.optBoolean("repaired", false) ?: false,
+            renders = renders,
         )
     }
 }

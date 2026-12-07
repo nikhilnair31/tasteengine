@@ -492,6 +492,9 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         brief = null
         sparks = emptyList()
         briefJobId = null
+        renderImages = emptyList()
+        renderError = ""
+        renderBusy = false
         inspireMode = if (mode == "sparks") "sparks" else "brief"
         viewModelScope.launch {
             try {
@@ -513,6 +516,8 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                             } else {
                                 brief = BriefParse.fromJob(job)
                                 if (brief == null) briefError = "the server returned no brief"
+                                // Renders live on the job, so a reopened brief shows them.
+                                renderImages = brief?.renders ?: emptyList()
                             }
                             break
                         }
@@ -620,6 +625,58 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- renders for the shown brief. Held here, not in the composable: the
+    // brief list recomposes while a render runs, and local `remember` state was
+    // lost on every recomposition (the section appeared to collapse itself).
+    var renderBusy by mutableStateOf(false)
+        private set
+    var renderImages by mutableStateOf<List<String>>(emptyList())
+        private set
+    var renderError by mutableStateOf("")
+        private set
+
+    /** Render 2 samples for the shown brief. The server derives the direction. */
+    fun renderPreview() {
+        val id = briefJobId ?: return
+        if (renderBusy) return
+        renderBusy = true
+        renderError = ""
+        viewModelScope.launch {
+            try {
+                val started = Api.inspireJobPreview(id)
+                val pid = started.optString("job_id")
+                if (pid.isEmpty()) throw IllegalStateException("no render job")
+                var tries = 0
+                while (tries < 60) {
+                    delay(1600)
+                    tries += 1
+                    val job = Api.previewStatus(pid)
+                    when (job.optString("state")) {
+                        "done" -> {
+                            val arr = job.optJSONObject("result")?.optJSONArray("images") ?: JSONArray()
+                            val got = (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotEmpty() }
+                            if (got.isNotEmpty()) renderImages = renderImages + got
+                            break
+                        }
+                        "error" -> {
+                            renderError = "render failed: " + job.optString("error").ifEmpty { "unknown" }
+                            break
+                        }
+                        "missing" -> {
+                            renderError = "render job vanished"
+                            break
+                        }
+                    }
+                }
+                if (renderError.isEmpty() && renderImages.isEmpty()) renderError = "render timed out — try again"
+            } catch (e: Exception) {
+                renderError = "render failed: " + (e.message ?: "unknown")
+            } finally {
+                renderBusy = false
+            }
+        }
+    }
+
     /** Markdown of the current brief, for the copy button. */
     suspend fun briefMarkdown(): String {
         val id = briefJobId ?: return ""
@@ -654,6 +711,9 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         briefError = null
         briefAbout = ""
         briefJobId = null
+        renderImages = emptyList()
+        renderError = ""
+        renderBusy = false
     }
 
     private fun pairs(o: JSONObject, key: String): List<Pair<String, Int>> {
