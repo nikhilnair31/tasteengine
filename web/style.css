@@ -2359,30 +2359,35 @@ a.fu-title:hover { color: var(--accent-strong); }
 .brief-block .row-body .inspire-refs { margin-top: 2px; }
 
 /* ---------- inspire steer sheet (press and hold a bolt) ---------- */
+/* Steer sheet: the same tray as the multi-select #bulk-bar — same bottom
+   offset, same 6px padding, same hairline border, and NO drop shadow. It used
+   to float 84px up with a 40px blur, which read as a different component
+   family sitting over the grid instead of the action tray. */
 .steer-sheet {
   position: fixed; z-index: 260;
-  left: 50%; bottom: 84px; transform: translateX(-50%);
+  left: 50%; bottom: 18px; transform: translateX(-50%);
   width: min(560px, calc(100vw - 32px));
   background: var(--surface2);
   border: 1px solid var(--line-strong);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
-  padding: 12px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  padding: 6px;
 }
 .steer-sheet.hidden { display: none !important; }
 .steer-label {
   display: flex; align-items: baseline; gap: 8px;
   font-size: .7rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted);
-  margin-bottom: 8px;
+  margin: 0 0 6px; padding: 6px 8px 0;
 }
 .steer-seeds { color: var(--accent-strong); letter-spacing: 0; text-transform: none; }
 #steer-text {
-  width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px;
+  width: calc(100% - 4px); margin: 0 2px; box-sizing: border-box; resize: vertical; min-height: 64px;
   padding: 10px 12px; font-size: .92rem; line-height: 1.4;
   background: var(--bg2); color: var(--text);
   border: 1px solid var(--line); border-radius: 0;
 }
 #steer-text:focus { outline: none; border-color: var(--accent-dim); }
-.steer-modes { display: flex; gap: 0; margin-top: 10px; }
+.steer-modes { display: flex; gap: 0; margin: 6px 2px 0; }
 .steer-mode {
   height: 30px; padding: 0 12px;
   background: transparent; color: var(--muted);
@@ -2391,7 +2396,7 @@ a.fu-title:hover { color: var(--accent-strong); }
 }
 .steer-mode + .steer-mode { margin-left: -1px; }
 .steer-mode[aria-pressed="true"] { background: var(--text); color: var(--accent); border-color: var(--text); }
-.steer-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.steer-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 6px 2px 2px; }
 .steer-fire {
   height: 38px; padding: 0 16px;
   background: var(--accent); color: var(--on-accent);
@@ -2700,7 +2705,7 @@ a.fu-title:hover { color: var(--accent-strong); }
   }
 
   /* bulk bar recentered in the main field (always the collapsed offset) */
-  #bulk-bar, #cleanup-bulk-bar { left: calc(var(--rail-pad, 60px) + (100vw - var(--rail-pad, 60px)) / 2); transition: left 220ms ease; }
+  #bulk-bar, #cleanup-bulk-bar, #steer-sheet { left: calc(var(--rail-pad, 60px) + (100vw - var(--rail-pad, 60px)) / 2); transition: left 220ms ease; }
 
   /* collapsed strip: only icons, no brand text, no labels — everything
      centered in the 60px column */
@@ -3428,7 +3433,7 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   .mobnav { display: flex; }
 
   /* the seed tray rides above the bottom nav, not on top of it */
-  #bulk-bar { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+  #bulk-bar, #steer-sheet { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ============================================================
