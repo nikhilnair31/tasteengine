@@ -873,10 +873,10 @@ private fun InspireGallery(
                     Canvas(
                         Modifier
                             .align(Alignment.TopStart)
-                            .size(30.dp),
+                            .size(40.dp),
                     ) {
                         val c = if (b.mode == "sparks") Color(0xFFF0B429) else t.accentStrong
-                        val thick = 5.dp.toPx()
+                        val thick = 8.dp.toPx()
                         drawRect(
                             c,
                             topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),

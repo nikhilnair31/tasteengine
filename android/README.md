@@ -61,6 +61,11 @@ app-private `SharedPreferences`.
   the screen like a post's detail: back control at the top, and at the bottom the
   same 56dp action bar (`detail delete share`, canvas ground, fixed cells) —
   share the self-contained HTML or delete the job behind a confirm.
+- **Gallery marks** — every inspire card carries an L bracket on its own dark
+  ground at the top-left corner, outside the picture: accent rose for a brief,
+  amber for sparks. The filter sheet has a `show` group (all / briefs / sparks)
+  that narrows the gallery, separate from `next run`, which picks the mode of the
+  run you are about to fire.
 - **Renders** — inside a brief: an `L`/`M`/`H` quality chip, a `− n +` count
   stepper (1–5) and a render button (photo glyph). Renders attach to the job and
   repaint from the job payload when the brief is reopened, on any device.

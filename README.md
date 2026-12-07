@@ -255,6 +255,12 @@ confirm. Quality shows as an `L`/`M`/`H` chip, the count as a `− n +` stepper 
 the same chip box, and renders as a photo glyph. Palette swatches and font picks
 scroll sideways in one row instead of wrapping into ragged rows.
 
+**The inspire gallery** splits the two modes at a glance: each card carries an L
+bracket on its own dark ground at the top-left corner — accent rose for a brief,
+amber for sparks — and the filter sheet has a `show` group (all / briefs /
+sparks) for the gallery, separate from the mode of the run about to be fired.
+A spark card also scrolls the posts it cites in a strip of its own.
+
 **Where a run starts from.** An inspire can be seeded by posts instead of typed
 from scratch: the hover bolt on a card, the bolt in the detail view, or a
 multi-selection tray (`inspire N`). Firing a seeded run spends the tray and
