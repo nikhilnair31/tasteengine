@@ -129,10 +129,13 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
     LaunchedEffect(vm.pendingSeeds) {
         if (vm.pendingSeeds.isNotEmpty()) {
             val seeds = vm.consumeSeeds()
-            ask = ""
+            // the steer sheet picked the mode and the ask; default to one build
+            val mode = vm.consumeSeedMode()
+            val about = vm.consumeSeedAbout()
+            ask = about
             query = ""
-            vm.inspireMode = "brief"
-            vm.runBrief("", seeds, mode = "brief")
+            vm.inspireMode = mode
+            vm.runBrief(about, seeds, mode = mode)
         }
     }
 

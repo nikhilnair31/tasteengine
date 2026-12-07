@@ -715,11 +715,32 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
     // ---- seeds handed over from a post or a selection, consumed by the inspire tab
 
     var pendingSeeds by mutableStateOf<List<String>>(emptyList())
+    /** Mode + ask chosen on the steer sheet, picked up with the seeds. */
+    private var pendingMode: String = "brief"
+    private var pendingAbout: String = ""
         private set
 
     /** Queue post ids to build a brief around; the inspire tab fires as soon as it shows. */
-    fun seedInspire(ids: List<String>) {
-        if (ids.isNotEmpty()) pendingSeeds = ids.distinct().take(200)
+    /** Hand a seed set (and the mode the user picked on the steer sheet) to the
+     *  inspire tab. Seeds no longer imply one build on their own. */
+    fun seedInspire(ids: List<String>, mode: String = "brief", about: String = "") {
+        if (ids.isNotEmpty()) {
+            pendingSeeds = ids.distinct().take(200)
+            pendingMode = if (mode == "sparks") "sparks" else "brief"
+            pendingAbout = about.trim()
+        }
+    }
+
+    fun consumeSeedMode(): String {
+        val m = pendingMode
+        pendingMode = "brief"
+        return m
+    }
+
+    fun consumeSeedAbout(): String {
+        val a = pendingAbout
+        pendingAbout = ""
+        return a
     }
 
     fun consumeSeeds(): List<String> {

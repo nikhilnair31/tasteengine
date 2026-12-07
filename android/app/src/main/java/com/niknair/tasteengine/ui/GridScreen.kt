@@ -89,7 +89,7 @@ fun GridScreen(
     vm: VaultVm,
     openDetail: (String) -> Unit,
     openSettings: () -> Unit = {},
-    onInspire: (List<String>) -> Unit = {},
+    onInspire: (List<String>, String) -> Unit = { _, _ -> },
 ) {
     val t = LocalTaste.current
     val context = LocalContext.current
@@ -101,6 +101,8 @@ fun GridScreen(
     var searchFocused by remember { mutableStateOf(false) }
     // press-and-hold starts a selection, tap toggles while one is open
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // non-null while the steer sheet is up for that seed set
+    var steerSeeds by remember { mutableStateOf<List<String>?>(null) }
 
     // load-more watch: read scroll state inside snapshotFlow, NOT in composition —
     // reading layoutInfo during composition recomposed the whole screen on every
@@ -211,11 +213,9 @@ fun GridScreen(
                     fontFamily = AppFont,
                 )
                 Spacer(Modifier.weight(1f))
-                // bolt = build from this selection, trash = delete it
+                // bolt = steer this selection: the sheet asks build or sparks
                 SelectionIcon(desc = "inspire from ${selected.size}", onClick = {
-                    val ids = selected.toList()
-                    selected = emptySet()
-                    onInspire(ids)
+                    steerSeeds = selected.toList()
                 }) {
                     BoltGlyph(t.accentStrong, Modifier.size(20.dp), desc = null)
                 }
@@ -228,7 +228,11 @@ fun GridScreen(
                     Icon(Icons.Default.Delete, contentDescription = null, tint = t.danger, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                FlatButton("x", ghost = true, onClick = { selected = emptySet() })
+                // same 38dp square as its neighbours: it was a text FlatButton,
+                // which rendered short and small next to two icon buttons
+                SelectionIcon(desc = "clear selection", onClick = { selected = emptySet() }) {
+                    Icon(Icons.Default.Close, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
+                }
             }
         } else Row(
             Modifier
@@ -276,6 +280,18 @@ fun GridScreen(
     }
     if (showSheet) {
         ViewSheet(vm = vm, onDismiss = { showSheet = false }, onNewSave = { showNote = true }, onSettings = openSettings)
+    }
+    steerSeeds?.let { seeds ->
+        SteerSheet(
+            count = seeds.size,
+            onDismiss = { steerSeeds = null },
+            onFire = { mode, about ->
+                steerSeeds = null
+                selected = emptySet()
+                vm.seedInspire(seeds, mode, about)
+                onInspire(seeds, mode)
+            },
+        )
     }
 }
 
@@ -594,6 +610,59 @@ fun VaultCard(
                     Modifier
                         .matchParentSize()
                         .background(t.accentStrong.copy(alpha = 0.28f)),
+                )
+            }
+        }
+    }
+}
+
+/** Steer this selection: the web sheet, on the phone. Two actions, no mode
+ *  strip — BUILD makes one build, SPARKS makes a spread of one-liners. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SteerSheet(count: Int, onDismiss: () -> Unit, onFire: (String, String) -> Unit) {
+    val t = LocalTaste.current
+    var ask by remember { mutableStateOf(if (count == 1) "build around this post" else "build around $count selected posts") }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = t.surface,
+        dragHandle = null,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 26.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("steer it")
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (count == 1) "1 post" else "$count posts",
+                    color = t.accentStrong,
+                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            TasteField(
+                value = ask,
+                onValueChange = { ask = it },
+                placeholder = "build around this post — keep …",
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = false,
+                minLines = 3,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FlatButton(
+                    text = "sparks",
+                    ghost = true,
+                    onClick = { onFire("sparks", ask) },
+                )
+                Spacer(Modifier.width(8.dp))
+                FlatButton(
+                    text = "build",
+                    onClick = { onFire("brief", ask) },
                 )
             }
         }
