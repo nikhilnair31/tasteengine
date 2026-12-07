@@ -816,7 +816,9 @@ private fun InspireGallery(
                 items(recent.size) { i ->
                     val b = recent[i]
                     val isPicked = picked.contains(b.jobId)
-                    Column(
+                    // the card's chrome lives on the Box so the corner mark can
+                    // sit on the card's own ground, outside the picture
+                    Box(
                         Modifier
                             .fillMaxWidth()
                             .background(if (isPicked) t.accentStrong.copy(alpha = 0.18f) else t.surface)
@@ -828,9 +830,9 @@ private fun InspireGallery(
                             .combinedClickable(
                                 onClick = { if (picked.isEmpty()) onOpen(b.jobId) else onToggle(b.jobId) },
                                 onLongClick = { onToggle(b.jobId) },
-                            )
-                            .padding(8.dp),
+                            ),
                     ) {
+                    Column(Modifier.fillMaxWidth().padding(8.dp)) {
                         // the card image always shows when the job has one —
                         // the server sends the first reference's cover and its
                         // real aspect (same payload the web gallery renders)
@@ -851,40 +853,7 @@ private fun InspireGallery(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                                // no word: an L bracket in the top-left corner
-                                // says which it is. brief = accent rose,
-                                // sparks = amber — far enough apart to tell at a
-                                // glance, unlike rose against teal.
-                                Canvas(
-                                    Modifier
-                                        .align(Alignment.TopStart)
-                                        .size(22.dp),
-                                ) {
-                                    val c = if (b.mode == "sparks") Color(0xFFF0B429) else t.accentStrong
-                                    val thick = 3.dp.toPx()
-                                    drawRect(
-                                        c,
-                                        topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
-                                        size = androidx.compose.ui.geometry.Size(size.width, thick),
-                                    )
-                                    drawRect(
-                                        c,
-                                        topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
-                                        size = androidx.compose.ui.geometry.Size(thick, size.height),
-                                    )
-                                }
                             }
-                            Spacer(Modifier.height(6.dp))
-                        }
-                        if (cover.isEmpty()) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .background(
-                                        if (b.mode == "sparks") Color(0xFFF0B429) else t.accentStrong,
-                                    ),
-                            )
                             Spacer(Modifier.height(6.dp))
                         }
                         Text(
@@ -898,6 +867,27 @@ private fun InspireGallery(
                         )
                         // No slop score / band on the card: the grid is a
                         // picture and a name. The number still lives in the brief.
+                    }
+                    // L bracket on the card's own dark ground, outside the
+                    // picture: brief = accent rose, sparks = amber
+                    Canvas(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .size(30.dp),
+                    ) {
+                        val c = if (b.mode == "sparks") Color(0xFFF0B429) else t.accentStrong
+                        val thick = 5.dp.toPx()
+                        drawRect(
+                            c,
+                            topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                            size = androidx.compose.ui.geometry.Size(size.width, thick),
+                        )
+                        drawRect(
+                            c,
+                            topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                            size = androidx.compose.ui.geometry.Size(thick, size.height),
+                        )
+                    }
                     }
                 }
             }
