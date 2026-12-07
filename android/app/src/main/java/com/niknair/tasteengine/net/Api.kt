@@ -282,12 +282,19 @@ object Api {
 
     /** Render samples for a finished brief. The server derives subject and
      *  direction from the job itself, so the client sends no body. */
-    suspend fun inspireJobPreview(jobId: String): JSONObject = withContext(Dispatchers.IO) {
+    suspend fun inspireJobPreview(
+        jobId: String,
+        count: Int = 2,
+        quality: String = "medium",
+    ): JSONObject = withContext(Dispatchers.IO) {
         exec(
             buildRequest(
                 "api/inspire/" + jobId.trim('/') + "/preview",
                 method = "POST",
-                body = "{}".toRequestBody(JSON),
+                body = jsonPayload(
+                    "count" to count.coerceIn(1, 5),
+                    "quality" to quality,
+                ),
             )
         )
     }

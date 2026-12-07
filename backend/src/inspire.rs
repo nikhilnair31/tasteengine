@@ -1145,6 +1145,19 @@ pub fn recent(conn: &Connection, limit: i64) -> Value {
                 let h = row.get("height").and_then(|v| v.as_i64()).unwrap_or(0) as f64;
                 if w > 0.0 && h > 0.0 { Some((w / h).clamp(0.45, 2.2)) } else { None }
             });
+        // The newest generated render, if this brief has one. The gallery shows
+        // it instead of the closest reference's cover: it is what the brief
+        // actually produced.
+        let render = result
+            .get("renders")
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.last())
+            .and_then(|r| r.get("images"))
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.first())
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         jobs.push(json!({
             "job_id": row.get("job_id").cloned().unwrap_or(json!("")),
             "updated_at": row.get("updated_at").cloned().unwrap_or(json!("")),
@@ -1163,6 +1176,7 @@ pub fn recent(conn: &Connection, limit: i64) -> Value {
                 .cloned()
                 .unwrap_or_else(|| json!(if mode == "sparks" { format!("{} ideas", sparks.len()) } else { String::new() })),
             "thumb": thumb,
+            "render": render,
             "aspect": aspect,
             "slop": result.get("slop").cloned().unwrap_or(Value::Null),
         }));
@@ -1290,7 +1304,7 @@ pub fn brief_markdown(conn: &Connection, job_id: &str) -> Result<String, String>
         .collect();
     if !steal_lines.is_empty() {
         md.push_str("## steal\n\n");
-        for line in steal_lines.drain(..) {
+        for line in &steal_lines {
             md.push_str(&format!("- {line}\n"));
         }
         md.push('\n');
@@ -1860,12 +1874,12 @@ fn run_brief_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<Va
             }
         }
     }
-    if !issues.is_empty() {
-        return Err(format!(
-            "the {kind} brief failed the kind contract after one retry: {}",
-            issues.join("; ")
-        ));
-    }
+    // The kind contract is advisory now. A brief that is missing "plot" or a
+    // "premise" still has a palette, a prompt and steps worth showing; failing
+    // the whole run over a checklist item wasted two generations and showed
+    // the owner an error instead of a brief. Keep the best one and record what
+    // the gate wanted.
+    let contract_issues = issues.clone();
 
     // A suggestion that reads like every other model's output is not worth
     // showing. Score it on the named slop tells; if it is obvious (>= 31), one
@@ -1895,7 +1909,8 @@ fn run_brief_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<Va
         "slop": slop,
         "contract": {
             "kind": kind,
-            "ok": issues.is_empty(),
+            "ok": contract_issues.is_empty(),
+            "issues": contract_issues,
             "retried": retried,
         },
         "recency": {
@@ -2325,8 +2340,28 @@ const PREVIEW_VARIATIONS: &[&str] = &[
     "bold dramatic composition, pushed contrast and scale",
 ];
 
-fn preview_model() -> String {
-    std::env::var("TV_PREVIEW_IMAGE_MODEL").unwrap_or_else(|_| "google/gemini-3.1-flash-image".into())
+/// Render quality picks the image model: high/low may be pointed at a stronger
+/// or cheaper slug through env, and anything unset falls back to the default.
+fn preview_model_for(quality: &str) -> String {
+    let key = match quality {
+        "high" => "TV_PREVIEW_IMAGE_MODEL_HIGH",
+        "low" => "TV_PREVIEW_IMAGE_MODEL_LOW",
+        _ => "TV_PREVIEW_IMAGE_MODEL",
+    };
+    let pick = std::env::var(key).ok().filter(|v| !v.trim().is_empty());
+    pick.or_else(|| std::env::var("TV_PREVIEW_IMAGE_MODEL").ok())
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| "google/gemini-3.1-flash-image".into())
+}
+
+/// How many reference images each quality feeds the renderer, and how much
+/// extra fidelity the prompt asks for.
+fn preview_quality(q: &str) -> (&'static str, usize, &'static str) {
+    match q {
+        "low" => ("low", 2, "clean simple composition, one subject, no fine detail"),
+        "high" => ("high", 6, "high fidelity: exact materials, seams, wear, and lighting falloff; every surface readable at print size"),
+        _ => ("medium", 4, "the materials clearly readable up close"),
+    }
 }
 
 static PREVIEW_QUEUE: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
@@ -2430,7 +2465,7 @@ fn decode_b64(data: &str) -> Vec<u8> {
     base64::engine::general_purpose::STANDARD.decode(data).unwrap_or_default()
 }
 
-fn call_preview_image(prompt: &str, ref_b64s: &[String]) -> Result<Vec<u8>, String> {
+fn call_preview_image(prompt: &str, ref_b64s: &[String], model: &str) -> Result<Vec<u8>, String> {
     if !ref_b64s.is_empty() {
         let mut content: Vec<Value> = Vec::new();
         content.push(json!({"type": "text", "text": prompt}));
@@ -2442,7 +2477,7 @@ fn call_preview_image(prompt: &str, ref_b64s: &[String]) -> Result<Vec<u8>, Stri
         }
         content.push(json!({"type": "text", "text": "The reference images above carry the exact palette, material and finish to apply. Fuse them with the requested subject; do not copy the references' literal objects."}));
         let payload = json!({
-            "model": preview_model(),
+            "model": model,
             "messages": [{"role": "user", "content": content}],
             "modalities": ["text", "image"],
         });
@@ -2468,7 +2503,7 @@ fn call_preview_image(prompt: &str, ref_b64s: &[String]) -> Result<Vec<u8>, Stri
         }
         // fall through to the images endpoint
     }
-    let payload = json!({"model": preview_model(), "prompt": prompt, "n": 1});
+    let payload = json!({"model": model, "prompt": prompt, "n": 1});
     let api_key = std::env::var("OPENROUTER_API_KEY").unwrap_or_default();
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(300)).build();
     let resp = match agent
@@ -2565,7 +2600,15 @@ fn run_preview_job(conn: &Connection, job_id: &str) {
             .and_then(|v| v.as_array())
             .map(|a| a.iter().filter_map(|v| v.as_i64()).collect())
             .unwrap_or_default();
-        let refs = preview_ref_payload(conn, &inspire_job_id, &anchor_ids, 5);
+        let quality = params.get("quality").and_then(|v| v.as_str()).unwrap_or("medium").to_string();
+        let count = params
+            .get("count")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(PREVIEW_COUNT as i64)
+            .clamp(1, 5) as usize;
+        let (quality, ref_cap, fidelity) = preview_quality(&quality);
+        let model = preview_model_for(quality);
+        let refs = preview_ref_payload(conn, &inspire_job_id, &anchor_ids, ref_cap);
         if subject.is_empty() {
             return Err("empty subject".into());
         }
@@ -2573,13 +2616,19 @@ fn run_preview_job(conn: &Connection, job_id: &str) {
             return Err("no direction to apply".into());
         }
         let mut images: Vec<String> = Vec::new();
-        for i in 0..PREVIEW_COUNT {
+        for i in 0..count {
             let variation = PREVIEW_VARIATIONS[i % PREVIEW_VARIATIONS.len()];
-            let prompt = preview_prompt(&direction, &subject, variation);
-            let blob = call_preview_image(&prompt, &refs)?;
+            let prompt = format!("{} — {}", preview_prompt(&direction, &subject, variation), fidelity);
+            let blob = call_preview_image(&prompt, &refs, &model)?;
             images.push(store_preview(job_id, i, &blob)?);
         }
-        Ok(json!({"subject": subject, "images": images, "model": preview_model(), "refs": refs.len()}))
+        Ok(json!({
+            "subject": subject,
+            "images": images,
+            "model": model,
+            "quality": quality,
+            "refs": refs.len(),
+        }))
     })();
     match result {
         Ok(result_json) => {
@@ -2759,7 +2808,14 @@ pub fn subject_for_job(conn: &Connection, job_id: &str) -> String {
     }
 }
 
-pub fn preview_start(conn: &Connection, inspire_job_id: &str, direction: &Value, subject: &str) -> Result<String, String> {
+pub fn preview_start(
+    conn: &Connection,
+    inspire_job_id: &str,
+    direction: &Value,
+    subject: &str,
+    count: usize,
+    quality: &str,
+) -> Result<String, String> {
     let direction = if direction.is_object() { direction.clone() } else { json!({}) };
     let subject: String = subject.trim().chars().take(600).collect();
     if subject.is_empty() {
@@ -2777,11 +2833,18 @@ pub fn preview_start(conn: &Connection, inspire_job_id: &str, direction: &Value,
         }
     }
     let job_id = urandom_hex(6);
+    let quality = match quality {
+        "low" => "low",
+        "high" => "high",
+        _ => "medium",
+    };
     let params = json!({
         "inspire_job_id": inspire_job_id,
         "direction": direction,
         "subject": subject,
         "anchor_ids": anchor_ids,
+        "count": count.clamp(1, 5),
+        "quality": quality,
     });
     let _ = conn.execute(
         "INSERT INTO preview_jobs(job_id, inspire_job_id, state, params, updated_at) VALUES(?,?, 'queued', ?, datetime('now'))",

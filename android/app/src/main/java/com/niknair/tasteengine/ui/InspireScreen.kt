@@ -3,12 +3,14 @@ package com.niknair.tasteengine.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -188,7 +190,11 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         // (enter fires the brief) and hamburger for filter/sort. No
         // navigationBarsPadding: the tab bar below already consumes the inset,
         // and stacking it here leaves a crimson gap between the two bars.
-        if (picked.isNotEmpty()) {
+        // A brief or a sparks run owns the whole screen: no search field, no
+        // hamburger. Those belong to the grid.
+        if (brief != null || vm.sparks.isNotEmpty()) {
+            // nothing
+        } else if (picked.isNotEmpty()) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -439,10 +445,13 @@ private fun BriefBody(
             }
             if (brief.buildPrompt.isNotEmpty()) {
                 Section("build prompt", "build prompt") {
+                    // Was surface2 (near black) behind body text: on the charcoal
+                    // field it read as a hole. A hairline box on the field is
+                    // enough to say "this is the block you copy".
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .background(t.surface2)
+                            .background(t.surface.copy(alpha = 0.55f))
                             .border(1.dp, t.line, RoundedCornerShape(0.dp))
                             .padding(12.dp),
                     ) {
@@ -454,7 +463,11 @@ private fun BriefBody(
                             lineHeight = 18.sp,
                         )
                         Spacer(Modifier.height(8.dp))
-                        FlatButton(text = "copy", ghost = true, onClick = onCopyPrompt)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            SelectionIcon(desc = "copy the build prompt", onClick = onCopyPrompt) {
+                                CopyGlyph(t.text, Modifier.size(18.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -519,16 +532,18 @@ private fun BriefBody(
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
-            // the brief leaves the app as a file, not only as clipboard text
-            FlowRow(
+            // One action, icon only: the share sheet carries the file (and the
+            // copy target with it). Two text buttons for one intent read as
+            // clutter at the end of every brief.
+            Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 18.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.End,
             ) {
-                FlatButton(text = "copy markdown", ghost = true, onClick = onCopyPrompt)
-                FlatButton(text = "export html", onClick = onExportBrief)
+                SelectionIcon(desc = "share this brief", onClick = onExportBrief) {
+                    Icon(Icons.Default.Share, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }
@@ -544,6 +559,11 @@ private fun BriefHead(brief: Brief, about: String) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Order the owner asked for: what was asked, then the kind, then the
+            // quality band.
+            if (about.isNotBlank()) {
+                MetaChip("asked · $about", t.muted, Modifier.weight(1f, fill = false))
+            }
             if (brief.kind.isNotEmpty()) {
                 MetaChip(brief.kind, t.muted)
             }
@@ -560,9 +580,7 @@ private fun BriefHead(brief: Brief, about: String) {
                     filled = true,
                 )
             }
-            if (about.isNotBlank()) {
-                MetaChip("asked · $about", t.muted, Modifier.weight(1f, fill = false))
-            } else {
+            if (about.isBlank()) {
                 MetaChip("vault pick", t.muted)
             }
         }
@@ -585,6 +603,57 @@ private fun BriefHead(brief: Brief, about: String) {
                 lineHeight = 18.sp,
             )
         }
+    }
+}
+
+/** Two offset squares: "copy", without pulling in icons-extended. */
+/** A frame with a spark: "make pictures from this". */
+@Composable
+private fun RenderGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = size.minDimension * 0.09f)
+        drawRoundRect(
+            color = tint,
+            topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+            size = androidx.compose.ui.geometry.Size(w, h),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(0f),
+            style = stroke,
+        )
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.58f, h * 0.24f)
+            lineTo(w * 0.44f, h * 0.54f)
+            lineTo(w * 0.56f, h * 0.54f)
+            lineTo(w * 0.46f, h * 0.78f)
+            lineTo(w * 0.68f, h * 0.46f)
+            lineTo(w * 0.55f, h * 0.46f)
+            close()
+        }
+        drawPath(p, color = tint)
+    }
+}
+
+@Composable
+private fun CopyGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = size.minDimension * 0.09f)
+        drawRoundRect(
+            color = tint,
+            topLeft = androidx.compose.ui.geometry.Offset(w * 0.30f, h * 0.10f),
+            size = androidx.compose.ui.geometry.Size(w * 0.60f, h * 0.60f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f),
+            style = stroke,
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = androidx.compose.ui.geometry.Offset(w * 0.10f, h * 0.30f),
+            size = androidx.compose.ui.geometry.Size(w * 0.60f, h * 0.60f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f),
+            style = stroke,
+        )
     }
 }
 
@@ -664,7 +733,10 @@ private fun InspireGallery(
                         // the card image always shows when the job has one —
                         // the server sends the first reference's cover and its
                         // real aspect (same payload the web gallery renders)
-                        if (b.thumb.isNotEmpty()) {
+                        // A generated render beats the closest-reference cover:
+                        // it is what the brief actually asked the model to make.
+                        val cover = b.render.ifEmpty { b.thumb }
+                        if (cover.isNotEmpty()) {
                             Box(
                                 Modifier
                                     .fillMaxWidth()
@@ -673,7 +745,7 @@ private fun InspireGallery(
                                     .border(1.dp, t.line, RoundedCornerShape(0.dp)),
                             ) {
                                 AsyncImage(
-                                    model = Api.mediaUrl(b.thumb),
+                                    model = Api.mediaUrl(cover),
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
@@ -690,19 +762,8 @@ private fun InspireGallery(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (b.score >= 0) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "${b.score} · ${b.band.lowercase()}",
-                                color = when (b.band.lowercase()) {
-                                    "obvious", "template" -> t.danger
-                                    "mild" -> t.accentStrong
-                                    else -> t.muted
-                                },
-                                fontSize = 10.sp,
-                                fontFamily = AppFont,
-                            )
-                        }
+                        // No slop score / band on the card: the grid is a
+                        // picture and a name. The number still lives in the brief.
                     }
                 }
             }
@@ -1005,14 +1066,53 @@ private fun BriefFontPicks(brief: Brief) {
 private fun BriefRenders(vm: VaultVm) {
     val t = LocalTaste.current
     Column(Modifier.fillMaxWidth()) {
-        FlatButton(
-            text = when {
-                vm.renderBusy -> "rendering…"
-                vm.renderImages.isEmpty() -> "render 2 samples"
-                else -> "render 2 more"
-            },
-            onClick = { vm.renderPreview() },
-        )
+        // One control row: quality cycles low -> medium -> high, the count is a
+        // plus/minus stepper (1..5), and the render button is an icon.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Chip(
+                label = vm.renderQuality,
+                active = vm.renderQuality != "medium",
+                count = null,
+            ) {
+                vm.renderQuality = when (vm.renderQuality) {
+                    "low" -> "medium"
+                    "medium" -> "high"
+                    else -> "low"
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SelectionIcon(desc = "fewer renders", onClick = {
+                    if (vm.renderCount > 1) vm.renderCount -= 1
+                }) {
+                    Text("−", color = t.text, fontSize = 18.sp, fontFamily = AppFont)
+                }
+                Text(
+                    vm.renderCount.toString(),
+                    color = t.text,
+                    fontSize = 13.sp,
+                    fontFamily = AppFont,
+                    modifier = Modifier.width(30.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                SelectionIcon(desc = "more renders", onClick = {
+                    if (vm.renderCount < 5) vm.renderCount += 1
+                }) {
+                    Text("+", color = t.text, fontSize = 18.sp, fontFamily = AppFont)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            SelectionIcon(
+                desc = if (vm.renderBusy) "rendering" else "render ${vm.renderCount} samples",
+                onClick = { if (!vm.renderBusy) vm.renderPreview() },
+            ) {
+                if (vm.renderBusy) {
+                    PulseText("…", t.accentStrong)
+                } else {
+                    RenderGlyph(t.accentStrong, Modifier.size(18.dp))
+                }
+            }
+        }
         if (vm.renderError.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(vm.renderError, color = t.danger, fontSize = 12.sp, fontFamily = AppFont)

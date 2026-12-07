@@ -2110,7 +2110,16 @@ async fn inspire_preview_start_route(
     let direction = body.get("direction").cloned().unwrap_or(json!({}));
     let inspire_job_id = body.get("inspire_job_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let subject = body.get("subject").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    with_conn(&state, |conn| match inspire::preview_start(conn, &inspire_job_id, &direction, &subject) {
+    let count = body.get("count").and_then(|v| v.as_i64()).unwrap_or(2);
+    let quality = body.get("quality").and_then(|v| v.as_str()).unwrap_or("medium").to_string();
+    with_conn(&state, |conn| match inspire::preview_start(
+        conn,
+        &inspire_job_id,
+        &direction,
+        &subject,
+        count.clamp(1, 5) as usize,
+        &quality,
+    ) {
         Ok(job_id) => Json(json!({"job_id": job_id})).into_response(),
         Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({"detail": e}))).into_response(),
     })
@@ -2142,7 +2151,16 @@ async fn inspire_preview_from_job_route(
             .trim()
             .to_string();
         let subject = if asked.is_empty() { inspire::subject_for_job(conn, &job_id) } else { asked };
-        match inspire::preview_start(conn, &job_id, &direction, &subject) {
+        let count = body.get("count").and_then(|v| v.as_i64()).unwrap_or(2);
+        let quality = body.get("quality").and_then(|v| v.as_str()).unwrap_or("medium").to_string();
+        match inspire::preview_start(
+            conn,
+            &job_id,
+            &direction,
+            &subject,
+            count.clamp(1, 5) as usize,
+            &quality,
+        ) {
             Ok(preview_job) => Json(json!({ "job_id": preview_job, "subject": subject })).into_response(),
             Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "detail": e }))).into_response(),
         }

@@ -588,6 +588,7 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                             score = slop?.optInt("score", -1) ?: -1,
                             band = slop?.optString("band") ?: "",
                             thumb = j.optString("thumb"),
+                            render = j.optString("render"),
                             aspect = j.optDouble("aspect", 0.0).toFloat(),
                             updatedAt = j.optString("updated_at"),
                         )
@@ -659,14 +660,20 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         private set
 
     /** Render 2 samples for the shown brief. The server derives the direction. */
+    /** Render controls: quality cycles low -> medium -> high, count is 1..5. */
+    var renderQuality by mutableStateOf("medium")
+    var renderCount by mutableStateOf(2)
+
     fun renderPreview() {
         val id = briefJobId ?: return
         if (renderBusy) return
         renderBusy = true
         renderError = ""
+        val quality = renderQuality
+        val count = renderCount.coerceIn(1, 5)
         viewModelScope.launch {
             try {
-                val started = Api.inspireJobPreview(id)
+                val started = Api.inspireJobPreview(id, count, quality)
                 val pid = started.optString("job_id")
                 if (pid.isEmpty()) throw IllegalStateException("no render job")
                 var tries = 0
@@ -792,6 +799,8 @@ data class RecentBrief(
     val score: Int,
     val band: String,
     val thumb: String,
+    /** Newest generated render for this brief, "" when none was made. */
+    val render: String = "",
     /** Real aspect of the first reference's cover, clamped server-side; 0 = unknown. */
     val aspect: Float = 0f,
     val updatedAt: String,
