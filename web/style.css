@@ -724,6 +724,9 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   /* every card is an island: its own layout, paint and style scope. A hover or
      a re-pack then invalidates one card, not the 300-card grid layer. */
   contain: layout paint style;
+  /* makes cqi below resolve against the CARD, not the viewport: the action
+     row scales with card width instead of a fixed 40px */
+  container-type: inline-size;
   background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--radius-lg); overflow: hidden; cursor: pointer;
   transition: border-color var(--motion), transform var(--motion);
@@ -731,8 +734,9 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 }
 .card:hover { border-color: var(--accent-dim); transform: translateY(-2px); }
 .card-hover-actions {
-  position: absolute; top: 8px; right: 8px; z-index: 2;
-  display: flex; gap: 6px;
+  position: absolute; top: 6px; right: 6px; z-index: 2;
+  display: flex; gap: 4px;
+  max-width: calc(100% - 12px);
   opacity: 0; pointer-events: none;
   transition: opacity var(--motion);
 }
@@ -740,7 +744,10 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   opacity: 1; pointer-events: auto;
 }
 .card-hover-btn {
-  width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0;
+  /* Sized off the card, not a fixed 40px. Four 40px buttons + gaps = 188px,
+     which overflowed every density below a 400px column (dense = 150px). */
+  width: clamp(20px, 15cqi, 30px); height: clamp(20px, 15cqi, 30px);
+  min-width: 0; min-height: 0; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   background: color-mix(in srgb, var(--bar) 88%, transparent);
   border: 1px solid var(--line-strong); color: var(--muted);
@@ -748,11 +755,14 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 }
 .card-hover-btn:hover { color: var(--accent-strong); border-color: var(--accent-dim); background: var(--surface2); }
 .card-hover-btn.card-hover-open { color: var(--accent-strong); }
-.card-hover-btn .ic svg { width: 18px; height: 18px; }
+.card-hover-btn .ic { width: auto; height: auto; }
+.card-hover-btn .ic svg {
+  width: clamp(11px, 8.5cqi, 17px); height: clamp(11px, 8.5cqi, 17px);
+}
 /* bolt sits FIRST in the cluster, and delete is separated from its neighbours
    so a fast click cannot land a delete where a zap was meant. */
 .card-hover-btn.card-hover-inspire { color: var(--accent-strong); }
-.card-hover-btn.card-hover-delete { margin-left: 10px; }
+.card-hover-btn.card-hover-delete { margin-left: 6px; }
 .card-hover-btn.card-hover-delete:hover { color: var(--danger); border-color: var(--danger); }
 .card-hover-btn.flash-ok { color: var(--ok); border-color: var(--ok); }
 .card-hover-btn.flash-fail { color: var(--danger); border-color: var(--danger); }
@@ -3389,6 +3399,7 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   .card.touch-actions { z-index: 3; }
   .card.touch-actions .card-hover-actions { opacity: 1; pointer-events: auto; }
   .card-hover-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+  .card-hover-btn .ic svg { width: 18px; height: 18px; }
   .cmd-chip { min-height: 44px; }
 
   /* detail: title gets the full width, actions drop to their own row */
@@ -3417,6 +3428,8 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   .card-hover-btn {
     width: 40px; height: 40px; min-width: 40px; min-height: 40px;
   }
+  /* finger-sized targets keep the full 40px; only the glyph stays fixed */
+  .card-hover-btn .ic svg { width: 18px; height: 18px; }
   /* one visible action per card: the bolt */
   .card .card-hover-actions .card-hover-open,
   .card .card-hover-actions .card-hover-copy,
