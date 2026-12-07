@@ -601,19 +601,6 @@ private fun BriefBody(
                                         modifier = Modifier.padding(6.dp),
                                     )
                                 }
-                                Box(
-                                    Modifier
-                                        .align(Alignment.TopStart)
-                                        .background(Color(0xB3120A0D))
-                                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                                ) {
-                                    Text(
-                                        r.ref.ifEmpty { "r$i" },
-                                        color = Color(0xFFFDF6F6),
-                                        fontSize = 9.sp,
-                                        fontFamily = AppFont,
-                                    )
-                                }
                             }
                         }
                     }
@@ -842,8 +829,29 @@ private fun InspireGallery(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                 )
+                                // what this card is: a brief asks for one build,
+                                // sparks is a scan sheet of ideas
+                                Text(
+                                    if (b.mode == "sparks") "sparks" else "brief",
+                                    color = Color(0xFFFDF6F6),
+                                    fontSize = 9.sp,
+                                    fontFamily = AppFont,
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .background(Color(0xCC120A0D))
+                                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                                )
                             }
                             Spacer(Modifier.height(6.dp))
+                        }
+                        if (cover.isEmpty()) {
+                            Text(
+                                if (b.mode == "sparks") "sparks" else "brief",
+                                color = t.muted,
+                                fontSize = 9.sp,
+                                fontFamily = AppFont,
+                            )
+                            Spacer(Modifier.height(2.dp))
                         }
                         Text(
                             b.title.ifEmpty { b.about.ifEmpty { "untitled brief" } },
@@ -960,19 +968,6 @@ private fun SparkList(
                                                 fontSize = 10.sp,
                                                 fontFamily = AppFont,
                                                 modifier = Modifier.padding(6.dp),
-                                            )
-                                        }
-                                        Box(
-                                            Modifier
-                                                .align(Alignment.TopStart)
-                                                .background(Color(0xB3120A0D))
-                                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                                        ) {
-                                            Text(
-                                                r.ref,
-                                                color = Color(0xFFFDF6F6),
-                                                fontSize = 9.sp,
-                                                fontFamily = AppFont,
                                             )
                                         }
                                     }

@@ -594,6 +594,7 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                             thumb = j.optString("thumb"),
                             render = j.optString("render"),
                             aspect = j.optDouble("aspect", 0.0).toFloat(),
+                            mode = j.optString("mode"),
                             updatedAt = j.optString("updated_at"),
                         )
                     )
@@ -812,5 +813,7 @@ data class RecentBrief(
     val render: String = "",
     /** Real aspect of the first reference's cover, clamped server-side; 0 = unknown. */
     val aspect: Float = 0f,
+    /** "brief" or "sparks" — the job's own mode. */
+    val mode: String = "",
     val updatedAt: String,
 )
