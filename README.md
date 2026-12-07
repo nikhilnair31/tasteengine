@@ -19,7 +19,7 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | REST API | `backend/src/main.rs` | `http://localhost:8770/api/*`, documented in `docs/api.md` |
 | MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 25 tools, documented in `docs/mcp.md` |
 | Browser extensions | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
-| Android app | `android/` | release APK from the `android.yml` workflow (`gh run download`) |
+| Android app | `android/` | release APK from `./gradlew :app:assembleRelease` (sign with your own keystore) |
 | CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `slop`, `sources`, `gates`, `origin`, `token` |
 | Slop score | `backend/src/slop/` | `POST /api/slop` with raw HTML |
 
@@ -100,19 +100,43 @@ the loader path, or `ORT_DYLIB_PATH` pointing at it.
 ### Browser extension
 
 Load `extension/chrome` unpacked in Chrome, Edge or Brave. For Firefox and Zen,
-load `extension/firefox` or the packaged `dist/taste-engine-saver.xpi`. Set the
-server URL and the Basic auth credentials on the options page.
+load `extension/firefox` or the packaged `dist/taste-engine-saver.xpi`.
+
+The extension is save-only by design: save the tab, save an image or a rendered
+selection, CSV import, pull from your saved collections, open the vault, and
+settings. It never searches, tags, seeds or deletes — those verbs stay in the
+vault, so an extension bug cannot destroy a library.
+
+The options page is four collapsible blocks — server, shortcuts, pull sources,
+auto-sync — and each block remembers whether it is open. There are two buttons:
+`pull now`, which becomes `stop` while a pull runs, and `save settings`, which
+also proves the server answers. `run auto-sync now` is a quiet text action
+inside the auto-sync block. The four pull-source URLs share one column width,
+the stop threshold has its own full-width row, and every field is pre-filled
+for a single-user build.
+
+Those pre-filled values come from `defaults.js`, which ships as `null` in this
+repo. `scripts/sign-extension.sh` rewrites it inside a throwaway build copy
+from `~/.secrets/taste-engine/extension-defaults.json` right before signing, so
+no server address, handle or credential is ever committed.
 
 Auto-sync of saved collections is off by default. When enabled it runs on a
 1/3/6/12/24-hour alarm, and only while the browser is open.
 
-`make ext` packages both variants into `dist/`.
+`make ext` packages both variants into `dist/`. `scripts/sign-extension.sh`
+signs the Firefox/Zen build through the AMO unlisted API and writes
+`dist/taste-engine-saver-<version>-signed.xpi`: Zen's release channel refuses an
+unsigned XPI, so a signed artifact is the only permanent install.
 
 ### Android
 
 ```bash
 cd android && ./gradlew :app:assembleDebug
 ```
+
+For a release APK, export `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and
+`KEY_PASSWORD`, then run `./gradlew :app:assembleRelease`. The app must be signed
+with the same key as any earlier install, or Android refuses to update it.
 
 The server URL is editable on the login screen and in Settings. The shipped
 default is `http://localhost:8770`, which reaches a server on the same device.
@@ -183,10 +207,10 @@ promise:
 - **Website, mouse.** Hovering a card reveals a bolt button that seeds a brief
   from that post. The detail view carries the same button, and ctrl/shift-click
   collects several cards into a selection bar with "inspire from N".
-- **Android.** No card-level seed button yet. Long-press selects for delete
-  only, and the inspire tab is the single entry point. The view model already
-  accepts seed ids (`runBrief(about, seedIds)`), so this is UI work, not a
-  backend change.
+- **Android.** Every card carries a compact `•••` menu (open, copy, inspire from
+  it, delete), the detail view has the bolt, and long-press collects cards into
+  a selection bar whose `inspire N` button seeds the inspire tab. The tab fires
+  the brief the moment it opens — the tap and the job have nothing in between.
 - **Website, touch.** Card hover actions are pointer-only, so mobile web reaches
   inspire through the detail view alone; the selection bar needs a modifier key
   and stays desktop-only.
@@ -201,12 +225,12 @@ one you are on matters:
 
 | Capability | Desktop web | Mobile web | Android |
 |---|---|---|---|
-| Seed a post into an inspire | hover bolt, detail bolt, bulk "inspire from N" | detail bolt only | — |
-| Bulk selection | delete + inspire | — (needs a modifier key) | delete only |
-| Card corner actions | four buttons on hover | — | — |
-| Follow-up status filter | yes | yes | — |
-| Recipe reader, follow-up → wiki | yes | yes | — |
-| Brief export | HTML file + copy | HTML file + copy | clipboard markdown |
+| Seed a post into an inspire | hover bolt, detail bolt, bulk "inspire from N" | detail bolt only | card menu, detail bolt, bulk "inspire N" |
+| Bulk selection | delete + inspire | — (needs a modifier key) | delete + inspire |
+| Card corner actions | four buttons on hover | — | `•••` menu: open, copy, inspire, delete |
+| Follow-up status filter | yes | yes | yes (view sheet: open / done / dismissed) |
+| Recipe reader, follow-up → wiki | yes | yes | yes (reader sheet, copy, add to wiki) |
+| Brief export | HTML file + copy | HTML file + copy | HTML through the share sheet + copy markdown |
 
 The agent surfaces follow the same rule. `POST /api/inspire` accepts `seed_id`
 and `seed_ids`; the MCP `brief` tool accepts `seed_ids` but the MCP `inspire`
@@ -267,17 +291,19 @@ What the next pass changes, in order:
   40px target; selection clears on fire; grid scroll restores on return.
 - Mobile web: `@media (hover:none)` gives the card one 40px bolt and long-press
   selection, and the seed tray works without a modifier key.
-- Android: `inspire N` in the selection bar feeding `seedIds`, a bolt in the detail
-  view, the follow-up status filter, a recipe reader and follow-up-to-wiki action,
-  HTML or share export, and a compact card action for open / copy / delete.
+- Android: shipped in 0.14.0 — `inspire N` in the selection bar feeding `seedIds`,
+  a bolt in the detail view, the follow-up status filter, a recipe reader with
+  follow-up-to-wiki, HTML export through the share sheet, and a compact card menu
+  for open / copy / inspire / delete.
 - CLI, MCP and API: seed flags on `brief` and `inspire`, a `sparks` verb and tool,
   bulk delete verbs, settings and source pause / resume, and a JSON export per job.
-- Extension: stays save-only by design — save tab, CSV import, autosync, open
-  vault, settings. No search, seeding, delete or bulk action. Its options page
-  gets collapsible groups, one width for the source URL inputs, every field
-  pre-filled for a single-user setup, the schedule checkbox aligned to its row,
-  one-line auto-sync copy, and two buttons instead of four (`pull now` / `stop`
-  plus `save settings`).
+- Extension: save-only by design — save tab, CSV import, autosync, open vault,
+  settings. No search, seeding, delete or bulk action. Its options page is four
+  collapsible blocks that remember their state, one width for the source URL
+  inputs, a full-width stop-threshold row, every field pre-filled for a
+  single-user setup, the schedule checkbox on its label's baseline, one-line
+  auto-sync copy, and two buttons instead of four (`pull now`, which becomes
+  `stop`, plus `save settings`). Shipped in 1.7.0.
 
 ## How sourcing works (and your responsibility)
 

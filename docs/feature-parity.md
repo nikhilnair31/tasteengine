@@ -33,15 +33,16 @@ code on 2026-12-05, not against intentions.
 | Follow-ups: list | yes | yes | yes | `list_followups` | — | — |
 | Follow-ups: set status | yes | yes | yes | `set_followup_status` | `followup` | — |
 | Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status`, `brief`, `brief_status` | `inspire`, `brief` | — |
+| Seed a brief from saved posts | yes (hover bolt, detail bolt, bulk) | yes (card menu, detail bolt, bulk `inspire N`) | yes (`seed_id` / `seed_ids`) | `brief` | — | — |
 | Slop gate on a generated brief | yes | yes | yes (in job result) | — | `brief` output | — |
 | Slop score for arbitrary markup | — | — | yes (`POST /api/slop`) | `slop_score` | `slop` | — |
-| Follow-up → wiki page | yes | — | yes | — | — | — |
+| Follow-up → wiki page | yes | yes | yes | — | — | — |
 | View-panel settings (density) | yes (px slider) | yes (1–4 columns) | yes (`/api/settings`) | — | — | — |
 | Bulk CSV import | yes | — | yes | — | — | — |
 | Source gates / pause / report | — | — | yes | — | `gates` | — |
 | API tokens | — | — | yes | — | `token` | — |
-| Preview image for a brief | yes | — | yes | — | — | — |
-| Export brief as standalone HTML | yes | — | yes | — | — | — |
+| Preview image for a brief | yes | yes (`renders`) | yes | — | — | — |
+| Export brief as standalone HTML | yes | yes (share sheet) | yes | — | — | — |
 | Export `DESIGN.md` / `brief.md` | yes | — | yes | — | — | — |
 
 ## Slop gate in inspire
@@ -57,7 +58,8 @@ call.
 ## Remaining gaps, in order of pain
 
 1. **Android lacks CSV import** (web/API/MCP/CLI all have it). It also has
-   no tag editing, no note attach, and no preview/export/`DESIGN.md`.
+   no tag editing, no note attach, and no `DESIGN.md` export (the HTML export
+   went in with 0.14.0).
 2. **MCP has no preview or export**, so an agent can generate a brief but cannot
    fetch the rendered HTML or `DESIGN.md` for it.
 3. **Groups are gone everywhere** — removed as a feature, not a gap.
@@ -67,6 +69,12 @@ call.
 
 ## Closed on 2026-12-06
 
+- Android 0.14.0 closed every phone-side gap from the surface scan: `inspire N`
+  in the selection bar feeds `seedIds` into `runBrief`, the detail view carries
+  the bolt, each card has a compact `•••` menu (open / copy / inspire / delete),
+  recipe follow-ups open a reader with copy and `add to wiki` (a successful wiki
+  write finishes the follow-up), and a brief exports as the server's HTML through
+  the system share sheet instead of clipboard-only.
 - The Android inspire bar never rendered on any release: `InspireGallery`
   dropped the caller's `weight(1f)` modifier, so the grid took the whole
   column and the bar sat off-screen. Fixed, and the bar now mirrors the posts
@@ -97,6 +105,11 @@ call.
 
 ## Deliberate, not gaps
 
+- The browser extension is **save-only**: save tab / image / selection, CSV
+  import, pull from saved collections, auto-sync, open the vault, settings. It
+  has no search, seeding, delete, tag or note editing. One bug in a content
+  script must never be able to destroy a library, and the vault already owns
+  those verbs on four other surfaces.
 - Rewind / screen-capture lives in the separate lifelog repo; the vault only
   owns vault data.
 - The Windows capture app is retired and replaced by lifelog-windows.
