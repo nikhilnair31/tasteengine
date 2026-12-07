@@ -798,8 +798,8 @@ function fuCardHtml(f) {
     <div class="fu-main">${sourceThumb}${storeLabel}${titleHtml}${why}${recipeBlock}${recipeHint}${src}</div>
     <div class="fu-actions">
       ${wikiBtn}
-      ${isRecipe ? "" : `<button type="button" class="ghost fu-done" title="mark done" aria-label="mark done"><svg viewBox="0 0 24 24" class="fu-btn-ic"><path d="M20 6L9 17l-5-5"/></svg><span>done</span></button>`}
-      <button type="button" class="ghost fu-x" title="dismiss" aria-label="dismiss"><svg viewBox="0 0 24 24" class="fu-btn-ic"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>dismiss</span></button>
+      ${isRecipe ? "" : `<button type="button" class="ghost fu-done" title="mark done" aria-label="mark done"><svg viewBox="0 0 24 24" class="fu-btn-ic"><path d="M20 6L9 17l-5-5"/></svg></button>`}
+      <button type="button" class="ghost fu-x" title="dismiss" aria-label="dismiss"><svg viewBox="0 0 24 24" class="fu-btn-ic"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
   </article>`;
 }

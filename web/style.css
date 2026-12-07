@@ -1837,6 +1837,7 @@ a.fu-title:hover { color: var(--accent-strong); }
 .fu-why { color: var(--muted); font-size: .76rem; line-height: 1.4; }
 .fu-actions {
   margin-top: auto; flex: none; display: flex; align-items: center; gap: 8px;
+  justify-content: flex-end;
 }
 .fu-actions .ghost {
   flex: 1; height: 28px; min-height: 28px; min-width: 0; padding: 0 12px;
@@ -1845,6 +1846,15 @@ a.fu-title:hover { color: var(--accent-strong); }
   background: var(--surface2); border-color: var(--line);
 }
 .fu-btn-ic { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* done / dismiss are icons, not text pills: a fixed square each, so the row
+   width no longer depends on a label */
+.fu-actions .ghost.fu-done,
+.fu-actions .ghost.fu-x {
+  flex: 0 0 auto; width: 28px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.fu-actions .ghost.fu-done .fu-btn-ic,
+.fu-actions .ghost.fu-x .fu-btn-ic { width: 16px; height: 16px; }
 .fu-actions .ghost:hover { border-color: var(--accent-dim); color: var(--accent-strong); }
 .fu-actions .fu-x:hover { border-color: var(--danger); color: var(--danger); }
 .fu-empty { border: 1px dashed var(--line-strong); padding: 26px 20px; color: var(--muted); font-size: .85rem; text-align: center; }
