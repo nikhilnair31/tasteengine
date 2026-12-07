@@ -14,7 +14,7 @@ should mirror. Written to be enough to start work without reading the web diffs.
 | Models | `.../net/Models.kt` |
 | Local prefs | `Prefs.kt` — `Session` object, `SharedPreferences` named `taste` |
 | Theme | `Theme.kt`, tokens in `ui/Palette.kt` |
-| Version | `android/app/build.gradle.kts` — `versionCode 70`, `versionName 0.13.13` |
+| Version | `android/app/build.gradle.kts` — `versionCode 73`, `versionName 0.14.0` |
 
 Total UI code is ~4.9k lines of Kotlin across those files.
 
@@ -100,13 +100,34 @@ Still open (cosmetic unless noted):
 
 ## Known Android problems, in the order worth fixing
 
-1. **No brief preview / export** — the web can render a preview image and
-   export standalone HTML / `DESIGN.md`; the app can only copy the build
-   prompt. The API endpoints already exist.
+1. **No `DESIGN.md` export** — standalone HTML now exports through the share
+   sheet (`Api.briefHtml` -> `GET /api/inspire/{job}/export` -> `FileProvider`),
+   but the markdown artifact has no button. The endpoint exists.
 2. **No CSV import, no tag editing, no note attach** — owner rejected these
    on 2026-12-06; listed only for completeness.
 3. **Settings are local only** — owner accepted this on 2026-12-06; density
    and theme intentionally do not travel.
+
+## Shipped in 0.14.0 (seed / card menu / recipe reader / export)
+
+- **Seeds.** `VaultVm.seedInspire(ids)` queues post ids; `InspireScreen`
+  consumes them in a `LaunchedEffect(vm.pendingSeeds)` and calls
+  `runBrief("", seeds)` immediately — no modal between the tap and the job.
+  Callers: the grid's `inspire N` in the selection bar, the detail bolt, the
+  per-card menu. `MainActivity` switches the tab in the same lambda.
+- **Card menu.** `VaultCard(..., onMenu = …)` paints a 26dp `•••` at top-end
+  (an inner `clickable` consumes the tap, so the card does not open). The sheet
+  offers open / copy / inspire / delete; copy routes images through
+  `copyImage()` (now `internal` in `DetailScreen.kt`) and text through the
+  clipboard. Delete is two-tap (`delete` -> `delete?`).
+- **Recipe reader.** In `FollowupsScreen`, a follow-up with
+  `kind == "recipe"` and a body opens `RecipeReaderSheet` instead of the post
+  detail. `add to wiki` posts `/api/followups/{fid}/wiki`; on success the app
+  also sets the follow-up to `done` (the server writes the file, it does not
+  change status) and closes the sheet.
+- **Export.** `copy markdown` and `export html` sit at the end of every brief;
+  export writes the server HTML into `cacheDir/shared` and shares it as
+  `text/html` through the existing `com.niknair.tasteengine.files` provider.
 
 Full capability matrix: `docs/feature-parity.md`. Do not trust this doc over
 that file — update both when something ships.
