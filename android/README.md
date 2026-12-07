@@ -56,6 +56,14 @@ app-private `SharedPreferences`.
 - **Posts** — staggered vault grid with covers, kind/source/hue/tag filter
   groups, 1–4 columns, sort (shuffle / newest / oldest / a→z / z→a / most
   opened), infinite scroll and a "pulling media" shimmer.
+- **Inspire** — pick saved cards and ask for a *brief* (a build direction: palette,
+  type, themes, fonts, prompt, renders) or *sparks* (short ideas). A brief owns
+  the screen like a post's detail: back control at the top, and at the bottom the
+  same 56dp action bar (`detail delete share`, canvas ground, fixed cells) —
+  share the self-contained HTML or delete the job behind a confirm.
+- **Renders** — inside a brief: an `L`/`M`/`H` quality chip, a `− n +` count
+  stepper (1–5) and a render button (photo glyph). Renders attach to the job and
+  repaint from the job payload when the brief is reopened, on any device.
 - **Follow-ups** — open and done actions found in saved posts: mark done,
   reopen, open the link, jump to the source post. The badge shows the open
   count.
@@ -84,6 +92,19 @@ app/src/main/java/com/niknair/tasteengine/
   vm/VaultVm.kt     Grid, search and save state machine
   ui/*.kt           Login, Grid, Detail, Follow-ups, Trash, Cleanup, Settings
 ```
+
+### Inspire page layout
+
+A brief or a sparks run replaces the grid tab, the posts/follow-ups/inspire tab
+bar is hidden while it owns the screen, and the page paints on `t.canvas` — the
+same ground as a post's detail — from the moment the brief starts loading, so
+tapping a card never flashes the crimson grid field.
+
+Controls follow one family: `Chip` (border 1dp `lineStrong`, 12sp text, 6dp
+vertical padding) for quality, the same box shape for the count stepper, and a
+`SelectionIcon` for the render action. Rows that hold an unbounded number of
+items — palette swatches, font picks — scroll sideways with `LazyRow` and
+`contentPadding = PaddingValues(end = 12.dp)` instead of wrapping.
 
 Server APIs used (same as the web app): `/api/meta`, `/api/items`,
 `/api/search`, `/api/items/{id}` (plus `/refresh`, `/explain`, `/interact`),

@@ -239,10 +239,21 @@ with no name or no line is dropped, duplicate names collapse, a ref outside the
 job is dropped, and fewer than three survivors fails the job instead of rendering
 a half page.
 
-**Renders** are two sample images generated from a brief. The server folds the
-brief itself into the render direction — palette, material language, subject — so
-no client invents one, and every surface renders the same thing for the same job.
+**Renders** are sample images generated from a brief. The server folds the brief
+itself into the render direction — palette, material language, subject — so no
+client invents one, and every surface renders the same thing for the same job.
 Renders are stored against the job, so a reopened brief still shows its samples.
+Each render takes a `count` (1–5) and a `quality` (`low` / `medium` / `high`);
+quality picks the image model, how many refs are fed and the fidelity clause.
+
+**The brief page.** On Android a brief or a sparks run owns the screen the same
+way a post's detail does: the posts / follow-ups / inspire tab bar is hidden, the
+page paints on the canvas the moment loading starts (no crimson flash when the
+card is tapped), a back control sits top-left, and the bottom carries the same
+56dp action bar as a post — share (self-contained HTML) and delete behind a
+confirm. Quality shows as an `L`/`M`/`H` chip, the count as a `− n +` stepper in
+the same chip box, and renders as a photo glyph. Palette swatches and font picks
+scroll sideways in one row instead of wrapping into ragged rows.
 
 **Where a run starts from.** An inspire can be seeded by posts instead of typed
 from scratch: the hover bolt on a card, the bolt in the detail view, or a
@@ -306,7 +317,7 @@ each one named, so a generated page can be fixed instead of just judged.
 | Sparks (many ideas) | yes | yes | `mode=sparks` | `sparks` | `sparks` | — |
 | Seed from saved posts | hover bolt, detail bolt, tray | detail bolt, tray | `seed_id` / `seed_ids` | `seed_ids` | `--seed` | — |
 | Render samples from a job | yes | yes | `POST /api/inspire/{job}/preview` | `preview`, `preview_status` | `preview` | — |
-| Export a brief | HTML, markdown | HTML share sheet, markdown | JSON, md, HTML | `export_brief` (`json`/`md`/`html`) | `export` | — |
+| Export a brief | HTML, markdown | HTML share sheet, markdown to clipboard | JSON, md, HTML | `export_brief` (`json`/`md`/`html`) | `export` | — |
 | Delete briefs from the gallery | yes (tray) | yes (long-press tray) | `POST /api/inspire/delete` | `delete_briefs` | `briefs rm` | — |
 | Brief quality band | yes | yes | in job result | via `export_brief` | `brief` output | — |
 
