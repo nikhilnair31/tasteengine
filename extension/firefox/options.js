@@ -1,7 +1,13 @@
-// Taste Engine options page — server, pull sources, and pull trigger.
+// Taste Engine options page — server, pull sources, auto-sync and the pull
+// trigger. Scope is deliberately save-only: no search, no seeding, no delete.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+
+// A private build carries real values in defaults.js (rewritten at signing
+// time); the public repo ships `null` there. Nothing personal lives in this
+// file, so it is safe to publish.
+const LOCAL = (typeof self !== "undefined" && self.TE_DEFAULTS) || {};
 const DEFAULTS = ["http://127.0.0.1:8770"];
 
 const SRC_MAP = [
@@ -13,6 +19,7 @@ const SRC_MAP = [
 
 function setStatus(elId, text, cls) {
   const el = $(elId);
+  if (!el) return;
   el.textContent = text;
   el.className = "status" + (cls ? " " + cls : "");
 }
@@ -22,8 +29,15 @@ function normServer(s) {
 }
 
 function defaultSources() {
+  const local = LOCAL.sources || {};
   const out = {};
-  for (const s of SRC_MAP) out[s.platform] = { enabled: s.platform === "twitter", url: s.def };
+  for (const s of SRC_MAP) {
+    const o = local[s.platform] || {};
+    out[s.platform] = {
+      enabled: o.enabled !== undefined ? !!o.enabled : s.platform === "twitter",
+      url: o.url !== undefined ? o.url : s.def,
+    };
+  }
   return out;
 }
 
@@ -40,9 +54,51 @@ function applySourcesFields(sources) {
   for (const s of SRC_MAP) {
     const v = src[s.platform] || {};
     $(s.check).checked = !!v.enabled;
-    $(s.url).value = v.url !== undefined ? v.url : s.def;
+    $(s.url).value = v.url !== undefined && v.url !== null ? v.url : s.def;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Collapsible blocks. Every card is a header button plus a body; the open/closed
+// state lives in storage.local (optionsOpen) so it survives a reopen.
+// ---------------------------------------------------------------------------
+
+const BLOCK_DEFAULT_OPEN = { server: true, shortcuts: true, sources: true, autosync: false };
+let blockState = {};
+
+function paintBlock(card, open) {
+  card.dataset.open = open ? "true" : "false";
+  const head = card.querySelector(".card-head");
+  if (head) head.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+async function initBlocks() {
+  let saved = {};
+  try {
+    saved = (await chrome.storage.local.get({ optionsOpen: {} })).optionsOpen || {};
+  } catch (e) {}
+  blockState = Object.assign({}, BLOCK_DEFAULT_OPEN, saved);
+  for (const card of document.querySelectorAll(".card[data-block]")) {
+    const key = card.dataset.block;
+    paintBlock(card, blockState[key] !== false);
+    const head = card.querySelector(".card-head");
+    if (!head) continue;
+    head.addEventListener("click", async () => {
+      const open = card.dataset.open !== "true";
+      paintBlock(card, open);
+      blockState[key] = open;
+      try {
+        await chrome.storage.local.set({ optionsOpen: blockState });
+      } catch (e) {}
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Load: every field is pre-filled. Values already in storage win; anything
+// empty falls back to the build's defaults, which are written back so a pull
+// works even if the user never presses save.
+// ---------------------------------------------------------------------------
 
 (async function init() {
   // Shortcuts need a physical keyboard. Hide the card on Android, where the
@@ -51,26 +107,49 @@ function applySourcesFields(sources) {
     const hk = document.getElementById("card-shortcuts");
     if (hk) hk.remove();
   }
+  initBlocks().catch(() => {});
+
   const cfg = await chrome.storage.local.get({
-    server: DEFAULTS[0],
+    server: "",
     user: "",
     pass: "",
     tags: [],
     sources: null,
-    stopRatio: 0.20,
+    stopRatio: 0,
   });
-  $("server").value = cfg.server;
-  $("user").value = cfg.user;
-  $("pass").value = cfg.pass;
-  applySourcesFields(cfg.sources);
-  // Load the pull-stop threshold into the control.
-  const ratioSel = $("stop-ratio");
-  const saved = Number(cfg.stopRatio);
-  if (saved && ratioSel.querySelector(`option[value="${saved}"]`)) {
-    ratioSel.value = String(saved);
-  } else {
-    ratioSel.value = "0.20";
+
+  const seed = {};
+  const server = normServer(cfg.server) || normServer(LOCAL.server) || DEFAULTS[0];
+  const user = (cfg.user || "").trim() || (LOCAL.user || "");
+  const pass = cfg.pass || LOCAL.pass || "";
+  $("server").value = server;
+  $("user").value = user;
+  $("pass").value = pass;
+  if (!cfg.server && normServer(LOCAL.server)) seed.server = normServer(LOCAL.server);
+  if (!cfg.user && LOCAL.user) seed.user = LOCAL.user;
+  if (!cfg.pass && LOCAL.pass) seed.pass = LOCAL.pass;
+
+  const sources = cfg.sources || defaultSources();
+  applySourcesFields(sources);
+  if (!cfg.sources) {
+    const real = Object.values(sources).some((s) => s.url);
+    if (real) seed.sources = sources;
   }
+
+  const ratioSel = $("stop-ratio");
+  const wanted = Number(cfg.stopRatio) || Number(LOCAL.stopRatio) || 0.20;
+  // Compare numerically: option values are "0.20"/"0.30", and a defaults file
+  // may carry 0.3, which never string-matches.
+  const ratioOpt = [...ratioSel.options].find((o) => Math.abs(Number(o.value) - wanted) < 1e-6);
+  ratioSel.value = ratioOpt ? ratioOpt.value : "0.20";
+  if (!cfg.stopRatio && Number(LOCAL.stopRatio)) seed.stopRatio = Number(LOCAL.stopRatio);
+
+  if (Object.keys(seed).length) {
+    try {
+      await chrome.storage.local.set(seed);
+    } catch (e) {}
+  }
+
   ratioSel.addEventListener("change", () => {
     chrome.storage.local.set({ stopRatio: Number(ratioSel.value) }).catch(() => {});
   });
@@ -123,6 +202,7 @@ function hkComboString(e) {
 
 function hkRender() {
   for (const f of HK_FIELDS) {
+    if (!$(f.input)) continue;
     // value re-read from the input's dataset mirror, set at load + after save
     const s = $(f.input).dataset.combo || "";
     $(f.input).value = s ? hkLabel(s) : "off";
@@ -158,6 +238,7 @@ async function hkSave(field, combo) {
 }
 
 for (const f of HK_FIELDS) {
+  if (!$(f.input)) continue;
   $(f.clear).addEventListener("click", async () => {
     hkStopRecording(false);
     await hkSave(f, "");
@@ -196,46 +277,51 @@ document.addEventListener("keydown", (e) => {
 
 (async function initHotkeys() {
   const cfg = await chrome.storage.local.get({ hotkeyImage: "alt+shift+s", hotkeyLink: "alt+shift+l" });
-  $("hk-image").dataset.combo = cfg.hotkeyImage || "";
-  $("hk-link").dataset.combo = cfg.hotkeyLink || "";
+  for (const f of HK_FIELDS) {
+    if (!$(f.input)) continue;
+    $(f.input).dataset.combo = cfg[f.key] || "";
+  }
   hkRender();
 })();
 
-// Single shared "save settings" — persists server + sources + stop ratio.
-$("save-all").addEventListener("click", async () => {
-  await saveAll();
-  const src = readSourcesFields();
-  const n = Object.values(src).filter((s) => s.enabled && s.url).length;
-  setStatus("sources-status", n ? `saved — ${n} source${n === 1 ? "" : "s"} enabled` : "saved — no sources enabled", n ? "ok" : "");
-});
+// ---------------------------------------------------------------------------
+// One primary action: save. It persists the form and proves the server answers,
+// so there is no separate "test connection" button.
+// ---------------------------------------------------------------------------
 
-$("test").addEventListener("click", async () => {
+async function testConnection() {
   const server = normServer($("server").value);
   const user = $("user").value.trim();
   const pass = $("pass").value;
-  if (!server) { setStatus("status", "enter a server URL", "bad"); return; }
+  if (!server) return { ok: false, msg: "enter a server URL" };
   try {
     const granted = await chrome.permissions.request({ origins: [new URL(server).origin + "/*"] });
-    if (granted === false) { setStatus("status", "host permission denied", "bad"); return; }
+    if (granted === false) return { ok: false, msg: "host permission denied" };
   } catch (e) {}
   try {
     const res = await fetch(server + "/api/meta", {
       headers: user ? { Authorization: "Basic " + btoa(user + ":" + pass) } : {},
       cache: "no-store",
     });
-    if (res.status === 401) { setStatus("status", "wrong credentials", "bad"); return; }
-    if (!res.ok) { setStatus("status", "HTTP " + res.status, "bad"); return; }
+    if (res.status === 401) return { ok: false, msg: "wrong credentials" };
+    if (!res.ok) return { ok: false, msg: "HTTP " + res.status };
     const meta = await res.json();
-    // Credentials are valid — save them so pulls use the same login.
-    await chrome.storage.local.set({
-      server,
-      user,
-      pass,
-    });
-    setStatus("status", "connected — " + meta.total + " items in vault — saved", "ok");
+    // Credentials are valid — keep them so pulls use the same login.
+    await chrome.storage.local.set({ server, user, pass });
+    return { ok: true, msg: `connected — ${meta.total} items in vault` };
   } catch (e) {
-    setStatus("status", "cannot reach server", "bad");
+    return { ok: false, msg: "cannot reach server" };
   }
+}
+
+$("save-all").addEventListener("click", async () => {
+  await saveAll();
+  const src = readSourcesFields();
+  const n = Object.values(src).filter((s) => s.enabled && s.url).length;
+  const base = n ? `saved — ${n} source${n === 1 ? "" : "s"} enabled` : "saved — no sources enabled";
+  setStatus("sources-status", base + " · checking server…", "");
+  const t = await testConnection();
+  setStatus("sources-status", base + " · " + t.msg, t.ok ? "ok" : "bad");
 });
 
 // ---------------------------------------------------------------------------
