@@ -740,7 +740,7 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   opacity: 1; pointer-events: auto;
 }
 .card-hover-btn {
-  width: 30px; height: 30px; min-width: 30px; min-height: 30px; padding: 0;
+  width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   background: color-mix(in srgb, var(--bar) 88%, transparent);
   border: 1px solid var(--line-strong); color: var(--muted);
@@ -748,7 +748,11 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 }
 .card-hover-btn:hover { color: var(--accent-strong); border-color: var(--accent-dim); background: var(--surface2); }
 .card-hover-btn.card-hover-open { color: var(--accent-strong); }
-.card-hover-btn .ic svg { width: 15px; height: 15px; }
+.card-hover-btn .ic svg { width: 18px; height: 18px; }
+/* bolt sits FIRST in the cluster, and delete is separated from its neighbours
+   so a fast click cannot land a delete where a zap was meant. */
+.card-hover-btn.card-hover-inspire { color: var(--accent-strong); }
+.card-hover-btn.card-hover-delete { margin-left: 10px; }
 .card-hover-btn.card-hover-delete:hover { color: var(--danger); border-color: var(--danger); }
 .card-hover-btn.flash-ok { color: var(--ok); border-color: var(--ok); }
 .card-hover-btn.flash-fail { color: var(--danger); border-color: var(--danger); }
@@ -778,10 +782,17 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
 }
-#bulk-bar.hidden { display: none; }
-#main.inspire-open #bulk-bar,
-#main.cleanup-open #bulk-bar,
-#main.groups-open #bulk-bar { display: none; }
+#bulk-bar.hidden { display: none !important; }
+/* One tray, three surfaces. Visibility is decided in selBar() (scope + open
+   view), so the old "hide whenever inspire is open" rule is gone. */
+.card.selected, .fu-card.selected, .inspire-gallery-card.selected {
+  border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+}
+.fu-card.selected::after, .inspire-gallery-card.selected::after {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  pointer-events: none;
+}
 .bulk-count {
   display: inline-flex; align-items: center;
   height: 38px; padding: 0 14px;
@@ -2232,22 +2243,8 @@ a.fu-title:hover { color: var(--accent-strong); }
   padding: 10px 24px; background: var(--bg);
   border-bottom: 1px solid var(--line-soft);
 }
-/* follow-ups search: same input treatment as the brief bar, sits above the list */
-.fu-search-bar {
-  position: sticky; top: 0; z-index: 3;
-  display: flex; align-items: stretch; gap: 8px;
-  padding: 10px 24px; background: var(--bg);
-  border-bottom: 1px solid var(--line-soft);
-}
-.fu-search-bar .searchbox { flex: 1; min-width: 0; }
-.fu-search-bar #fu-search-q {
-  flex: 1; min-width: 0; height: 44px; padding: 0 12px;
-  background: var(--surface2); color: var(--text);
-  border: 1px solid var(--line); font-size: .92rem; border-radius: 0;
-}
-.fu-search-bar #fu-search-q::placeholder { color: var(--muted); }
-.fu-search-bar #fu-search-q:focus { outline: none; border-color: var(--accent-dim); }
-.fu-search-bar #fu-search-clear { width: 44px; height: 44px; min-height: 44px; }
+/* follow-ups has NO in-view search: the vault search (FAB / command bar) is the
+   one search box. Its `.fu-search-bar` rules were removed with the markup. */
 .brief-bar #brief-q {
   flex: 1; min-width: 0; height: 44px; padding: 0 12px;
   background: var(--surface2); color: var(--text);
@@ -2330,6 +2327,49 @@ a.fu-title:hover { color: var(--accent-strong); }
   margin: 16px 0 6px; color: var(--muted); font-size: .7rem;
   letter-spacing: .16em; text-transform: uppercase;
 }
+/* Every brief section is a collapsible block — no hairline dividers between
+   sections (owner asked for collapse, then reversed the divider idea). The
+   row-toggle goes borderless inside a brief so the page reads as one column. */
+.brief-block { margin: 4px 0 0; }
+.brief-block + .brief-block { margin-top: 2px; }
+.brief-block .row-toggle { border-top: 0; padding: 10px 2px; }
+.brief-block .row-body { padding: 2px 2px 12px; }
+.brief-block .row-body .inspire-swatches,
+.brief-block .row-body .inspire-families,
+.brief-block .row-body .inspire-refs { margin-top: 2px; }
+
+/* ---------- inspire steer sheet (press and hold a bolt) ---------- */
+.steer-sheet {
+  position: fixed; z-index: 260;
+  left: 50%; bottom: 84px; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  background: var(--surface2);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+  padding: 12px;
+}
+.steer-sheet.hidden { display: none !important; }
+.steer-label {
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: .7rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted);
+  margin-bottom: 8px;
+}
+.steer-seeds { color: var(--accent-strong); letter-spacing: 0; text-transform: none; }
+#steer-text {
+  width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px;
+  padding: 10px 12px; font-size: .92rem; line-height: 1.4;
+  background: var(--bg2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 0;
+}
+#steer-text:focus { outline: none; border-color: var(--accent-dim); }
+.steer-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.steer-fire {
+  height: 38px; padding: 0 16px;
+  background: var(--accent); color: var(--on-accent);
+  border: 1px solid var(--accent); font-size: .82rem; font-weight: 600;
+  letter-spacing: .04em; cursor: pointer;
+}
+.steer-fire:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 
 /* brief: ref wall carries the rN id so a line's ref can be found */
 .brief-ref { position: relative; }
@@ -3025,6 +3065,7 @@ body.rail-hover #detail {
 .inspire-gallery { margin-top: 26px; }
 .inspire-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .inspire-gallery-card {
+  position: relative;
   display: flex; flex-direction: column; gap: 6px; padding: 0;
   background: var(--surface2); border: 1px solid var(--line-soft);
   border-radius: 2px; overflow: hidden; cursor: pointer; text-align: left;
@@ -3349,4 +3390,38 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   .mini-title { max-width: 46vw; }
 
   .mobnav { display: flex; }
+
+  /* the seed tray rides above the bottom nav, not on top of it */
+  #bulk-bar { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ============================================================
+   NO-HOVER / TOUCH (mobile web, 2026-12-06)
+   A phone has no :hover, so the per-card action row never painted and
+   the only route to inspire was tap-card -> detail -> bolt. Every card
+   now carries one 40px bolt; a long-press opens the full row and starts
+   a selection. Pointer-based, so a wide tablet gets the same treatment
+   as a narrow phone.
+   ============================================================ */
+@media (hover: none), (pointer: coarse) {
+  .card-hover-actions { opacity: 1; pointer-events: auto; }
+  .card-hover-btn {
+    width: 40px; height: 40px; min-width: 40px; min-height: 40px;
+  }
+  /* one visible action per card: the bolt */
+  .card .card-hover-actions .card-hover-open,
+  .card .card-hover-actions .card-hover-copy,
+  .card .card-hover-actions .card-hover-delete { display: none; }
+  /* long-press opens the whole row for the held card */
+  .card.touch-actions .card-hover-actions .card-hover-open,
+  .card.touch-actions .card-hover-actions .card-hover-copy,
+  .card.touch-actions .card-hover-actions .card-hover-delete { display: inline-flex; }
+  .card.touch-actions .card-hover-actions {
+    left: 8px; right: 8px; max-width: calc(100% - 16px);
+    flex-wrap: wrap; justify-content: flex-end;
+  }
+  /* the bolt reads as an action, not a badge */
+  .card-hover-btn.card-hover-inspire {
+    color: var(--accent-strong); border-color: var(--line-strong);
+  }
 }

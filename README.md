@@ -192,6 +192,13 @@ read themes / palette / five real typefaces from the local font engine, and pres
 Website and app briefs also get a logo mark from the Logo Modernism archive with
 a one-line reason it fits.
 
+On the website a brief reads ask → kind → quality: the ask is the heading, and
+every section (logo, themes, palette, font, renders, make, steal, build prompt,
+refs) is a collapsible block with no dividers between them. With a brief open the
+ask bar and the filter / sort / grid-size controls step aside, because they belong
+to the briefs gallery, not to a single brief. Renders are stored per job, so
+reopening a brief still shows the samples you generated.
+
 What a card looks like stays put: the detail panel's collapse button and the
 meta / explainer / similar section toggles write into the same settings the
 settings page edits, so the next card opens exactly the way you left the last
@@ -200,23 +207,26 @@ the view rather than in a corner of the toolbar.
 
 ### Where an inspire starts from
 
-An inspire can be seeded by posts rather than typed from scratch. Parity today
-is uneven, and this is deliberate documentation of the gap rather than a
-promise:
+An inspire can be seeded by posts rather than typed from scratch:
 
-- **Website, mouse.** Hovering a card reveals a bolt button that seeds a brief
-  from that post. The detail view carries the same button, and ctrl/shift-click
-  collects several cards into a selection bar with "inspire from N".
+- **Website, mouse.** A card's hover cluster starts with a 40px bolt. A click
+  fires a brief from that post immediately; press and hold (550ms) opens one
+  prefilled steer line — `build around <title> — keep <trait>` — you can edit
+  before firing. The detail view carries the same bolt with the same two
+  gestures, and ctrl/shift-click collects cards into a tray with
+  `inspire from N`, which opens the same steer sheet with every card as a seed.
 - **Android.** Every card carries a compact `•••` menu (open, copy, inspire from
   it, delete), the detail view has the bolt, and long-press collects cards into
   a selection bar whose `inspire N` button seeds the inspire tab. The tab fires
   the brief the moment it opens — the tap and the job have nothing in between.
-- **Website, touch.** Card hover actions are pointer-only, so mobile web reaches
-  inspire through the detail view alone; the selection bar needs a modifier key
-  and stays desktop-only.
+- **Website, touch.** Every card carries one 40px bolt, so mobile web seeds a
+  brief from the grid instead of the detail view alone. Long-press a card to
+  reveal its full action row and start a selection; taps then add or remove
+  cards from the tray, which needs no modifier key, and the tray's `inspire N`
+  fires the seeds and clears itself.
 
-Every seed path starts the job immediately with an empty ask. Steering the
-brief before it runs is the next step across all three surfaces.
+Firing a seeded inspire spends the tray and restores the wall's scroll position
+when you come back, so a detour through inspire does not cost you your place.
 
 ### Surface parity
 
@@ -225,9 +235,9 @@ one you are on matters:
 
 | Capability | Desktop web | Mobile web | Android |
 |---|---|---|---|
-| Seed a post into an inspire | hover bolt, detail bolt, bulk "inspire from N" | detail bolt only | card menu, detail bolt, bulk "inspire N" |
-| Bulk selection | delete + inspire | — (needs a modifier key) | delete + inspire |
-| Card corner actions | four buttons on hover | — | `•••` menu: open, copy, inspire, delete |
+| Seed a post into an inspire | hover bolt (hold to steer), detail bolt, bulk "inspire from N" | bolt on the card, detail bolt, tray "inspire N" | card menu, detail bolt, bulk "inspire N" |
+| Bulk selection | ctrl/shift-click on posts, the briefs grid and follow-ups | long-press a card, then tap to add or remove | long-press, then tap |
+| Card corner actions | bolt, open, copy, delete on hover; delete separated by a gap | one 40px bolt; full row on long-press | `•••` menu: open, copy, inspire, delete |
 | Follow-up status filter | yes | yes | yes (view sheet: open / done / dismissed) |
 | Recipe reader, follow-up → wiki | yes | yes | yes (reader sheet, copy, add to wiki) |
 | Brief export | HTML file + copy | HTML file + copy | HTML through the share sheet + copy markdown |
@@ -269,28 +279,46 @@ What the next pass changes, in order:
 7. **Operator parity.** `te brief --seed`, `seed_ids` on the MCP `inspire` tool,
    `sparks` as a CLI verb and MCP tool, and a JSON export next to the HTML one.
 
-### What the next pass does
+### What the last pass shipped (desktop website, Dec 6 2026)
 
 **Brief page**
-- Order the brief ask → kind → quality, and delete the chip that echoes the ask.
-- Remove the typography explainer line.
-- Render from a stored artifact so renders survive a reopen.
-- Make every brief section collapsible, with no hairline dividers.
-- Hide the ask field, the build button and the filter / sort / grid-size controls
-  while a brief is open, and restore them with the gallery.
+- Ask → kind → quality order; the chip that echoed the ask is gone (the ask is
+  the heading).
+- Typography explainer line removed.
+- Renders are stored per brief job, so a reopened brief shows its samples.
+- Every brief section is collapsible, with no hairline dividers.
+- The ask field, the build button and the filter / sort / grid-size controls hide
+  while a brief is open and return with the gallery.
 
 **Selection**
 - One selection module for posts, the briefs grid and follow-ups: same modifier,
-  same range behaviour, same bulk actions.
-- Add ctrl/shift multi-select to the briefs grid and to follow-ups.
-- Follow-ups keeps the toolbar search only; its in-view search box goes.
+  same shift-range, same tray (`SEL_HOSTS` / `selToggle` / `selRange`).
+- Ctrl/shift multi-select on the briefs grid (verb: export as markdown) and on
+  follow-ups (verbs: done, dismiss).
+- Follow-ups keeps the toolbar search only; its in-view search box is gone.
+
+**Card and tabs**
+- The bolt moves first in the card cluster, a gap separates delete, and every
+  card button is a 40px target.
+- Press and hold any seed bolt for the prefilled steer sheet; a plain click still
+  fires at once. The tray clears on fire and the wall's scroll position is
+  restored when you return.
+
+Still open: seeds are not yet handed to the model as labelled evidence, the kind
+contract and the slop gate are not enforced on briefs, and `sparks` mode does not
+exist. Those are backend jobs and are listed in `docs/feature-parity.md`.
+
+### What the next pass does
 
 **Surfaces**
-- Desktop web: the bolt opens an optional prefilled steer sheet while a plain tap
-  still fires; bolt moves first in the card cluster with a gap before delete at a
-  40px target; selection clears on fire; grid scroll restores on return.
-- Mobile web: `@media (hover:none)` gives the card one 40px bolt and long-press
-  selection, and the seed tray works without a modifier key.
+- Desktop web: shipped — the bolt opens an optional prefilled steer sheet while a
+  plain tap still fires; bolt moves first in the card cluster with a gap before
+  delete at a 40px target; selection clears on fire; grid scroll restores on
+  return.
+- Mobile web: shipped — `@media (hover:none), (pointer: coarse)` gives every card
+  one 40px bolt (the rest of the row opens on long-press), long-press starts a
+  selection, and the seed tray works with no modifier key and clears itself when
+  it fires.
 - Android: shipped in 0.14.0 — `inspire N` in the selection bar feeding `seedIds`,
   a bolt in the detail view, the follow-up status filter, a recipe reader with
   follow-up-to-wiki, HTML export through the share sheet, and a compact card menu
@@ -303,7 +331,7 @@ What the next pass changes, in order:
   inputs, a full-width stop-threshold row, every field pre-filled for a
   single-user setup, the schedule checkbox on its label's baseline, one-line
   auto-sync copy, and two buttons instead of four (`pull now`, which becomes
-  `stop`, plus `save settings`). Shipped in 1.7.0.
+  `stop`, plus `save settings`). Shipped in 1.7.1.
 
 ## How sourcing works (and your responsibility)
 

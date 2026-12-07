@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261206-mobile">
+<link rel="stylesheet" href="/style.css?v=20261206-mobsel2">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -126,12 +126,6 @@
 
     <!-- FOLLOWUPS VIEW (replaces the grid while open) -->
     <div id="followups" class="followups-view hidden" role="region" aria-label="follow-ups">
-      <div class="fu-search-bar">
-        <form id="fu-search-form" class="searchbox" autocomplete="off" onsubmit="return false">
-          <input id="fu-search-q" type="search" placeholder="search follow-ups…" autocomplete="off">
-          <button id="fu-search-clear" type="button" class="ghost hidden" title="clear follow-up search" aria-label="clear follow-up search"><span class="ic"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
-        </form>
-      </div>
       <div id="followups-list" class="followups-list"></div>
     </div>
 
@@ -274,7 +268,22 @@
       <span id="bulk-count" class="bulk-count">0 selected</span>
       <button type="button" id="bulk-inspire" class="bulk-btn" title="build a direction from the selected posts" aria-label="inspire from selection">inspire from 0</button>
       <button type="button" id="bulk-delete" class="bulk-btn danger" title="delete the selected cards" aria-label="delete selection">delete 0</button>
+      <button type="button" id="bulk-export" class="bulk-btn hidden" title="download the selected briefs as markdown" aria-label="export selected briefs">export</button>
+      <button type="button" id="bulk-done" class="bulk-btn hidden" title="mark the selected follow-ups done" aria-label="mark selected done">done</button>
+      <button type="button" id="bulk-dismiss" class="bulk-btn hidden" title="dismiss the selected follow-ups" aria-label="dismiss selected">dismiss</button>
       <button type="button" id="bulk-clear" class="bulk-btn ghost" title="clear selection" aria-label="clear selection">clear</button>
+    </div>
+
+    <!-- INSPIRE STEER SHEET (press and hold a card bolt) -->
+    <div id="steer-sheet" class="steer-sheet hidden" role="dialog" aria-modal="false" aria-label="steer this inspire">
+      <form id="steer-form" autocomplete="off" onsubmit="return false">
+        <label class="steer-label" for="steer-text">steer it <span id="steer-seeds" class="steer-seeds"></span></label>
+        <textarea id="steer-text" rows="3" maxlength="600" placeholder="build around this post — keep …"></textarea>
+        <div class="steer-row">
+          <button type="button" id="steer-cancel" class="bulk-btn ghost" title="cancel" aria-label="cancel">x</button>
+          <button type="submit" id="steer-fire" class="steer-fire" title="build the brief">build</button>
+        </div>
+      </form>
     </div>
 
     <!-- DETAIL OVERLAY -->
@@ -419,6 +428,6 @@
   </section>
 </div>
 
-<script src="/app.js?v=20261206-mobile"></script>
+<script src="/app.js?v=20261206-mobsel2"></script>
 </body>
 </html>

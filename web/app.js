@@ -401,12 +401,6 @@ function openFollowupsView() {
   renderFuKindChips();
   renderFuStatusChips();
   $("search-q").placeholder = "search follow-ups…";
-  // the in-view search starts empty on every open (fuQuery was just reset)
-  const fuq = $("fu-search-q");
-  if (fuq) {
-    fuq.value = "";
-    $("fu-search-clear")?.classList.add("hidden");
-  }
   // follow-ups has no per-view refresh button: clear the toolbar slot.
   setViewRefreshSlot(false);
   hideInspireSlot();
@@ -490,6 +484,9 @@ function replaceView(v) {
 function fadeInView(el) {
   if (!el) return;
   el.classList.remove("hidden");
+  // Every full-page view comes through here: re-evaluate the selection tray so
+  // it never floats over a surface its scope does not cover.
+  requestAnimationFrame(() => { if (typeof setBulkBar === "function") setBulkBar(); });
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     el.style.transition = "none";
     el.style.opacity = "";
@@ -641,8 +638,32 @@ $("btn-followups").addEventListener("click", (e) => {
   e.stopPropagation();
   if (!isFollowupsOpen()) openFollowupsView();
 });
+/* Returning to the wall must land where it was left: opening inspire used to
+   scroll you to the top of the grid on the way back. */
+let postsScrollY = 0;
+function rememberPostsScroll() {
+  const main = $("main");
+  const onWall = main
+    && !main.classList.contains("inspire-open")
+    && !main.classList.contains("cleanup-open")
+    && !main.classList.contains("groups-open")
+    && $("cleanup").classList.contains("hidden")
+    && $("settings").classList.contains("hidden")
+    && $("trash").classList.contains("hidden")
+    && $("followups").classList.contains("hidden");
+  if (onWall) postsScrollY = window.scrollY || 0;
+}
+function restorePostsScroll() {
+  requestAnimationFrame(() => window.scrollTo({ top: postsScrollY, behavior: "auto" }));
+}
+
 document.getElementById("btn-search-side")?.addEventListener("click", (e) => {
   e.stopPropagation();
+  const wasAway = !$("inspire").classList.contains("hidden")
+    || !$("followups").classList.contains("hidden")
+    || !$("trash").classList.contains("hidden")
+    || !$("cleanup").classList.contains("hidden")
+    || !$("settings").classList.contains("hidden");
   $("sort-menu").classList.add("hidden");
   $("filters").classList.add("collapsed");
   $("settings").classList.add("hidden");
@@ -653,7 +674,8 @@ document.getElementById("btn-search-side")?.addEventListener("click", (e) => {
   closeInspireView();
   if (isFollowupsOpen()) closeFollowupsView();
   $("search-q").focus();
-  window.scrollTo(0, 0);
+  if (wasAway) restorePostsScroll();
+  else window.scrollTo(0, 0);
 });
 
 const FU_KINDS = ["listen", "games", "app", "buy", "watch", "read", "recipe", "build", "visit", "todo"];
@@ -864,6 +886,15 @@ function bindFuActions(root) {
   scope.querySelectorAll("#followups-list .fu-x").forEach((b) => {
     if (!fresh(b)) return;
     b.addEventListener("click", () => setStatus(b, "dismissed"));
+  });
+  // ctrl/cmd toggles, shift ranges — the same selection module as posts and the
+  // briefs grid. A modifier click never opens the recipe reader.
+  scope.querySelectorAll("#followups-list .fu-card").forEach((card) => {
+    if (!fresh(card)) return;
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("button, a")) return;
+      selModifierClick(e, card);
+    });
   });
   // Clicking the recipe preview link (or the "read recipe" hint) opens the
   // reader with the raw text. The card body itself also opens it (not the
@@ -2214,6 +2245,7 @@ if ($("groups-items")) $("groups-items").addEventListener("click", async (e) => 
       return;
     }
     if (hoverBtn.classList.contains("card-hover-inspire")) {
+      if (steerHoldSwallowed(hoverBtn)) return;
       $("sort-menu").classList.add("hidden");
       $("filters").classList.add("collapsed");
       closeGroupsView();
@@ -2287,7 +2319,7 @@ document.addEventListener("click", (e) => {
   if (!gone && !e.target.closest("#trash") && !e.target.closest("#btn-trash") && !e.target.closest("#detail") && !e.target.closest(".topbar") && !toolbarHit) {
     closeTrashView();
   }
-  if (!gone && !e.target.closest("#inspire") && !e.target.closest("#btn-inspire") && !e.target.closest("#search-form") && !e.target.closest("#detail") && !e.target.closest(".topbar")) closeInspireView();
+  if (!gone && !e.target.closest("#inspire") && !e.target.closest("#btn-inspire") && !e.target.closest("#search-form") && !e.target.closest("#detail") && !e.target.closest("#bulk-bar") && !e.target.closest(".topbar")) closeInspireView();
 });
 function logout() {
   localStorage.removeItem(AUTH_KEY);
@@ -3053,9 +3085,6 @@ function doSearch() {
   const q = $("search-q").value.trim();
   if (isFollowupsOpen()) {
     fuQuery = q;
-    const fuq = $("fu-search-q");
-    if (fuq) fuq.value = q;
-    $("fu-search-clear")?.classList.toggle("hidden", !q);
     renderFollowups();
     return;
   }
@@ -3479,9 +3508,9 @@ function cardHtml(it) {
           : `<div class="card-img placeholder" ${phStyle}>${previewStatusHtml(it)}</div>`}
       ${it.cover && !it.cover.thumb && it.cover.hue ? `<div class="card-hue-stripe" style="background:${coverColor(it)}"></div>` : ""}
       <div class="card-hover-actions">
+        <button type="button" class="card-hover-btn card-hover-inspire" data-card-id="${escAttr(it.id)}" title="inspire from this post (hold to steer)" aria-label="inspire from this post">${ic("zap", "sm")}</button>
         ${it.url ? `<button type="button" class="card-hover-btn card-hover-open" data-card-id="${escAttr(it.id)}" data-url="${escHtmlAttr(it.url)}" title="open link" aria-label="open link">${ic("external", "sm")}</button>` : ""}
         <button type="button" class="card-hover-btn card-hover-copy" data-card-id="${escAttr(it.id)}" title="copy" aria-label="copy">${ic("copy", "sm")}</button>
-        <button type="button" class="card-hover-btn card-hover-inspire" data-card-id="${escAttr(it.id)}" title="inspire from this post" aria-label="inspire from this post">${ic("zap", "sm")}</button>
         <button type="button" class="card-hover-btn card-hover-delete" data-card-id="${escAttr(it.id)}" title="delete card" aria-label="delete card">${ic("trash", "sm")}</button>
       </div>
     </div>`;
@@ -3879,7 +3908,116 @@ document.addEventListener("pointerdown", (e) => {
 addEventListener("pointerup", clearPressedTargets);
 addEventListener("pointercancel", clearPressedTargets);
 
-/* ---------- bulk selection (ctrl/cmd + click) ---------- */
+/* ---------- bulk selection (ctrl/cmd + click, or long-press on touch) ---------- */
+function isTouch() {
+  return !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
+}
+
+/* One selection state, three surfaces. Posts, the inspire briefs grid and
+   follow-ups share the SAME id set and the SAME tray; the host container names
+   the scope and the scope picks the verbs. A scope change clears the set so a
+   stale post id can never delete a brief. */
+const SEL_HOSTS = {
+  posts: { host: "grid", card: ".card[data-id]", idAttr: "id" },
+  briefs: { host: "inspire-gallery", card: ".inspire-gallery-card[data-job]", idAttr: "job" },
+  followups: { host: "followups-list", card: ".fu-card[data-id]", idAttr: "id" },
+};
+const SEL_VERBS = {
+  posts: ["bulk-inspire", "bulk-delete"],
+  briefs: ["bulk-export"],
+  followups: ["bulk-done", "bulk-dismiss"],
+};
+let selScope = "posts";
+
+function selIdOf(el, scope) {
+  const s = SEL_HOSTS[scope];
+  return el && s ? (el.dataset[s.idAttr] || "") : "";
+}
+function selScopeOf(el) {
+  if (!el) return "";
+  if (el.closest("#inspire-gallery")) return "briefs";
+  if (el.closest("#followups-list")) return "followups";
+  if (el.closest("#grid")) return "posts";
+  return "";
+}
+function selPaint() {
+  Object.keys(SEL_HOSTS).forEach((scope) => {
+    const s = SEL_HOSTS[scope];
+    const host = $(s.host);
+    if (!host) return;
+    host.querySelectorAll(".selected").forEach((el) => el.classList.remove("selected"));
+    if (scope !== selScope) return;
+    host.querySelectorAll(s.card).forEach((el) => {
+      if (bulkSelected.has(selIdOf(el, scope))) el.classList.add("selected");
+    });
+  });
+}
+function selSetScope(scope) {
+  if (!scope || selScope === scope) return;
+  selScope = scope;
+  bulkSelected.clear();
+  bulkRangeAnchor = null;
+  selPaint();
+}
+function selToggle(scope, el) {
+  const id = selIdOf(el, scope);
+  if (!id) return;
+  selSetScope(scope);
+  if (bulkSelected.has(id)) {
+    bulkSelected.delete(id);
+    el.classList.remove("selected");
+  } else {
+    if (bulkSelected.size >= BULK_MAX) return;
+    bulkSelected.add(id);
+    el.classList.add("selected");
+  }
+  bulkRangeAnchor = el;
+  setBulkBar();
+}
+function selRange(scope, el) {
+  selSetScope(scope);
+  const s = SEL_HOSTS[scope];
+  const host = $(s.host);
+  if (!host) return;
+  const cards = [...host.querySelectorAll(s.card)];
+  const a = cards.indexOf(bulkRangeAnchor);
+  const b = cards.indexOf(el);
+  if (a === -1 || b === -1) { selToggle(scope, el); return; }
+  const [lo, hi] = a < b ? [a, b] : [b, a];
+  for (let i = lo; i <= hi; i++) {
+    const id = selIdOf(cards[i], scope);
+    if (!id || bulkSelected.has(id)) continue;
+    if (bulkSelected.size >= BULK_MAX) break;
+    bulkSelected.add(id);
+    cards[i].classList.add("selected");
+  }
+  bulkRangeAnchor = el;
+  setBulkBar();
+}
+/* Modify-click on any of the three surfaces: same modifier, same range. */
+function selModifierClick(e, el) {
+  if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return false;
+  const scope = selScopeOf(el);
+  if (!scope) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.shiftKey && bulkRangeAnchor) selRange(scope, el);
+  else selToggle(scope, el);
+  return true;
+}
+function selAllowed() {
+  const main = $("main");
+  if (selScope === "briefs") {
+    const results = $("inspire-results");
+    return !!(results && results.classList.contains("hidden"));
+  }
+  if (selScope === "followups") return isFollowupsOpen();
+  if (selScope !== "posts") return false;
+  return !(main && (main.classList.contains("inspire-open") || main.classList.contains("cleanup-open") || main.classList.contains("groups-open")))
+    && $("cleanup").classList.contains("hidden")
+    && !isTrashOpen() && !isFollowupsOpen();
+}
+
 function toggleBulkSelect(id) {
   if (bulkSelected.has(id)) {
     bulkSelected.delete(id);
@@ -3898,25 +4036,34 @@ function setBulkBar() {
   const bar = $("bulk-bar");
   if (!bar) return;
   const n = bulkSelected.size;
-  bar.classList.toggle("hidden", n === 0);
+  if (!n || !selAllowed()) { bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
   const count = $("bulk-count");
   const del = $("bulk-delete");
   const ins = $("bulk-inspire");
-  if (count) count.textContent = n ? n + " selected" : "0 selected";
+  if (count) count.textContent = n + " selected";
+  Object.keys(SEL_VERBS).forEach((scope) => {
+    SEL_VERBS[scope].forEach((id) => {
+      const b = $(id);
+      if (b) b.classList.toggle("hidden", scope !== selScope);
+    });
+  });
   if (del) del.title = del.getAttribute("data-state") === "armed"
     ? `confirm delete ${n}?`
     : `delete ${n}`;
   if (ins) ins.title = `inspire from ${n}`;
-  // keep card visuals in sync with the set
-  document.querySelectorAll("#grid .card[data-id]").forEach((el) => {
-    el.classList.toggle("selected", bulkSelected.has(el.dataset.id));
-  });
+  const exp = $("bulk-export");
+  if (exp) exp.title = `export ${n} brief${n === 1 ? "" : "s"} as markdown`;
+  // keep card visuals in sync with the set (every surface, not just the grid)
+  selPaint();
 }
 
 function clearBulkSelection() {
   bulkSelected.clear();
   bulkRangeAnchor = null;
-  document.querySelectorAll("#grid .card.selected").forEach((el) => el.classList.remove("selected"));
+  selPaint();
+  // touch: the long-press row is part of the selection, so it closes with it
+  document.querySelectorAll(".card.touch-actions").forEach((el) => el.classList.remove("touch-actions"));
   const del = $("bulk-delete");
   if (del) del.setAttribute("data-state", "idle");
   setBulkBar();
@@ -3967,7 +4114,63 @@ function bulkInspireSelected() {
   $("filters").classList.add("collapsed");
   closeCleanupView();
   openInspireView();
-  runInspire("", "", ids);
+  // the tray must not survive into the inspire view: the seeds are spent
+  clearBulkSelection();
+  openSteerSheet("", ids, ids.length + " selected posts");
+}
+
+/* Briefs tray verb: each brief already has a markdown artifact server-side, so
+   export is the honest bulk verb here (there is no brief delete route). */
+async function bulkExportBriefs() {
+  const ids = [...bulkSelected];
+  if (!ids.length) return;
+  const out = [];
+  for (const job of ids) {
+    try {
+      const res = await fetch(serverBase() + "/api/inspire/" + encodeURIComponent(job) + "/brief.md", {
+        headers: authHeader(),
+      });
+      if (res.ok) out.push((await res.text()).trim());
+    } catch (_) {}
+  }
+  clearBulkSelection();
+  if (!out.length) return;
+  const blob = new Blob([out.join("\n\n---\n\n") + "\n"], { type: "text/markdown" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `inspire-briefs-${out.length}.md`;
+  a.addEventListener("click", (ev) => ev.stopPropagation());
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* Follow-ups tray verb: bulk done / dismissed over the per-row status route. */
+async function bulkFollowupStatus(status) {
+  const ids = [...bulkSelected];
+  if (!ids.length) return;
+  clearBulkSelection();
+  let failed = 0;
+  for (const id of ids) {
+    try {
+      await api(`/api/followups/${encodeURIComponent(id)}`, { method: "POST", body: { status } });
+      fuItems = fuItems.filter((f) => f.id !== id);
+      const card = document.querySelector(`#followups-list .fu-card[data-id="${id}"]`);
+      if (card) card.remove();
+    } catch (err) {
+      if (err.message === "auth required") return;
+      failed++;
+    }
+  }
+  if (!fuItems.length) {
+    $("followups-list").innerHTML = `<div class="fu-empty">nothing waiting — songs, shows, books, recipes, or games found in saved posts land here</div>`;
+    $("followups-list").style.height = "";
+  } else {
+    fuMasonry();
+  }
+  if (isFollowupsOpen()) renderFuKindChips();
+  if (failed) console.warn(`follow-ups: ${failed} could not be updated`);
 }
 
 document.addEventListener("keydown", (e) => {
@@ -3977,10 +4180,16 @@ document.addEventListener("keydown", (e) => {
 $("bulk-clear")?.addEventListener("click", clearBulkSelection);
 $("bulk-delete")?.addEventListener("click", bulkDeleteSelected);
 $("bulk-inspire")?.addEventListener("click", bulkInspireSelected);
+$("bulk-export")?.addEventListener("click", bulkExportBriefs);
+$("bulk-done")?.addEventListener("click", () => bulkFollowupStatus("done"));
+$("bulk-dismiss")?.addEventListener("click", () => bulkFollowupStatus("dismissed"));
 // icon-only buttons, real Material Symbols SVGs (single source: ICONS)
 if ($("bulk-delete")) $("bulk-delete").innerHTML = ic("trash");
 if ($("bulk-inspire")) $("bulk-inspire").innerHTML = ic("zap");
 if ($("bulk-clear")) $("bulk-clear").innerHTML = ic("x");
+if ($("bulk-export")) $("bulk-export").innerHTML = ic("download");
+if ($("bulk-done")) $("bulk-done").innerHTML = ic("check");
+if ($("bulk-dismiss")) $("bulk-dismiss").innerHTML = ic("x");
 
 function flashHoverButton(button, ok, message) {
   if (!button) return;
@@ -3993,8 +4202,139 @@ function flashHoverButton(button, ok, message) {
   }, 1400);
 }
 
+/* ---------- inspire steer sheet ----------
+   A plain click on the bolt still fires immediately (fast path unchanged).
+   Press and HOLD the bolt (550ms) — or right-click it — and one prefilled line
+   opens instead: "build around <seed> — keep <trait from its explainer>". Edit
+   it, hit build, and the same seed goes out steered. Nothing modal stands
+   between a click and a job. */
+const STEER_HOLD_MS = 550;
+let steerHoldTimer = 0;
+let steerHoldFired = false;
+let steerHoldTarget = null;
+let steerCtx = { seedId: "", seedIds: [], title: "" };
+
+function steerHoldSwallowed(btn) {
+  if (steerHoldTarget !== btn || !steerHoldFired) return false;
+  steerHoldFired = false;
+  steerHoldTarget = null;
+  return true;
+}
+
+function steerTraitFrom(explainer) {
+  const raw = typeof explainer === "string"
+    ? explainer
+    : (explainer && (explainer.text || explainer.summary)) || "";
+  const line = String(raw).split(/\n/).map((s) => s.trim()).find((s) => s.length > 12) || "";
+  const clause = line.split(/(?<=[a-z0-9])\s*[—–·|]\s*|[.;]\s/)[0] || "";
+  return clause.replace(/\s+/g, " ").trim().slice(0, 90);
+}
+
+function steerPrefillText(seedId, title) {
+  let name = String(title || "").replace(/\s+/g, " ").trim();
+  // a card title can just be the outbound link — that is not a build subject
+  if (/^https?:\/\//i.test(name) || /^t\.co\//i.test(name)) name = "";
+  return name ? `build around ${name}` : "build around this post";
+}
+
+function openSteerSheet(seedId, seedIds, title) {
+  const sheet = $("steer-sheet");
+  const text = $("steer-text");
+  if (!sheet || !text) return;
+  steerCtx = { seedId: seedId || "", seedIds: Array.isArray(seedIds) ? seedIds : [], title: title || "" };
+  const n = steerCtx.seedIds.length || (steerCtx.seedId ? 1 : 0);
+  const seeds = $("steer-seeds");
+  if (seeds) seeds.textContent = n > 1 ? `${n} posts` : n === 1 ? "1 post" : "";
+  text.value = steerPrefillText(steerCtx.seedId, steerCtx.title);
+  sheet.classList.remove("hidden");
+  text.focus();
+  text.setSelectionRange(text.value.length, text.value.length);
+  // the seed's own explainer carries the trait worth keeping; fetch it lazily
+  if (steerCtx.seedId) {
+    const wanted = steerCtx.seedId;
+    api("/api/items/" + encodeURIComponent(wanted)).then((it) => {
+      if (!it || steerCtx.seedId !== wanted) return;
+      const trait = steerTraitFrom(it.explainer);
+      if (!trait) return;
+      const untouched = text.value === steerPrefillText(wanted, steerCtx.title);
+      if (!untouched) return;
+      const name = steerCtx.title ? `build around ${steerCtx.title}` : "build around this post";
+      text.value = `${name} — keep ${trait}`;
+    }).catch(() => {});
+  }
+}
+
+function closeSteerSheet() {
+  $("steer-sheet")?.classList.add("hidden");
+  steerCtx = { seedId: "", seedIds: [], title: "" };
+}
+
+function fireSteerSheet() {
+  const text = $("steer-text");
+  const about = (text && text.value || "").trim();
+  const { seedId, seedIds } = steerCtx;
+  closeSteerSheet();
+  $("sort-menu").classList.add("hidden");
+  $("filters").classList.add("collapsed");
+  closeCleanupView();
+  openInspireView();
+  clearBulkSelection();
+  runInspire(about, seedId, seedIds);
+}
+
+$("steer-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  fireSteerSheet();
+});
+$("steer-cancel")?.addEventListener("click", closeSteerSheet);
+$("steer-text")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault();
+    fireSteerSheet();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("steer-sheet")?.classList.contains("hidden")) closeSteerSheet();
+});
+
+// hold-to-steer: start a timer on pointerdown over any seed bolt
+document.addEventListener("pointerdown", (e) => {
+  const btn = e.target.closest?.(".card-hover-inspire, #btn-inspire-seed, #btn-inspire-seed-mini");
+  if (!btn || e.button !== 0) return;
+  clearTimeout(steerHoldTimer);
+  steerHoldFired = false;
+  steerHoldTarget = btn;
+  steerHoldTimer = setTimeout(() => {
+    steerHoldTimer = 0;
+    steerHoldFired = true;
+    const card = btn.closest(".card");
+    const id = btn.dataset.cardId || (card && card.dataset.id) || ($("detail").dataset.itemId || "");
+    const title = (card && card.getAttribute("title")) || "";
+    openSteerSheet(id, [], title.slice(0, 120));
+  }, STEER_HOLD_MS);
+}, true);
+["pointerup", "pointercancel"].forEach((ev) => {
+  document.addEventListener(ev, () => {
+    if (steerHoldTimer) { clearTimeout(steerHoldTimer); steerHoldTimer = 0; }
+  }, true);
+});
+
 $("grid").addEventListener("click", (e) => {
   const hoverBtn = e.target.closest(".card-hover-btn");
+  // Touch has no ctrl/shift, so the seed tray cannot be fed with a modifier.
+  // While the tray is up a tap on a card toggles it instead of opening it —
+  // except the buttons in a long-press row, which keep their own action.
+  if (bulkSelected.size && e.button === 0 && isTouch()
+      && !e.target.closest(".card.touch-actions .card-hover-btn")) {
+    const tcard = pressTarget(e);
+    if (tcard && !tcard.classList.contains("card-unavailable")) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleBulkSelect(tcard.dataset.id);
+      bulkRangeAnchor = tcard;
+      return;
+    }
+  }
   if (hoverBtn) {
     e.preventDefault();
     e.stopPropagation();
@@ -4017,6 +4357,8 @@ $("grid").addEventListener("click", (e) => {
       $("filters").classList.add("collapsed");
       closeCleanupView();
       openInspireView();
+      // a hold on the bolt opened the steer sheet already (steerHoldFired);
+      // a plain click still fires immediately with this post as the seed.
       runInspire("", id);
       return;
     }
@@ -4028,31 +4370,8 @@ $("grid").addEventListener("click", (e) => {
   if (e.button !== 0) return;
   const card = pressTarget(e);
   if (!card) return;
-  if (e.ctrlKey || e.metaKey) {
-    e.preventDefault();
-    toggleBulkSelect(card.dataset.id);
-    bulkRangeAnchor = card;
-    return;
-  }
-  // Shift+click selects every card between the range anchor and this card
-  // (same DOM order as the grid).
-  if (e.shiftKey && bulkRangeAnchor) {
-    e.preventDefault();
-    const cards = [...document.querySelectorAll("#grid .card[data-id]")];
-    const a = cards.indexOf(bulkRangeAnchor);
-    const b = cards.indexOf(card);
-    if (a !== -1 && b !== -1) {
-      const [lo, hi] = a < b ? [a, b] : [b, a];
-      for (let i = lo; i <= hi; i++) {
-        const id = cards[i].dataset.id;
-        if (!bulkSelected.has(id) && bulkSelected.size >= BULK_MAX) break;
-        bulkSelected.add(id);
-      }
-      setBulkBar();
-    }
-    bulkRangeAnchor = card;
-    return;
-  }
+  // Ctrl/cmd toggles, shift extends — identical on all three selection hosts.
+  if (selModifierClick(e, card)) return;
   if (card.classList.contains("card-unavailable")) return;
   pulseCard(card);
   recordInteraction(card);
@@ -4549,7 +4868,10 @@ function bindDetailEvents(it, opts) {
       showExplainerError(err.message);
     }
   });
-  const startSeedInspire = () => {
+  const startSeedInspire = (ev) => {
+    // detail bolts: tap fires, hold opens the steer sheet (see steer sheet)
+    const btn = ev && ev.currentTarget;
+    if (btn && steerHoldSwallowed(btn)) return;
     closeDetail();
     $("sort-menu").classList.add("hidden");
     $("filters").classList.add("collapsed");
@@ -4663,9 +4985,11 @@ $("detail").addEventListener("click", (e) => { if (e.target === $("detail")) clo
 function closeInspireView() {
   $("main").classList.remove("inspire-open");
   $("inspire").classList.add("hidden");
+  setBulkBar();
 }
 function openInspireView() {
   collapseHoverRail();
+  rememberPostsScroll();
   closeDetail();
   closeFollowupsView(); // full-page views are exclusive
   closeTrashView();
@@ -4690,25 +5014,10 @@ function resetInspireControls() {
 
 // no close button: the sidebar tabs are the way out of a full-page view
 
-/* ---------- follow-ups in-view search ----------
-   The toolbar's search box sits under this full-page view, so filtering the
-   loaded follow-ups needs its own box (the Android app got the same one).
-   Live on input: fuQuery feeds renderFollowups() directly. */
-const fuSearchInput = $("fu-search-q");
-if (fuSearchInput) {
-  fuSearchInput.addEventListener("input", () => {
-    fuQuery = fuSearchInput.value;
-    $("fu-search-clear")?.classList.toggle("hidden", !fuQuery);
-    renderFollowups();
-  });
-  $("fu-search-clear")?.addEventListener("click", () => {
-    fuSearchInput.value = "";
-    fuQuery = "";
-    $("fu-search-clear").classList.add("hidden");
-    renderFollowups();
-    fuSearchInput.focus();
-  });
-}
+/* ---------- follow-ups search ----------
+   There is ONE search box for follow-ups: the vault search (FAB / command bar)
+   mirrors into fuQuery through doSearch. The in-view box was a second field for
+   the same job (owner: "keep the top one, drop the second"). */
 
 // brief bar: one input, one go. Blank means "pick something from the vault".
 const briefAsk = () => {
@@ -4940,9 +5249,24 @@ function inspireColsNow() {
   return GRID_COLS[gridSizePreset(settings.gridSize)] || GRID_COLS.regular;
 }
 
+/* The ask bar, filter/sort/grid-size controls belong to the GALLERY. With a
+   brief open the page is the brief, so the controls go away and come back with
+   the grid (owner: "controls belong to the gallery, not to a brief"). */
+function setInspireControlsVisible(show) {
+  const bar = $("brief-bar");
+  if (bar) bar.classList.toggle("hidden", !show);
+  if (show) return;
+  ["brief-filter-panel", "brief-sort-panel", "inspire-preview"].forEach((id) => {
+    const el = $(id);
+    if (el) el.classList.add("hidden");
+  });
+}
+
 function setInspireGalleryVisible(show) {
   const host = $("inspire-gallery");
   if (host) host.classList.toggle("hidden", !show);
+  setInspireControlsVisible(show);
+  setBulkBar();
 }
 
 function renderInspireGallery(jobs) {
@@ -4987,8 +5311,13 @@ function renderInspireGallery(jobs) {
       }).join("")}
     </div>`;
   host.querySelectorAll(".inspire-gallery-card").forEach((card) => {
-    card.addEventListener("click", () => openInspireJob(card.dataset.job));
+    card.addEventListener("click", (e) => {
+      // same modifier as posts and follow-ups: ctrl/cmd toggles, shift ranges
+      if (selModifierClick(e, card)) return;
+      openInspireJob(card.dataset.job);
+    });
   });
+  selPaint();
   bindInspireControls();
 }
 
@@ -5113,6 +5442,27 @@ async function openInspireJob(jobId) {
   }
 }
 
+/* Every brief section is a collapsible block (no hairline dividers). */
+function briefSection(label, body, open = true) {
+  if (!body) return "";
+  return `<section class="brief-block">
+    <button class="row-toggle${open ? " open" : ""}" type="button" aria-expanded="${open ? "true" : "false"}"><span>${esc(label)}</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
+    <div class="row-body${open ? "" : " hidden"}">${body}</div>
+  </section>`;
+}
+
+function bindBriefSections(host) {
+  host.querySelectorAll(".brief-block > .row-toggle").forEach((btn) => {
+    if (btn.id === "brief-renders-toggle") return; // bindBriefRenders owns that one
+    btn.addEventListener("click", () => {
+      const open = btn.classList.toggle("open");
+      btn.setAttribute("aria-expanded", String(open));
+      const body = btn.nextElementSibling;
+      if (body) body.classList.toggle("hidden", !open);
+    });
+  });
+}
+
 function renderBrief(result, jobId) {
   const host = $("inspire-results");
   if (!host) return;
@@ -5120,8 +5470,6 @@ function renderBrief(result, jobId) {
   const refs = Array.isArray(result.refs) ? result.refs : [];
   const pal = Array.isArray(b.palette) ? b.palette : [];
   const themes = Array.isArray(b.themes) ? b.themes : [];
-  const build = b.build && typeof b.build === "object" ? b.build : {};
-  const parts = Array.isArray(build.parts) ? build.parts : [];
   const make = Array.isArray(b.make) ? b.make : [];
   const steal = Array.isArray(b.steal) ? b.steal : [];
   const ts = b.type_system && typeof b.type_system === "object" ? b.type_system : null;
@@ -5129,11 +5477,11 @@ function renderBrief(result, jobId) {
   fams.forEach((f) => loadGoogleFont(f.family));
 
   const themesHtml = themes.length
-    ? `<h4 class="brief-section-title">themes</h4><ul class="brief-list">${themes.map((t) => `<li><strong>${esc(t.name || "")}</strong><p>${esc(t.why || "")}</p>${t.refs ? `<div class="inspire-facet-refs">${inspRefChips(t.refs, refs)}</div>` : ""}</li>`).join("")}</ul>`
+    ? `<ul class="brief-list">${themes.map((t) => `<li><strong>${esc(t.name || "")}</strong><p>${esc(t.why || "")}</p>${t.refs ? `<div class="inspire-facet-refs">${inspRefChips(t.refs, refs)}</div>` : ""}</li>`).join("")}</ul>`
     : "";
 
   const palHtml = pal.length
-    ? `<h4 class="brief-section-title">palette</h4><div class="inspire-swatches">${pal.map((p) => {
+    ? `<div class="inspire-swatches">${pal.map((p) => {
         const hex = (p.hex || "#888").toLowerCase();
         const ink = contrastText(hex);
         return `<button type="button" class="swatch" data-hex="${escHtmlAttr(p.hex || "")}" style="background:${escHtmlAttr(hex)};color:${ink}" title="copy ${escHtmlAttr(p.hex || "")}">
@@ -5144,24 +5492,21 @@ function renderBrief(result, jobId) {
     : "";
 
   // Font section: five real candidates from the local font engine, not a
-  // family name the model guessed (that path fell back to a Google specimen).
+  // family name the model guessed. No typography explainer line: "one fat
+  // display weight at 3x" tells a builder nothing (owner, Dec 6).
   const fontQuery = [themes.map((t) => t.name).join(" "), b.one_liner || "", b.kind || ""]
     .join(" ").trim().slice(0, 200);
   const typeHtml = fontQuery
-    ? `<h4 class="brief-section-title">font</h4><div class="inspire-families" id="brief-font-picks" data-q="${escHtmlAttr(fontQuery)}"></div>${ts && ts.scale_note ? `<p class="inspire-text">${esc(ts.scale_note)}</p>` : ""}`
-    : "";
-
-  const buildHtml = (build.shape || parts.length)
-    ? `<h4 class="brief-section-title">build</h4>${build.shape ? `<p class="inspire-text">${esc(build.shape)}</p>` : ""}${parts.length ? `<ul class="brief-list">${parts.map((p) => `<li><strong>${esc(p.name || "")}</strong><p>${esc(p.what || "")}</p>${p.refs ? `<div class="inspire-facet-refs">${inspRefChips(p.refs, refs)}</div>` : ""}</li>`).join("")}</ul>` : ""}`
+    ? `<div class="inspire-families" id="brief-font-picks" data-q="${escHtmlAttr(fontQuery)}"></div>`
     : "";
 
   const makeHtml = make.length
-    ? `<h4 class="brief-section-title">make</h4><ol class="brief-steps">${make.map((s) => `<li>${esc(s.step || "")}${s.detail ? `<em>${esc(s.detail)}</em>` : ""}</li>`).join("")}</ol>`
+    ? `<ol class="brief-steps">${make.map((s) => `<li>${esc(s.step || "")}${s.detail ? `<em>${esc(s.detail)}</em>` : ""}</li>`).join("")}</ol>`
     : "";
 
   const stealLine = (s) => (s && typeof s === "object" ? String(s.line || s.what || s.why || "") : String(s || ""));
   const stealHtml = steal.length
-    ? `<h4 class="brief-section-title">steal</h4><ul class="brief-steal">${steal.map((s) => {
+    ? `<ul class="brief-steal">${steal.map((s) => {
         const line = stealLine(s).trim();
         if (!line) return "";
         const ref = s && typeof s === "object" && s.ref ? inspRefChips([s.ref], refs) : "";
@@ -5170,12 +5515,12 @@ function renderBrief(result, jobId) {
     : "";
 
   const promptHtml = b.build_prompt
-    ? `<h4 class="brief-section-title">build prompt</h4><div class="brief-prompt" id="brief-prompt-box"><button type="button" class="brief-copy" id="brief-copy">copy</button>${esc(b.build_prompt)}</div>`
+    ? `<div class="brief-prompt" id="brief-prompt-box"><button type="button" class="brief-copy" id="brief-copy">copy</button>${esc(b.build_prompt)}</div>`
     : "";
 
   const logo = b.logo && b.logo.id ? b.logo : null;
   const logoHtml = logo
-    ? `<h4 class="brief-section-title">logo</h4><div class="brief-logo">
+    ? `<div class="brief-logo">
         <div class="brief-logo-mark" data-ph><img id="brief-logo-img" data-src="/logos/${escAttr(String(logo.id))}.jpg" alt="suggested logo mark"></div>
         <div class="brief-logo-text"><p class="inspire-text">${esc(logo.why || "")}</p>
         <p class="inspire-refs-note">Logo Modernism plate ${esc(String(logo.id))}${logo.caption ? " · " + esc(logo.caption) : ""}</p></div>
@@ -5183,7 +5528,7 @@ function renderBrief(result, jobId) {
     : "";
 
   const rendersHtml = `
-    <div class="brief-renders">
+    <section class="brief-block brief-renders">
       <button class="row-toggle" type="button" id="brief-renders-toggle" aria-expanded="false"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
       <div class="row-body hidden" id="brief-renders-body">
         <div class="brief-render-actions">
@@ -5192,10 +5537,10 @@ function renderBrief(result, jobId) {
         </div>
         <div class="inspire-preview-shots" id="brief-render-shots"></div>
       </div>
-    </div>`;
+    </section>`;
 
   const refsHtml = refs.length
-    ? '<h4 class="brief-section-title">from your vault</h4><div class="inspire-refs">' + refs.map((c, i) => '<div class="brief-ref"><span class="brief-ref-id">' + esc(c.ref || ("r" + i)) + "</span>" + similarCardHtml(c, i) + "</div>").join("") + '</div><p class="inspire-refs-note">click any card to open it.</p>'
+    ? '<div class="inspire-refs">' + refs.map((c, i) => '<div class="brief-ref"><span class="brief-ref-id">' + esc(c.ref || ("r" + i)) + "</span>" + similarCardHtml(c, i) + "</div>").join("") + '</div><p class="inspire-refs-note">click any card to open it.</p>'
     : "";
 
   const brainstorm = result.brainstorm && result.brainstorm.name
@@ -5204,30 +5549,33 @@ function renderBrief(result, jobId) {
 
   setInspireGalleryVisible(false);
   const about = (result.about || "").trim();
+  // ask -> kind -> quality. The ask IS the name (the chip echoing it was
+  // redundant and is gone).
   const chips = [
     b.kind ? `<span class="brief-chip">${esc(b.kind)}</span>` : "",
-    about ? `<span class="brief-chip asked">asked · ${esc(about)}</span>` : "",
     result.slop
       ? `<span class="brief-chip quality ${escAttr(result.slop.band || "")}" title="${escAttr((result.slop.fired || []).map((r) => r.label).join(" · "))}">quality ${Number(result.slop.score) || 0} · ${esc(result.slop.band || "")}${result.slop.repaired ? " · repaired" : ""}</span>`
       : "",
   ].filter(Boolean).join("");
+  const heading = about || String(b.title || "").trim() || "build brief";
   host.innerHTML = `
   <div class="inspire-output">
-    <div class="inspire-head"><h3>${esc(b.title || "build brief")}</h3></div>
+    <div class="inspire-head"><h3>${esc(heading)}</h3></div>
     ${chips ? `<div class="brief-chips">${chips}</div>` : ""}
     ${b.one_liner ? `<p class="brief-one-liner">${esc(b.one_liner)}</p>` : ""}
-    ${logoHtml}
-    ${themesHtml}
-    ${palHtml}
-    ${typeHtml}
+    ${briefSection("logo", logoHtml)}
+    ${briefSection("themes", themesHtml)}
+    ${briefSection("palette", palHtml)}
+    ${briefSection("font", typeHtml)}
     ${rendersHtml}
-    ${makeHtml}
-    ${stealHtml}
-    ${promptHtml}
-    ${refsHtml}
+    ${briefSection("make", makeHtml)}
+    ${briefSection("steal", stealHtml)}
+    ${briefSection("build prompt", promptHtml)}
+    ${briefSection("from your vault", refsHtml)}
     ${brainstorm}
   </div>`;
   host.classList.remove("hidden");
+  bindBriefSections(host);
 
   const copyBtn = $("inspire-copy");
   if (copyBtn) copyBtn.classList.add("hidden");
@@ -5499,6 +5847,30 @@ function armBriefPreview(b, ctx, jobId) {
   renderInspirePreviewComposer({ direction }, jobId);
 }
 
+/* Renders must survive a reopen. The browser keeps the last artifact per brief
+   job (the API predates per-job render reads), and if the service ever exposes
+   `/api/inspire/{id}/renders` that answer wins. */
+const RENDER_STORE_KEY = "te_brief_renders_v1";
+function renderStoreAll() {
+  try { return JSON.parse(localStorage.getItem(RENDER_STORE_KEY) || "{}") || {}; } catch (_) { return {}; }
+}
+function renderStoreGet(jobId) {
+  if (!jobId) return [];
+  const all = renderStoreAll();
+  return Array.isArray(all[jobId]) ? all[jobId] : [];
+}
+function renderStoreSave(jobId, images) {
+  if (!jobId || !Array.isArray(images) || !images.length) return;
+  try {
+    const all = renderStoreAll();
+    all[jobId] = images.slice(0, 8);
+    // 40 jobs is plenty and keeps the entry far under a localStorage quota
+    const keys = Object.keys(all);
+    if (keys.length > 40) keys.slice(0, keys.length - 40).forEach((k) => delete all[k]);
+    localStorage.setItem(RENDER_STORE_KEY, JSON.stringify(all));
+  } catch (_) {}
+}
+
 /* Renders section: one button, no prompt box. It renders three samples from the
    brief already on screen (that is the whole point of inspire) and the section
    expands once the pictures land. */
@@ -5515,6 +5887,48 @@ function bindBriefRenders(b, pal, themes, jobId) {
     body.classList.toggle("hidden", !open);
   };
   toggle.addEventListener("click", () => setOpen(body.classList.contains("hidden")));
+
+  /* Paint one render artifact (media names, same-origin /media thumbs). */
+  const paintShots = (images) => {
+    if (!images || !images.length) return false;
+    const variants = ["quiet variant", "material variant", "bold variant"];
+    shots.innerHTML = images.map((n, i) => previewShotHtml(n, variants[i] || ("variant " + (i + 1)))).join("");
+    shots.querySelectorAll(".preview-shot").forEach((fig) => {
+      const holder = fig.querySelector(".preview-shot-img");
+      const name = fig.dataset.media || "";
+      const im = document.createElement("img");
+      im.alt = "sample render";
+      im.src = mediaUrl(name);
+      im.addEventListener("load", () => {
+        if (!holder.isConnected) return;
+        holder.replaceWith(im);
+        requestAnimationFrame(() => im.classList.add("is-ready"));
+      }, { once: true });
+      im.addEventListener("error", () => {
+        if (holder.isConnected) holder.innerHTML = "<span class='preview-shot-pending'>render unavailable</span>";
+      }, { once: true });
+    });
+    shots.querySelectorAll(".shot-dl").forEach((d) => d.addEventListener("click", (e) => {
+      e.preventDefault();
+      const fig = e.target.closest(".preview-shot");
+      if (fig) downloadShot(fig);
+    }));
+    setOpen(true);
+    return true;
+  };
+
+  // A reopened brief shows its renders again: stored artifact first, then the
+  // service if it exposes one for this job.
+  const storedRenders = renderStoreGet(jobId);
+  if (storedRenders.length) paintShots(storedRenders);
+  if (jobId) {
+    api("/api/inspire/" + encodeURIComponent(jobId) + "/renders").then((d) => {
+      const imgs = (d && d.images) || [];
+      if (!imgs.length) return;
+      renderStoreSave(jobId, imgs);
+      if (!storedRenders.length) paintShots(imgs);
+    }).catch(() => {});
+  }
   const parts = (b.build && Array.isArray(b.build.parts)) ? b.build.parts : [];
   const shape = (b.build && b.build.shape) || "";
   const direction = {
@@ -5561,29 +5975,8 @@ function bindBriefRenders(b, pal, themes, jobId) {
         }
         if (job.state === "done") {
           const imgs = (job.result && job.result.images) || [];
-          const variants = ["quiet variant", "material variant"];
-          shots.innerHTML = imgs.map((n, i) => previewShotHtml(n, variants[i] || ("variant " + (i + 1)))).join("");
-          shots.querySelectorAll(".preview-shot").forEach((fig) => {
-            const holder = fig.querySelector(".preview-shot-img");
-            const name = fig.dataset.media || "";
-            const im = document.createElement("img");
-            im.alt = "sample render";
-            im.src = mediaUrl(name);
-            im.addEventListener("load", () => {
-              if (!holder.isConnected) return;
-              holder.replaceWith(im);
-              requestAnimationFrame(() => im.classList.add("is-ready"));
-            }, { once: true });
-            im.addEventListener("error", () => {
-              if (holder.isConnected) holder.innerHTML = "<span class='preview-shot-pending'>render unavailable</span>";
-            }, { once: true });
-          });
-          shots.querySelectorAll(".shot-dl").forEach((d) => d.addEventListener("click", (e) => {
-            e.preventDefault();
-            const fig = e.target.closest(".preview-shot");
-            if (fig) downloadShot(fig);
-          }));
-          setOpen(true);
+          renderStoreSave(jobId, imgs);
+          paintShots(imgs);
           return;
         }
       }
@@ -6235,15 +6628,19 @@ document.addEventListener("click", (e) => {
   });
 })();
 
-/* Long-press a card to reveal its action row. On touch there is no :hover, so
-   open/copy/inspire/delete were unreachable from the grid. 420ms, cancelled by
-   a drag, and the tap that ends the press does not open the post. */
+/* Long-press a card to reveal its action row and start a selection. On touch
+   there is no :hover, so the row was unreachable from the grid, and there is
+   no ctrl/shift, so the seed tray had no way in. 420ms, cancelled by a drag,
+   and the tap that ends the press does not open the post. */
 (function cardLongPress() {
   let timer = 0, cardEl = null, x0 = 0, y0 = 0, swallowClick = false;
   const clear = () => { if (timer) { clearTimeout(timer); timer = 0; } };
 
   document.addEventListener("pointerdown", (e) => {
     if (e.pointerType && e.pointerType !== "touch") return;
+    // a press that starts on a card button belongs to that button (the bolt's
+    // hold opens the steer sheet), never to selection
+    if (e.target.closest && e.target.closest(".card-hover-btn")) return;
     const card = e.target.closest && e.target.closest("#grid .card, #followups .card");
     if (!card || card.classList.contains("card-note")) return;
     clear();
@@ -6255,6 +6652,11 @@ document.addEventListener("click", (e) => {
     timer = setTimeout(() => {
       timer = 0;
       card.classList.add("touch-actions");
+      // hold = seed it: the tray appears with this card in it
+      if (card.dataset.id && card.closest("#grid") && !bulkSelected.has(card.dataset.id)) {
+        toggleBulkSelect(card.dataset.id);
+        bulkRangeAnchor = card;
+      }
       swallowClick = true;
       if (navigator.vibrate) navigator.vibrate(8);
     }, 420);
