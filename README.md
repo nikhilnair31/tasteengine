@@ -215,10 +215,10 @@ An inspire can be seeded by posts rather than typed from scratch:
   before firing. The detail view carries the same bolt with the same two
   gestures, and ctrl/shift-click collects cards into a tray with
   `inspire from N`, which opens the same steer sheet with every card as a seed.
-- **Android.** Every card carries a compact `•••` menu (open, copy, inspire from
-  it, delete), the detail view has the bolt, and long-press collects cards into
-  a selection bar whose `inspire N` button seeds the inspire tab. The tab fires
-  the brief the moment it opens — the tap and the job have nothing in between.
+- **Android.** The detail view has the bolt, and long-press collects cards into a
+  selection bar with a bolt button (build from the selection) and a trash button
+  (delete it). The inspire tab fires the brief the moment it opens — the tap and
+  the job have nothing in between.
 - **Website, touch.** Every card carries one 40px bolt, so mobile web seeds a
   brief from the grid instead of the detail view alone. Long-press a card to
   reveal its full action row and start a selection; taps then add or remove
@@ -235,9 +235,9 @@ one you are on matters:
 
 | Capability | Desktop web | Mobile web | Android |
 |---|---|---|---|
-| Seed a post into an inspire | hover bolt (hold to steer), detail bolt, bulk "inspire from N" | bolt on the card, detail bolt, tray "inspire N" | card menu, detail bolt, bulk "inspire N" |
+| Seed a post into an inspire | hover bolt (hold to steer), detail bolt, bulk "inspire from N" | bolt on the card, detail bolt, tray "inspire N" | detail bolt, tray bolt |
 | Bulk selection | ctrl/shift-click on posts, the briefs grid and follow-ups | long-press a card, then tap to add or remove | long-press, then tap |
-| Card corner actions | bolt, open, copy, delete on hover; delete separated by a gap | one 40px bolt; full row on long-press | `•••` menu: open, copy, inspire, delete |
+| Card corner actions | bolt, open, copy, delete on hover; delete separated by a gap | one 40px bolt; full row on long-press | — |
 | Follow-up status filter | yes | yes | yes (view sheet: open / done / dismissed) |
 | Recipe reader, follow-up → wiki | yes | yes | yes (reader sheet, copy, add to wiki) |
 | Brief export | HTML file + copy | HTML file + copy | HTML through the share sheet + copy markdown |
@@ -319,10 +319,9 @@ exist. Those are backend jobs and are listed in `docs/feature-parity.md`.
   one 40px bolt (the rest of the row opens on long-press), long-press starts a
   selection, and the seed tray works with no modifier key and clears itself when
   it fires.
-- Android: shipped in 0.14.0 — `inspire N` in the selection bar feeding `seedIds`,
-  a bolt in the detail view, the follow-up status filter, a recipe reader with
-  follow-up-to-wiki, HTML export through the share sheet, and a compact card menu
-  for open / copy / inspire / delete.
+- Android: shipped in 0.14.0 — a bolt and a trash button in the selection bar
+  feeding `seedIds`, a bolt in the detail view, the follow-up status filter, a
+  recipe reader with follow-up-to-wiki, and HTML export through the share sheet.
 - CLI, MCP and API: seed flags on `brief` and `inspire`, a `sparks` verb and tool,
   bulk delete verbs, settings and source pause / resume, and a JSON export per job.
 - Extension: save-only by design — save tab, CSV import, autosync, open vault,

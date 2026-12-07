@@ -7,17 +7,15 @@ follow semantic versioning.
 
 ### Added
 
-- **Android 0.14.0: seeding, card menu, recipe reader, HTML export.** Every
-  phone-side gap from the surface scan is closed. The selection bar carries
-  `inspire N` beside delete, so one long-press tray feeds both, and the ids go
-  into `runBrief(about, seedIds)`. The detail view has the bolt; the inspire tab
-  fires the seeded brief the moment it opens. Each grid card carries a compact
-  `•••` menu — open, copy (the image, or the text), inspire from it, delete — so
-  none of those needs the detail screen. Recipe follow-ups open a reader sheet
-  (body text, copy, `add to wiki` through `POST /api/followups/{fid}/wiki`,
-  which finishes the follow-up) instead of the post detail, and a brief exports
-  as the server's HTML (`GET /api/inspire/{job}/export`) through the system
-  share sheet. versionCode 73.
+- **Android 0.14.0: seeding, recipe reader, HTML export.** The selection bar
+  carries a bolt and a trash button instead of wide text buttons: one long-press
+  tray both builds and deletes, and the ids go into `runBrief(about, seedIds)`.
+  The detail view has the bolt; the inspire tab fires the seeded brief the moment
+  it opens. Recipe follow-ups open a reader sheet (body text, copy, `add to wiki`
+  through `POST /api/followups/{fid}/wiki`, which finishes the follow-up) instead
+  of the post detail, and a brief exports as the server's HTML
+  (`GET /api/inspire/{job}/export`) through the system share sheet. versionCode
+  73.
 
 - **Extension options page is four blocks, two buttons.** Server, shortcuts,
   pull sources and auto-sync are collapsible and each one remembers whether it
@@ -29,7 +27,7 @@ follow semantic versioning.
   auto-sync now` is a quiet text action inside the auto-sync block. Every field
   is pre-filled for a single-user build from `defaults.js` — `null` in this
   repo, baked from `~/.secrets/taste-engine/extension-defaults.json` into a
-  throwaway copy by `scripts/sign-extension.sh`. v1.7.0.
+  throwaway copy by `scripts/sign-extension.sh`. v1.7.1.
 
 - **Groups.** k-means clusters over one fused image+text vector space, so a
   caption sits next to its picture instead of in a separate region. `GET

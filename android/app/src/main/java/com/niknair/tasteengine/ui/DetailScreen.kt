@@ -669,7 +669,7 @@ private fun RowScope.DetailAction(
  * write them to a FileProvider-backed cache file, and hand a content:// URI to
  * the system clipboard so any app can paste the picture.
  */
-internal suspend fun copyImage(context: Context, url: String, label: String) {
+private suspend fun copyImage(context: Context, url: String, label: String) {
     try {
         val result = Coil.imageLoader(context).execute(
             coil.request.ImageRequest.Builder(context)

@@ -108,18 +108,18 @@ Still open (cosmetic unless noted):
 3. **Settings are local only** — owner accepted this on 2026-12-06; density
    and theme intentionally do not travel.
 
-## Shipped in 0.14.0 (seed / card menu / recipe reader / export)
+## Shipped in 0.14.0 (seed / recipe reader / export)
 
 - **Seeds.** `VaultVm.seedInspire(ids)` queues post ids; `InspireScreen`
   consumes them in a `LaunchedEffect(vm.pendingSeeds)` and calls
   `runBrief("", seeds)` immediately — no modal between the tap and the job.
-  Callers: the grid's `inspire N` in the selection bar, the detail bolt, the
-  per-card menu. `MainActivity` switches the tab in the same lambda.
-- **Card menu.** `VaultCard(..., onMenu = …)` paints a 26dp `•••` at top-end
-  (an inner `clickable` consumes the tap, so the card does not open). The sheet
-  offers open / copy / inspire / delete; copy routes images through
-  `copyImage()` (now `internal` in `DetailScreen.kt`) and text through the
-  clipboard. Delete is two-tap (`delete` -> `delete?`).
+  Callers: the grid selection bar's bolt, the detail bolt. `MainActivity`
+  switches the tab in the same lambda.
+- **Selection bar.** "N selected", then two 38dp `ToolIcon`s — `BoltGlyph`
+  (inspire from the selection) and `Icons.Default.Delete` in `t.danger` — then a
+  ghost `x`. Icon-only on purpose: the owner rejected both the text buttons and
+  any per-card `•••` menu, so cards stay image-only (the owner's call,
+  2026-12-06; the card menu existed briefly in 0.14.0's first build).
 - **Recipe reader.** In `FollowupsScreen`, a follow-up with
   `kind == "recipe"` and a body opens `RecipeReaderSheet` instead of the post
   detail. `add to wiki` posts `/api/followups/{fid}/wiki`; on success the app

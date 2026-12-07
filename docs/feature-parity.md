@@ -33,7 +33,7 @@ code on 2026-12-05, not against intentions.
 | Follow-ups: list | yes | yes | yes | `list_followups` | — | — |
 | Follow-ups: set status | yes | yes | yes | `set_followup_status` | `followup` | — |
 | Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status`, `brief`, `brief_status` | `inspire`, `brief` | — |
-| Seed a brief from saved posts | yes (hover bolt, detail bolt, bulk) | yes (card menu, detail bolt, bulk `inspire N`) | yes (`seed_id` / `seed_ids`) | `brief` | — | — |
+| Seed a brief from saved posts | yes (hover bolt, detail bolt, bulk) | yes (detail bolt, selection-bar bolt) | yes (`seed_id` / `seed_ids`) | `brief` | — | — |
 | Slop gate on a generated brief | yes | yes | yes (in job result) | — | `brief` output | — |
 | Slop score for arbitrary markup | — | — | yes (`POST /api/slop`) | `slop_score` | `slop` | — |
 | Follow-up → wiki page | yes | yes | yes | — | — | — |
@@ -69,12 +69,13 @@ call.
 
 ## Closed on 2026-12-06
 
-- Android 0.14.0 closed every phone-side gap from the surface scan: `inspire N`
-  in the selection bar feeds `seedIds` into `runBrief`, the detail view carries
-  the bolt, each card has a compact `•••` menu (open / copy / inspire / delete),
-  recipe follow-ups open a reader with copy and `add to wiki` (a successful wiki
-  write finishes the follow-up), and a brief exports as the server's HTML through
-  the system share sheet instead of clipboard-only.
+- Android 0.14.0 closed the phone-side seeding gaps: the selection bar carries a
+  bolt (build from the selection, `seedIds` into `runBrief`) and a trash button
+  next to the "N selected" label, the detail view carries the bolt, recipe
+  follow-ups open a reader with copy and `add to wiki` (a successful wiki write
+  finishes the follow-up), and a brief exports as the server's HTML through the
+  system share sheet instead of clipboard-only. No per-card menu: cards stay
+  image-only.
 - The Android inspire bar never rendered on any release: `InspireGallery`
   dropped the caller's `weight(1f)` modifier, so the grid took the whole
   column and the bar sat off-screen. Fixed, and the bar now mirrors the posts
