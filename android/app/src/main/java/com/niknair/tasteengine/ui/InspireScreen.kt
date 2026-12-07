@@ -225,33 +225,21 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         // hamburger. Those belong to the grid.
         if (resultOpen || vm.briefLoading) {
 
-            // the same row a post's detail carries: equal thirds, one action each
+            // exactly the post detail's bar: canvas ground, no fixed Row height,
+            // cells BottomBarHeight tall
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(BottomBarHeight)
-                    .background(t.surface)
+                    .background(t.canvas)
                     .navigationBarsPadding(),
             ) {
-                ResultAction(onClick = {
-                    scope.launch {
-                        val md = vm.briefMarkdown()
-                        if (md.isBlank()) {
-                            Toast.makeText(context, "no markdown from the server", Toast.LENGTH_SHORT).show()
-                        } else {
-                            shareMarkdown(context, brief?.title ?: "build brief", md)
-                        }
-                    }
-                }) {
+                ResultAction(onClick = { shareBrief() }) {
                     Icon(
                         Icons.Default.Share,
-                        contentDescription = "share markdown",
+                        contentDescription = "share",
                         tint = t.text,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(23.dp),
                     )
-                }
-                ResultAction(onClick = { shareBrief() }) {
-                    FileGlyph(t.text, Modifier.size(22.dp))
                 }
                 ResultAction(onClick = { showDelete = true }) {
                     Icon(
@@ -405,37 +393,6 @@ private fun promptOnly(brief: Brief?): String = brief?.buildPrompt ?: ""
 
 /** Write the server's HTML export to cache and hand it to the system share sheet. */
 @Composable
-private fun FileGlyph(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val sw = size.minDimension * 0.085f
-        val ear = w * 0.30f
-        val path = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.20f, sw / 2f)
-            lineTo(w * 0.62f, sw / 2f)
-            lineTo(w * 0.80f, h * 0.24f)
-            lineTo(w * 0.80f, h - sw / 2f)
-            lineTo(w * 0.20f, h - sw / 2f)
-            close()
-        }
-        drawPath(path, tint, style = androidx.compose.ui.graphics.drawscope.Stroke(width = sw))
-        drawLine(
-            tint,
-            androidx.compose.ui.geometry.Offset(w * 0.62f, sw / 2f),
-            androidx.compose.ui.geometry.Offset(w * 0.62f, h * 0.24f),
-            strokeWidth = sw,
-        )
-        drawLine(
-            tint,
-            androidx.compose.ui.geometry.Offset(w * 0.62f, h * 0.24f),
-            androidx.compose.ui.geometry.Offset(w * 0.80f, h * 0.24f),
-            strokeWidth = sw,
-        )
-    }
-}
-
-@Composable
 private fun RowScope.ResultAction(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
@@ -449,18 +406,6 @@ private fun RowScope.ResultAction(
         verticalArrangement = Arrangement.Center,
     ) {
         content()
-    }
-}
-
-private fun shareMarkdown(context: Context, title: String, md: String) {
-    try {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, title)
-            putExtra(Intent.EXTRA_TEXT, md)
-        }
-        context.startActivity(Intent.createChooser(send, "share brief markdown"))
-    } catch (_: Exception) {
     }
 }
 
