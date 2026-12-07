@@ -1,5 +1,8 @@
 package com.niknair.tasteengine.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,8 +58,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,7 +88,12 @@ import com.niknair.tasteengine.vm.VaultVm
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Unit = {}) {
+fun GridScreen(
+    vm: VaultVm,
+    openDetail: (String) -> Unit,
+    openSettings: () -> Unit = {},
+    onInspire: (List<String>) -> Unit = {},
+) {
     val t = LocalTaste.current
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -92,6 +102,8 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
     var showNote by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     var searchFocused by remember { mutableStateOf(false) }
+    // one card's own menu: open / copy / inspire / delete without opening detail
+    var actionCard by remember { mutableStateOf<ItemCard?>(null) }
     // press-and-hold starts a selection, tap toggles while one is open
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -163,6 +175,7 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
                             onLongPress = {
                                 selected = if (item.id in selected) selected - item.id else selected + item.id
                             },
+                            onMenu = { actionCard = item },
                         )
                     }
                     if (g.loading && g.items.isNotEmpty()) {
@@ -204,6 +217,13 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
                     fontFamily = AppFont,
                 )
                 Spacer(Modifier.weight(1f))
+                // seeds and delete come off the same tray (inspire tab takes seed ids)
+                FlatButton("inspire ${selected.size}", ghost = true, onClick = {
+                    val ids = selected.toList()
+                    selected = emptySet()
+                    onInspire(ids)
+                })
+                Spacer(Modifier.width(6.dp))
                 FlatButton("delete", danger = true, onClick = {
                     selected.forEach { vm.deleteItem(it) }
                     Toast.makeText(context, "${selected.size} deleted", Toast.LENGTH_SHORT).show()
@@ -258,6 +278,95 @@ fun GridScreen(vm: VaultVm, openDetail: (String) -> Unit, openSettings: () -> Un
     }
     if (showSheet) {
         ViewSheet(vm = vm, onDismiss = { showSheet = false }, onNewSave = { showNote = true }, onSettings = openSettings)
+    }
+    actionCard?.let { card ->
+        CardActionSheet(
+            item = card,
+            onDismiss = { actionCard = null },
+            onOpen = {
+                actionCard = null
+                vm.interact(card.id)
+                openDetail(card.id)
+            },
+            onInspire = {
+                actionCard = null
+                onInspire(listOf(card.id))
+            },
+            onDelete = {
+                actionCard = null
+                vm.deleteItem(card.id)
+                Toast.makeText(context, "deleted", Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+}
+
+/** One card's own verbs: open, copy (image or text), inspire from it, delete. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun CardActionSheet(
+    item: ItemCard,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onInspire: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val t = LocalTaste.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirmDelete by remember { mutableStateOf(false) }
+    val cover = item.cover?.best.orEmpty()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = t.surface,
+        dragHandle = null,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 26.dp),
+        ) {
+            SectionLabel(if (item.kind.isNotEmpty()) item.kind else "card")
+            Spacer(Modifier.height(6.dp))
+            Text(
+                item.title.ifEmpty { item.text.take(120).trim() }.ifEmpty { item.url },
+                color = t.text,
+                fontSize = 14.sp,
+                fontFamily = AppFont,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(14.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FlatButton("open", onClick = onOpen)
+                FlatButton("inspire", ghost = true, onClick = onInspire)
+                FlatButton("copy", ghost = true, onClick = {
+                    onDismiss()
+                    if (cover.isNotEmpty()) {
+                        scope.launch { copyImage(context, Api.mediaUrl(cover), item.title) }
+                    } else {
+                        val body = item.text.ifBlank { item.url }
+                        if (body.isBlank()) {
+                            Toast.makeText(context, "nothing to copy", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText(item.title.take(40), body))
+                            Toast.makeText(context, "copied", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                })
+                FlatButton(
+                    text = if (confirmDelete) "delete?" else "delete",
+                    danger = true,
+                    ghost = !confirmDelete,
+                    onClick = { if (confirmDelete) onDelete() else confirmDelete = true },
+                )
+            }
+        }
     }
 }
 
@@ -480,6 +589,7 @@ fun VaultCard(
     selected: Boolean = false,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
 ) {
     val t = LocalTaste.current
     val cover = item.cover
@@ -576,6 +686,26 @@ fun VaultCard(
                     Modifier
                         .matchParentSize()
                         .background(t.accentStrong.copy(alpha = 0.28f)),
+                )
+            }
+        }
+        // per-card menu, so open / copy / delete never needs the detail screen
+        if (onMenu != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(3.dp)
+                    .size(26.dp)
+                    .background(Color(0x99120A0D))
+                    .border(1.dp, Color(0x33FDF6F6), RoundedCornerShape(0.dp))
+                    .clickable { onMenu() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "•••",
+                    color = Color(0xFFFDF6F6),
+                    fontSize = 9.sp,
+                    fontFamily = AppFont,
                 )
             }
         }

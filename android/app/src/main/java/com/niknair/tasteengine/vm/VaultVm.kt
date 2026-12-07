@@ -347,6 +347,18 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Recipe -> wiki. The server files it and marks the follow-up done. */
+    fun sendRecipeToWiki(id: String, onDone: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val res = runCatching { Api.followupWiki(id) }
+            res.onSuccess { loadFollowups(followupStatus) }
+            when {
+                res.isSuccess -> onDone(true, "saved to the wiki")
+                else -> onDone(false, res.exceptionOrNull()?.message ?: "could not save it")
+            }
+        }
+    }
+
     // ================================================================ trash
 
     fun loadTrash() {
@@ -573,6 +585,28 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
     suspend fun briefMarkdown(): String {
         val id = briefJobId ?: return ""
         return runCatching { Api.briefMarkdown(id) }.getOrDefault("")
+    }
+
+    /** Self-contained HTML of the current brief, for the export share sheet. */
+    suspend fun briefHtml(): String {
+        val id = briefJobId ?: return ""
+        return runCatching { Api.briefHtml(id) }.getOrDefault("")
+    }
+
+    // ---- seeds handed over from a post or a selection, consumed by the inspire tab
+
+    var pendingSeeds by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /** Queue post ids to build a brief around; the inspire tab fires as soon as it shows. */
+    fun seedInspire(ids: List<String>) {
+        if (ids.isNotEmpty()) pendingSeeds = ids.distinct().take(200)
+    }
+
+    fun consumeSeeds(): List<String> {
+        val s = pendingSeeds
+        pendingSeeds = emptyList()
+        return s
     }
 
     /** Drop the shown brief so the ask box comes back. */

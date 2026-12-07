@@ -1,5 +1,9 @@
 package com.niknair.tasteengine.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
@@ -7,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -48,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +84,8 @@ fun FollowupsScreen(
     var showFilter by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // the reader overlay for recipe follow-ups (the web has one too)
+    var recipeOf by remember { mutableStateOf<Followup?>(null) }
     // client-side search, same fields the web filters (title/why/kind/item title)
     var query by remember { mutableStateOf("") }
     val shown = remember(vm.followups, query) {
@@ -123,7 +132,13 @@ fun FollowupsScreen(
                                 selected = f.id in selected,
                                 onClick = {
                                     if (selected.isEmpty()) {
-                                        if (f.itemId.isNotEmpty()) openDetail(f.itemId)
+                                        // a recipe opens in the reader, not in the
+                                        // post detail: the recipe IS the content
+                                        if (f.kind == "recipe" && f.body.isNotBlank()) {
+                                            recipeOf = f
+                                        } else if (f.itemId.isNotEmpty()) {
+                                            openDetail(f.itemId)
+                                        }
                                     } else {
                                         selected = if (f.id in selected) selected - f.id else selected + f.id
                                     }
@@ -253,6 +268,10 @@ fun FollowupsScreen(
                 }
             },
         )
+    }
+
+    recipeOf?.let { f ->
+        RecipeReaderSheet(vm = vm, f = f, onClose = { recipeOf = null })
     }
 
     if (showFilter) {
@@ -385,6 +404,23 @@ private fun FollowupTile(
             ) {
                 Mark(f.kind, color = t.accentStrong)
             }
+            // recipes are readable in place; say so, or nobody taps
+            if (f.kind == "recipe" && f.body.isNotBlank()) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .background(t.surface)
+                        .border(1.dp, t.line, RoundedCornerShape(0.dp))
+                        .padding(horizontal = 5.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        "read recipe ›",
+                        color = t.accentStrong,
+                        fontSize = 9.sp,
+                        fontFamily = AppFont,
+                    )
+                }
+            }
             if (selected) {
                 Box(
                     Modifier
@@ -423,5 +459,84 @@ private fun TileAction(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = desc, tint = tint, modifier = Modifier.size(19.dp))
+    }
+}
+
+/**
+ * Recipe reader: the follow-up body IS the content, so it opens here instead of
+ * in the post detail. "add to wiki" files it as a note and finishes the follow-up,
+ * exactly like the web's reader.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecipeReaderSheet(vm: VaultVm, f: Followup, onClose: () -> Unit) {
+    val t = LocalTaste.current
+    val context = LocalContext.current
+    var busy by remember(f.id) { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        containerColor = t.surface,
+        dragHandle = null,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark("recipe", color = t.accentStrong)
+                Spacer(Modifier.weight(1f))
+                FlatButton("copy", ghost = true, onClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText(f.title.take(40), f.body))
+                    Toast.makeText(context, "recipe copied", Toast.LENGTH_SHORT).show()
+                })
+                Spacer(Modifier.width(8.dp))
+                FlatButton(
+                    text = if (busy) "saving…" else "add to wiki",
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        vm.sendRecipeToWiki(f.id) { ok, msg ->
+                            busy = false
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            if (ok) {
+                                // filing it finishes the follow-up
+                                vm.updateFollowup(f.id, "done")
+                                onClose()
+                            }
+                        }
+                    },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                f.title.ifEmpty { "recipe" },
+                color = t.text,
+                fontSize = 17.sp,
+                fontFamily = AppFont,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 22.sp,
+            )
+            if (f.why.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(f.why, color = t.muted, fontSize = 12.sp, fontFamily = AppFont, lineHeight = 17.sp)
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                f.body,
+                color = t.text,
+                fontSize = 13.sp,
+                fontFamily = AppFont,
+                lineHeight = 19.sp,
+            )
+            if (f.url.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                FlatButton("open source", ghost = true, onClick = { openUrl(context, f.url) })
+            }
+        }
     }
 }

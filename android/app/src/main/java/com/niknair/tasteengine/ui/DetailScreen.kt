@@ -112,7 +112,13 @@ private fun CollapsibleHeader(label: String, open: Boolean, onToggle: () -> Unit
 }
 
 @Composable
-fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (String) -> Unit) {
+fun DetailScreen(
+    vm: VaultVm,
+    itemId: String,
+    onBack: () -> Unit,
+    openDetail: (String) -> Unit,
+    onInspire: (String) -> Unit = {},
+) {
     val t = LocalTaste.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -498,6 +504,10 @@ fun DetailScreen(vm: VaultVm, itemId: String, onBack: () -> Unit, openDetail: (S
                         .background(t.canvas)
                         .navigationBarsPadding(),
                 ) {
+                    // seed the inspire tab from this post: one tap, one brief
+                    DetailAction(onClick = { onInspire(itemId) }) {
+                        BoltGlyph(t.text, Modifier.size(22.dp), desc = "build from this post")
+                    }
                     DetailAction(onClick = {
                         // refreshItem polls explanation_status until the new
                         // explainer lands, then calls reload to repaint it —
@@ -659,7 +669,7 @@ private fun RowScope.DetailAction(
  * write them to a FileProvider-backed cache file, and hand a content:// URI to
  * the system clipboard so any app can paste the picture.
  */
-private suspend fun copyImage(context: Context, url: String, label: String) {
+internal suspend fun copyImage(context: Context, url: String, label: String) {
     try {
         val result = Coil.imageLoader(context).execute(
             coil.request.ImageRequest.Builder(context)

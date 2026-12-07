@@ -303,6 +303,16 @@ object Api {
         }
     }
 
+    /** Self-contained HTML of a finished brief, for the export share sheet. */
+    suspend fun briefHtml(jobId: String): String = withContext(Dispatchers.IO) {
+        val req = buildRequest("api/inspire/$jobId/export")
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body?.string() ?: ""
+            if (!resp.isSuccessful) throw ApiException(resp.code, text.take(300))
+            text
+        }
+    }
+
     // ---------------------------------------------------------------- writes
 
     suspend fun interact(id: String) {
@@ -327,6 +337,11 @@ object Api {
         withContext(Dispatchers.IO) {
             exec(buildRequest("api/followups/$id", method = "POST", body = jsonPayload("status" to status)))
         }
+
+    /** Save a recipe follow-up into the wiki. The server marks the follow-up done. */
+    suspend fun followupWiki(id: String): JSONObject = withContext(Dispatchers.IO) {
+        exec(buildRequest("api/followups/$id/wiki", method = "POST", body = "{}".toRequestBody(JSON)))
+    }
 
     suspend fun restoreTrash(id: String) {
         withContext(Dispatchers.IO) { exec(buildRequest("api/trash/$id/restore", method = "POST")) }

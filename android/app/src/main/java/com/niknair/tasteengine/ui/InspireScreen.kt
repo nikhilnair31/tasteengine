@@ -6,6 +6,7 @@ import androidx.compose.material3.Icon
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.delay
@@ -110,6 +112,17 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         if (brief == null) vm.loadRecentBriefs()
     }
 
+    // a post or a selection handed over a seed set: fire the brief at once,
+    // no modal between the tap and the job
+    LaunchedEffect(vm.pendingSeeds) {
+        if (vm.pendingSeeds.isNotEmpty()) {
+            val seeds = vm.consumeSeeds()
+            ask = ""
+            query = ""
+            vm.runBrief("", seeds)
+        }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -135,6 +148,17 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("build brief", body))
                         Toast.makeText(context, "brief copied", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onExportBrief = {
+                scope.launch {
+                    val jobId = vm.briefJobId.orEmpty()
+                    val html = vm.briefHtml()
+                    if (html.isBlank()) {
+                        Toast.makeText(context, "no export from the server", Toast.LENGTH_SHORT).show()
+                    } else {
+                        shareHtml(context, jobId, brief?.title ?: "build brief", html)
                     }
                 }
             },
@@ -217,6 +241,26 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
 
 private fun promptOnly(brief: Brief?): String = brief?.buildPrompt ?: ""
 
+/** Write the server's HTML export to cache and hand it to the system share sheet. */
+private fun shareHtml(context: Context, jobId: String, title: String, html: String) {
+    try {
+        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+        val name = "brief-" + jobId.ifEmpty { System.currentTimeMillis().toString() } + ".html"
+        val file = File(dir, name)
+        file.writeText(html)
+        val uri = FileProvider.getUriForFile(context, "com.niknair.tasteengine.files", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/html"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "export brief"))
+    } catch (e: Exception) {
+        Toast.makeText(context, e.message ?: "could not export", Toast.LENGTH_SHORT).show()
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BriefBody(
@@ -229,6 +273,7 @@ private fun BriefBody(
     onOpenRecent: (String) -> Unit,
     openDetail: (String) -> Unit,
     onCopyPrompt: () -> Unit,
+    onExportBrief: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val t = LocalTaste.current
@@ -402,6 +447,19 @@ private fun BriefBody(
                         fontFamily = AppFont,
                         modifier = Modifier.padding(top = 12.dp),
                     )
+                }
+            }
+            // the brief leaves the app as a file, not only as clipboard text
+            item {
+                FlowRow(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 18.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FlatButton(text = "copy markdown", ghost = true, onClick = onCopyPrompt)
+                    FlatButton(text = "export html", onClick = onExportBrief)
                 }
             }
         }
