@@ -829,29 +829,38 @@ private fun InspireGallery(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                                // what this card is: a brief asks for one build,
-                                // sparks is a scan sheet of ideas
+                                // what this card is, colour-coded like a follow-up's
+                                // kind chip on the web: brief carries the accent,
+                                // sparks carries the teal
+                                val labelColor =
+                                    if (b.mode == "sparks") Color(0xFF7CD4C8) else t.accentStrong
                                 Text(
                                     if (b.mode == "sparks") "sparks" else "brief",
-                                    color = Color(0xFFFDF6F6),
+                                    color = labelColor,
                                     fontSize = 9.sp,
                                     fontFamily = AppFont,
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
-                                        .background(Color(0xCC120A0D))
+                                        .background(labelColor.copy(alpha = 0.20f))
+                                        .background(Color(0xF2120A0D))
                                         .padding(horizontal = 5.dp, vertical = 2.dp),
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
                         }
                         if (cover.isEmpty()) {
+                            val labelColor =
+                                if (b.mode == "sparks") Color(0xFF7CD4C8) else t.accentStrong
                             Text(
                                 if (b.mode == "sparks") "sparks" else "brief",
-                                color = t.muted,
+                                color = labelColor,
                                 fontSize = 9.sp,
                                 fontFamily = AppFont,
+                                modifier = Modifier
+                                    .background(labelColor.copy(alpha = 0.14f))
+                                    .padding(horizontal = 5.dp, vertical = 2.dp),
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(3.dp))
                         }
                         Text(
                             b.title.ifEmpty { b.about.ifEmpty { "untitled brief" } },
