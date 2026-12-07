@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.niknair.tasteengine.Session
+import com.niknair.tasteengine.net.BriefRef
 import com.niknair.tasteengine.net.Api
 import com.niknair.tasteengine.net.ApiException
 import com.niknair.tasteengine.net.Brief
@@ -481,6 +482,8 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
 
     /** A finished sparks run. Empty for a brief, so the screen can branch on it. */
     var sparks by mutableStateOf<List<Spark>>(emptyList())
+    /** The sparks job's own refs, so each card can draw the pictures it cites. */
+    var sparkRefs by mutableStateOf<List<BriefRef>>(emptyList())
         private set
 
     /** Bumped whenever the shown run is dropped or replaced. A poll loop from an
@@ -527,6 +530,7 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                             if (runMode == "sparks") {
                                 val rows = SparkParse.fromJob(job)
                                 sparks = rows
+                                sparkRefs = SparkParse.refsFromJob(job)
                                 if (rows.isEmpty()) briefError = "the server returned no sparks"
                             } else {
                                 brief = BriefParse.fromJob(job)
@@ -631,6 +635,7 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                     briefJobId = jobId
                     inspireMode = "sparks"
                     sparks = rows
+                    sparkRefs = SparkParse.refsFromJob(job)
                     brief = null
                 } else {
                     val b = BriefParse.fromJob(job)
@@ -773,6 +778,7 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
         // made back on a spark result jump to posts AND kept the old run on
         // screen the next time the inspire tab was opened.
         sparks = emptyList()
+        sparkRefs = emptyList()
         inspireMode = "brief"
         briefError = null
         briefAbout = ""

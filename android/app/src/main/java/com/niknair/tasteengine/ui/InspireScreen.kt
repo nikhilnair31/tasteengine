@@ -79,6 +79,7 @@ import com.niknair.tasteengine.LocalTaste
 import com.niknair.tasteengine.AppFont
 import com.niknair.tasteengine.Session
 import com.niknair.tasteengine.net.Api
+import com.niknair.tasteengine.net.BriefRef
 import com.niknair.tasteengine.net.Brief
 import com.niknair.tasteengine.net.BriefLogo
 import com.niknair.tasteengine.net.Spark
@@ -194,6 +195,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             vm = vm,
             brief = brief,
             sparks = vm.sparks,
+            sparkRefs = vm.sparkRefs,
             about = vm.briefAbout,
             loading = brief == null && vm.briefLoading,
             error = vm.briefError,
@@ -437,6 +439,7 @@ private fun BriefBody(
     vm: VaultVm,
     brief: Brief?,
     sparks: List<Spark>,
+    sparkRefs: List<BriefRef>,
     about: String,
     loading: Boolean,
     error: String?,
@@ -457,6 +460,7 @@ private fun BriefBody(
         )
         brief == null && !loading && sparks.isNotEmpty() -> SparkList(
             sparks = sparks,
+            refs = sparkRefs,
             about = about,
             openDetail = openDetail,
             modifier = modifier.fillMaxSize(),
@@ -864,6 +868,7 @@ private fun InspireGallery(
 @Composable
 private fun SparkList(
     sparks: List<Spark>,
+    refs: List<BriefRef>,
     about: String,
     openDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -916,12 +921,64 @@ private fun SparkList(
                     }
                     if (spark.refIds.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            "${spark.refIds.size} saved post${if (spark.refIds.size == 1) "" else "s"}",
-                            color = t.muted,
-                            fontSize = 11.sp,
-                            fontFamily = AppFont,
-                        )
+                        val mine = refs.filter { it.id in spark.refIds }
+                        if (mine.isEmpty()) {
+                            Text(
+                                "${spark.refIds.size} saved post${if (spark.refIds.size == 1) "" else "s"}",
+                                color = t.muted,
+                                fontSize = 11.sp,
+                                fontFamily = AppFont,
+                            )
+                        } else {
+                            // the same sideways strip a brief's "from your vault"
+                            // uses, so a spark shows the posts it came from
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                contentPadding = PaddingValues(end = 10.dp),
+                            ) {
+                                items(mine.size) { k ->
+                                    val r = mine[k]
+                                    Box(
+                                        Modifier
+                                            .width(84.dp)
+                                            .height(104.dp)
+                                            .background(t.surface)
+                                            .border(1.dp, t.line, RoundedCornerShape(0.dp))
+                                            .clickable { openDetail(r.id) },
+                                    ) {
+                                        if (r.thumb.isNotEmpty()) {
+                                            AsyncImage(
+                                                model = Api.mediaUrl(r.thumb),
+                                                contentDescription = r.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            Text(
+                                                r.title.take(50),
+                                                color = t.muted,
+                                                fontSize = 10.sp,
+                                                fontFamily = AppFont,
+                                                modifier = Modifier.padding(6.dp),
+                                            )
+                                        }
+                                        Box(
+                                            Modifier
+                                                .align(Alignment.TopStart)
+                                                .background(Color(0xB3120A0D))
+                                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                r.ref,
+                                                color = Color(0xFFFDF6F6),
+                                                fontSize = 9.sp,
+                                                fontFamily = AppFont,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
             }
             Spacer(Modifier.height(8.dp))

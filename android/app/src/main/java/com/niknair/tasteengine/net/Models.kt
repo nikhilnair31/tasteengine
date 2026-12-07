@@ -429,6 +429,31 @@ data class Spark(
 )
 
 object SparkParse {
+    /**
+     * The job's own reference cards (id, ref token, title, thumb). A spark names
+     * its refs by token, so the card needs this list to draw their pictures.
+     */
+    fun refsFromJob(job: JSONObject?): List<BriefRef> {
+        val result = job?.optJSONObject("result") ?: return emptyList()
+        val out = mutableListOf<BriefRef>()
+        result.optJSONArray("refs")?.let { a ->
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val id = o.optString("id")
+                if (id.isEmpty()) continue
+                out.add(
+                    BriefRef(
+                        ref = o.optString("ref").ifEmpty { "r$i" },
+                        id = id,
+                        thumb = o.optString("thumb"),
+                        title = o.optString("title"),
+                    ),
+                )
+            }
+        }
+        return out
+    }
+
     /** job = the inspire_status payload for a sparks run. Null for any other mode. */
     fun fromJob(job: JSONObject?): List<Spark> {
         val result = job?.optJSONObject("result") ?: return emptyList()
