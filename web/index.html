@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261207-steertray">
+<link rel="stylesheet" href="/style.css?v=20261207-steer2">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -280,13 +280,9 @@
       <form id="steer-form" autocomplete="off" onsubmit="return false">
         <label class="steer-label" for="steer-text">steer it <span id="steer-seeds" class="steer-seeds"></span></label>
         <textarea id="steer-text" rows="3" maxlength="600" placeholder="build around this post — keep …"></textarea>
-        <div class="steer-modes" id="steer-modes" role="radiogroup" aria-label="one build or a spread of ideas">
-          <button type="button" class="steer-mode" data-mode="brief" aria-pressed="true">1 build</button>
-          <button type="button" class="steer-mode" data-mode="sparks" aria-pressed="false">sparks</button>
-        </div>
         <div class="steer-row">
-          <button type="button" id="steer-cancel" class="bulk-btn ghost" title="cancel" aria-label="cancel">x</button>
-          <button type="submit" id="steer-fire" class="steer-fire" title="build the brief">build</button>
+          <button type="button" id="steer-build" class="steer-fire" title="build the brief">build</button>
+          <button type="button" id="steer-sparks" class="steer-fire secondary" title="a spread of one-line ideas">sparks</button>
         </div>
       </form>
     </div>
@@ -433,6 +429,6 @@
   </section>
 </div>
 
-<script src="/app.js?v=20261207-renderbind"></script>
+<script src="/app.js?v=20261207-steer2"></script>
 </body>
 </html>

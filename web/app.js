@@ -4158,7 +4158,7 @@ async function bulkDeleteBriefs() {
       if (gone.has(el.dataset.job)) el.remove();
     });
     clearBulkSelection();
-    if (Date.now() - galleryLoaded > 800) loadInspireGallery();
+    if (Date.now() - galleryLoaded > 800) loadInspireGallery(true);
     const n = result && result.deleted != null ? Number(result.deleted) : ids.length;
     if (n !== ids.length) console.warn("some briefs were skipped", result);
   } catch (err) {
@@ -4291,7 +4291,6 @@ function openSteerSheet(seedId, seedIds, title) {
   const text = $("steer-text");
   if (!sheet || !text) return;
   steerCtx = { seedId: seedId || "", seedIds: Array.isArray(seedIds) ? seedIds : [], title: title || "", mode: "brief" };
-  paintSteerMode();
   const n = steerCtx.seedIds.length || (steerCtx.seedId ? 1 : 0);
   const seeds = $("steer-seeds");
   if (seeds) seeds.textContent = n > 1 ? `${n} posts` : n === 1 ? "1 post" : "";
@@ -4319,51 +4318,32 @@ function closeSteerSheet() {
   steerCtx = { seedId: "", seedIds: [], title: "", mode: "brief" };
 }
 
-/* One build or a spread of ideas. The mode lives in the opt-in steer sheet, so
-   the fast path (a plain bolt click) stays exactly what it was: one build. */
-function paintSteerMode() {
-  const row = $("steer-modes");
-  if (row) {
-    row.querySelectorAll(".steer-mode").forEach((btn) => {
-      btn.setAttribute("aria-pressed", btn.dataset.mode === steerCtx.mode ? "true" : "false");
-    });
-  }
-  const fire = $("steer-fire");
-  if (fire) {
-    const label = steerCtx.mode === "sparks" ? "sparks" : "build";
-    fire.textContent = label;
-    fire.title = steerCtx.mode === "sparks" ? "a spread of one-line ideas" : "build the brief";
-  }
-}
-
-function fireSteerSheet() {
+/* One build or a spread of ideas is the only choice left in this sheet, and it
+   is the choice itself: two buttons, no mode strip, no separate cancel. The
+   fast path (a plain bolt click) is still one build. */
+function fireSteerSheet(mode) {
   const text = $("steer-text");
   const about = (text && text.value || "").trim();
-  const { seedId, seedIds, mode } = steerCtx;
+  const { seedId, seedIds } = steerCtx;
   closeSteerSheet();
   $("sort-menu").classList.add("hidden");
   $("filters").classList.add("collapsed");
   closeCleanupView();
   openInspireView();
   clearBulkSelection();
-  runInspire(about, seedId, seedIds, mode);
+  runInspire(about, seedId, seedIds, mode === "sparks" ? "sparks" : "brief");
 }
 
 $("steer-form")?.addEventListener("submit", (e) => {
   e.preventDefault();
-  fireSteerSheet();
+  fireSteerSheet("brief");
 });
-$("steer-modes")?.addEventListener("click", (e) => {
-  const btn = e.target.closest(".steer-mode");
-  if (!btn) return;
-  steerCtx.mode = btn.dataset.mode === "sparks" ? "sparks" : "brief";
-  paintSteerMode();
-});
-$("steer-cancel")?.addEventListener("click", closeSteerSheet);
+$("steer-build")?.addEventListener("click", () => fireSteerSheet("brief"));
+$("steer-sparks")?.addEventListener("click", () => fireSteerSheet("sparks"));
 $("steer-text")?.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
     e.preventDefault();
-    fireSteerSheet();
+    fireSteerSheet("brief");
   }
 });
 document.addEventListener("keydown", (e) => {
@@ -5201,12 +5181,12 @@ async function watchInspireJob(jobId, status) {
       const result = job.result || {};
       if (result.mode === "brief") {
         renderBrief(result, jobId, job);
-        if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
+        if (Date.now() - galleryLoaded > 1500) loadInspireGallery(true);
         return;
       }
       if (result.mode === "sparks") {
         renderSparks(result, jobId);
-        if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
+        if (Date.now() - galleryLoaded > 1500) loadInspireGallery(true);
         return;
       }
       renderInspireResult(result);
@@ -5353,6 +5333,7 @@ function setInspireGalleryVisible(show) {
   setBulkBar();
 }
 
+let gallerySig = "";
 function renderInspireGallery(jobs) {
   const host = $("inspire-gallery");
   if (!host) return;
@@ -5364,9 +5345,16 @@ function renderInspireGallery(jobs) {
     return String(b.updated_at).localeCompare(String(a.updated_at));
   });
   if (!jobs || !jobs.length) {
-    host.innerHTML = "";
+    if (host.innerHTML) host.innerHTML = "";
+    gallerySig = "";
     return;
   }
+  // Same cards, same order, same density: leave the DOM alone. Replacing it
+  // re-requests every thumbnail, which is the visible flicker on every open.
+  const sig = inspireSort + "|" + inspireKind + "|" + inspireColsNow() + "|" +
+    jobs.map((j) => j.job_id + ":" + j.updated_at + ":" + (j.thumb || "")).join(",");
+  if (sig === gallerySig && host.childElementCount) return;
+  gallerySig = sig;
   host.innerHTML = `
     <div class="inspire-gallery-grid" style="column-count:${inspireColsNow()};column-width:auto">
       ${jobs.map((j) => {
@@ -5487,7 +5475,16 @@ function bindInspireControls() {
   }
 }
 
-async function loadInspireGallery() {
+async function loadInspireGallery(force) {
+  // Opening the tab used to refetch and rebuild the whole gallery every time,
+  // which is the flash you see after multi-select -> inspire. A gallery that is
+  // already painted and younger than the window is simply revealed; anything
+  // that must be current (a finished job) passes force.
+  const host = $("inspire-gallery");
+  if (!force && host && host.childElementCount && Date.now() - galleryLoaded < 30000) {
+    revealView($("inspire"));
+    return;
+  }
   galleryLoaded = Date.now();
   try {
     const data = await api("/api/inspire/recent?limit=30");
@@ -5838,7 +5835,7 @@ function renderSparks(result, jobId) {
   }));
   bindSimilarCards(host);
   hydrateSimilarMedia(host, refs, null);
-  if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
+  if (Date.now() - galleryLoaded > 1500) loadInspireGallery(true);
 }
 
 function renderInspireResult(result) {
