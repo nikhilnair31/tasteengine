@@ -5950,7 +5950,7 @@ function renderStoreSave(jobId, images) {
   } catch (_) {}
 }
 
-/* Renders section: one button, no prompt box. It renders three samples from the
+/* Renders section: one button, no prompt box. It renders two samples from the
    brief already on screen (that is the whole point of inspire) and the section
    expands once the pictures land. */
 function bindBriefRenders(b, pal, themes, jobId) {

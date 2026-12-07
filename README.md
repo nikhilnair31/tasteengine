@@ -176,7 +176,7 @@ te search "moody industrial" --limit 10
 te ls --kind image --source pinterest
 te brief "a handheld synth" --seed <item_id>   # one concrete build, seeded
 te sparks --count 6                            # six one-line ideas instead
-te preview <job_id>                            # render 3 samples from that brief
+te preview <job_id>                            # render 2 samples from that brief
 te export <job_id> --json                      # the machine-readable artifact
 te settings gridSize=6                         # merge, not replace
 te sources pause x                             # stop pulling one source

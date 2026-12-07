@@ -15,7 +15,7 @@ follow semantic versioning.
   `/api/inspire/recent` now returns spark jobs beside briefs.
 
 - **MCP preview, and `export_brief` in three formats.** New `preview` and
-  `preview_status` tools render 3 samples for a finished job. The server folds the
+  `preview_status` tools render the 2 preview samples for a finished job. The server folds the
   job's own brief into the render direction (`inspire::direction_for_job`) instead
   of trusting a client to invent one, and defaults the subject to the brief's
   title plus one-liner. The REST twin is `POST /api/inspire/{job_id}/preview`
