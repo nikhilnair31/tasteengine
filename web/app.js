@@ -5200,7 +5200,7 @@ async function watchInspireJob(jobId, status) {
       status.textContent = "";
       const result = job.result || {};
       if (result.mode === "brief") {
-        renderBrief(result, jobId);
+        renderBrief(result, jobId, job);
         if (Date.now() - galleryLoaded > 1500) loadInspireGallery();
         return;
       }
@@ -5523,7 +5523,7 @@ async function openInspireJob(jobId) {
     if (status) status.textContent = "";
     const result = job.result;
     if (result.mode === "brief") {
-      renderBrief(result, jobId);
+      renderBrief(result, jobId, job);
     } else if (result.mode === "sparks") {
       renderSparks(result, jobId);
     } else {
@@ -5577,7 +5577,7 @@ function bindBriefSections(host) {
   });
 }
 
-function renderBrief(result, jobId) {
+function renderBrief(result, jobId, job) {
   const host = $("inspire-results");
   if (!host) return;
   const b = result.brief || {};
@@ -5735,7 +5735,7 @@ function renderBrief(result, jobId) {
   }));
   bindSimilarCards(host);
   hydrateSimilarMedia(host, refs, null);
-  bindBriefRenders(b, pal, themes, jobId);
+  bindBriefRenders(b, pal, themes, jobId, result, job);
   loadBriefFontPicks();
   bakeBriefFonts(host);
   const logoImg = host.querySelector("#brief-logo-img");
@@ -6050,7 +6050,7 @@ function renderStoreSave(jobId, images) {
 /* Renders section: one button, no prompt box. It renders two samples from the
    brief already on screen (that is the whole point of inspire) and the section
    expands once the pictures land. */
-function bindBriefRenders(b, pal, themes, jobId) {
+function bindBriefRenders(b, pal, themes, jobId, result, job) {
   const toggle = $("brief-renders-toggle");
   const body = $("brief-renders-body");
   const btn = $("brief-render-btn");
@@ -6097,17 +6097,26 @@ function bindBriefRenders(b, pal, themes, jobId) {
     return true;
   };
 
-  // A reopened brief shows its renders again: stored artifact first, then the
-  // service if it exposes one for this job.
-  const storedRenders = renderStoreGet(jobId);
-  if (storedRenders.length) paintShots(storedRenders);
-  if (jobId) {
-    api("/api/inspire/" + encodeURIComponent(jobId) + "/renders").then((d) => {
-      const imgs = (d && d.images) || [];
-      if (!imgs.length) return;
-      renderStoreSave(jobId, imgs);
-      if (!storedRenders.length) paintShots(imgs);
-    }).catch(() => {});
+  // Renders belong to the BRIEF, not to the browser: the server attaches every
+  // finished render to the brief's own result (result.renders[], newest last,
+  // six kept), so that copy is the truth and it follows the brief to any other
+  // device. localStorage is only a paint-fast cache for the same link — it used
+  // to be the only copy, which made renders look lost in a fresh browser.
+  // Order of truth: the status payload's most recent finished preview run for
+  // this job, then the history the server attaches to the brief's own result,
+  // then the localStorage cache (a paint shortcut, never the source).
+  const statusRenders = job && job.renders && Array.isArray(job.renders.images)
+    ? job.renders.images.filter(Boolean) : [];
+  const briefRenders = Array.isArray(result && result.renders) ? result.renders : [];
+  const newest = briefRenders.length ? briefRenders[briefRenders.length - 1] : null;
+  const historicRenders = newest && Array.isArray(newest.images) ? newest.images.filter(Boolean) : [];
+  const serverRenders = statusRenders.length ? statusRenders : historicRenders;
+  if (serverRenders.length) {
+    paintShots(serverRenders);
+    if (jobId) renderStoreSave(jobId, serverRenders);
+  } else {
+    const storedRenders = renderStoreGet(jobId);
+    if (storedRenders.length) paintShots(storedRenders);
   }
   const parts = (b.build && Array.isArray(b.build.parts)) ? b.build.parts : [];
   const shape = (b.build && b.build.shape) || "";
