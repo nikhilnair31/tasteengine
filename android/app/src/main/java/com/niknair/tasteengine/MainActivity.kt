@@ -96,12 +96,17 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                            TasteBottomBar(
-                                current = tab,
-                                onSelect = { tab = it },
-                                // followups draw their own toolbar; a second hairline stacked a grey seam above the tab bar
-                                hairline = false,
-                            )
+                            // A brief or a sparks run is a page of its own: the
+                            // posts/follow-ups/inspire tabs have no business
+                            // sitting under it.
+                            if (!(tab == AppTab.INSPIRE && vm.resultOpen)) {
+                                TasteBottomBar(
+                                    current = tab,
+                                    onSelect = { tab = it },
+                                    // followups draw their own toolbar; a second hairline stacked a grey seam above the tab bar
+                                    hairline = false,
+                                )
+                            }
                         }
                         is Screen.Detail -> DetailScreen(
                             vm = vm,
