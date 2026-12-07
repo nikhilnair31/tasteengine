@@ -1267,12 +1267,31 @@ pub fn brief_markdown(conn: &Connection, job_id: &str) -> Result<String, String>
     }
 
     let steal = arr("steal");
-    if !steal.is_empty() {
-        md.push_str("## steal\n\n");
-        for s in &steal {
+    // Same toleration as the web client: entries arrive as plain strings or as
+    // {ref, text} objects (the model drifts), and the object form used to print
+    // an empty "## steal" heading.
+    let steal_lines: Vec<String> = steal
+        .iter()
+        .filter_map(|s| {
             if let Some(text) = s.as_str() {
-                md.push_str(&format!("- {text}\n"));
+                return Some(text.trim().to_string());
             }
+            let obj = s.as_object()?;
+            for key in ["line", "text", "what", "why", "takeaway", "lesson"] {
+                if let Some(v) = obj.get(key).and_then(|v| v.as_str()) {
+                    if !v.trim().is_empty() {
+                        return Some(v.trim().to_string());
+                    }
+                }
+            }
+            None
+        })
+        .filter(|l| !l.is_empty())
+        .collect();
+    if !steal_lines.is_empty() {
+        md.push_str("## steal\n\n");
+        for line in steal_lines.drain(..) {
+            md.push_str(&format!("- {line}\n"));
         }
         md.push('\n');
     }

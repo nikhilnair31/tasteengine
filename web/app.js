@@ -5618,15 +5618,30 @@ function renderBrief(result, jobId) {
     ? `<ol class="brief-steps">${make.map((s) => `<li>${esc(s.step || "")}${s.detail ? `<em>${esc(s.detail)}</em>` : ""}</li>`).join("")}</ol>`
     : "";
 
-  const stealLine = (s) => (s && typeof s === "object" ? String(s.line || s.what || s.why || "") : String(s || ""));
-  const stealHtml = steal.length
-    ? `<ul class="brief-steal">${steal.map((s) => {
-        const line = stealLine(s).trim();
-        if (!line) return "";
-        const ref = s && typeof s === "object" && s.ref ? inspRefChips([s.ref], refs) : "";
-        return `<li>${esc(line)}${ref ? ` <span class="brief-steal-ref">${ref}</span>` : ""}</li>`;
-      }).join("")}</ul>`
-    : "";
+  // The brief prompt asks for plain strings, but the model answers with
+  // {ref, text} objects just as often. Read every shape it has used — the
+  // object-only form left the steal block with a header and no lines.
+  const stealLine = (s) => {
+    if (s && typeof s === "object") {
+      for (const k of ["line", "text", "what", "why", "takeaway", "lesson"]) {
+        const v = s[k];
+        if (typeof v === "string" && v.trim()) return v;
+      }
+      const extra = Object.entries(s).find(([k, v]) =>
+        k !== "ref" && k !== "id" && typeof v === "string" && v.trim() && v !== s.ref);
+      return extra ? extra[1] : "";
+    }
+    return String(s || "");
+  };
+  const stealItems = steal.map((s) => {
+    const line = stealLine(s).trim();
+    if (!line) return "";
+    const ref = s && typeof s === "object" && s.ref ? inspRefChips([s.ref], refs) : "";
+    return `<li>${esc(line)}${ref ? ` <span class="brief-steal-ref">${ref}</span>` : ""}</li>`;
+  }).join("");
+  // Nothing readable in the list: drop the section instead of drawing a header
+  // over an empty box.
+  const stealHtml = stealItems ? `<ul class="brief-steal">${stealItems}</ul>` : "";
 
   const promptHtml = b.build_prompt
     ? `<div class="brief-prompt" id="brief-prompt-box"><button type="button" class="brief-copy" id="brief-copy">copy</button>${esc(b.build_prompt)}</div>`
