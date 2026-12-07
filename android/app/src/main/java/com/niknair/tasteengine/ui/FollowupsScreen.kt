@@ -364,10 +364,13 @@ private fun FollowupTile(
         Modifier
             .fillMaxWidth()
             .background(t.surface)
-            .border(
-                if (selected) 1.5.dp else 1.dp,
-                if (selected) t.accentStrong else t.line,
-                RoundedCornerShape(0.dp),
+            // no outline unless it is selected, same as a post card
+            .then(
+                if (selected) {
+                    Modifier.border(1.5.dp, t.accentStrong, RoundedCornerShape(0.dp))
+                } else {
+                    Modifier
+                },
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongPress),
     ) {

@@ -822,10 +822,14 @@ private fun InspireGallery(
                         Modifier
                             .fillMaxWidth()
                             .background(if (isPicked) t.accentStrong.copy(alpha = 0.18f) else t.surface)
-                            .border(
-                                if (isPicked) 1.5.dp else 1.dp,
-                                if (isPicked) t.accentStrong else t.line,
-                                RoundedCornerShape(0.dp),
+                            // no outline: the picture and the corner bracket are
+                            // enough; selection keeps its accent rim
+                            .then(
+                                if (isPicked) {
+                                    Modifier.border(1.5.dp, t.accentStrong, RoundedCornerShape(0.dp))
+                                } else {
+                                    Modifier
+                                },
                             )
                             .combinedClickable(
                                 onClick = { if (picked.isEmpty()) onOpen(b.jobId) else onToggle(b.jobId) },
@@ -844,8 +848,7 @@ private fun InspireGallery(
                                 Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(if (b.aspect > 0f) b.aspect else 1f)
-                                    .background(t.surface2)
-                                    .border(1.dp, t.line, RoundedCornerShape(0.dp)),
+                                    .background(t.surface2),
                             ) {
                                 AsyncImage(
                                     model = Api.mediaUrl(cover),

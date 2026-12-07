@@ -525,7 +525,15 @@ fun VaultCard(
         Modifier
             .fillMaxWidth()
             .background(t.surface)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) t.accentStrong else t.line, RoundedCornerShape(0.dp))
+            // no outline on a card: a picture and its name sit on the surface.
+            // Selection still gets its accent rim.
+            .then(
+                if (selected) {
+                    Modifier.border(1.5.dp, t.accentStrong, RoundedCornerShape(0.dp))
+                } else {
+                    Modifier
+                },
+            )
             .combinedClickable(onClick = onClick, onLongClick = onLongPress),
     ) {
         Box(
