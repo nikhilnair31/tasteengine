@@ -17,10 +17,10 @@ library lives on your disk, in SQLite and a media folder you can copy.
 | Backend: REST API, pipeline, CLIP search, MCP | `backend/` | one Docker container (`make image && make up`) |
 | Website | `web/` | served by the backend, no build step |
 | REST API | `backend/src/main.rs` | `http://localhost:8770/api/*`, documented in `docs/api.md` |
-| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 25 tools, documented in `docs/mcp.md` |
+| MCP server | `backend/src/mcp.rs` | `http://localhost:8770/mcp`, 32 tools, documented in `docs/mcp.md` |
 | Browser extensions | `extension/chrome/`, `extension/firefox/` | load unpacked, or `make ext` |
 | Android app | `android/` | release APK from `./gradlew :app:assembleRelease` (sign with your own keystore) |
-| CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `slop`, `sources`, `gates`, `origin`, `token` |
+| CLI | `backend/src/bin/te.rs` | `docker exec taste-engine /app/te` — `ls`, `search`, `save`, `detail`, `delete`, `rm`, `explain`, `refresh`, `note`, `tags`, `followup`, `trash`, `cleanup`, `inspire`, `brief`, `sparks`, `export`, `settings`, `slop`, `import`, `sources`, `gates`, `origin`, `token` |
 | Slop score | `backend/src/slop/` | `POST /api/slop` with raw HTML |
 
 Every piece talks to the one backend with HTTP Basic (`TV_USER` / `TV_PASS`) or a
@@ -155,6 +155,11 @@ export TE_URL=http://localhost:8770 TE_TOKEN=te_...
 te save https://x.com/user/status/1
 te search "moody industrial" --limit 10
 te ls --kind image --source pinterest
+te brief "a handheld synth" --seed <item_id>   # one concrete build, seeded
+te sparks --count 6                            # six one-line ideas instead
+te export <job_id> --json                      # the machine-readable artifact
+te settings gridSize=6                         # merge, not replace
+te sources pause x                             # stop pulling one source
 te gates                        # per-source cooldowns and budgets
 te origin <media_id>            # proves the stored original is byte-identical
 ```
@@ -242,42 +247,67 @@ one you are on matters:
 | Recipe reader, follow-up → wiki | yes | yes | yes (reader sheet, copy, add to wiki) |
 | Brief export | HTML file + copy | HTML file + copy | HTML through the share sheet + copy markdown |
 
-The agent surfaces follow the same rule. `POST /api/inspire` accepts `seed_id`
-and `seed_ids`; the MCP `brief` tool accepts `seed_ids` but the MCP `inspire`
-tool does not, and the `te` CLI has no `--seed` flag. Direction jobs can
-therefore be seeded from the website and from a brief request, but not from the
-CLI or an agent-direction call.
+The agent surfaces follow the same rule, and now match the API: `POST /api/inspire`
+accepts `seed_id` and `seed_ids`, and so do the MCP `inspire` and `brief` tools
+and `te brief --seed` / `te inspire --seed`. A direction job can therefore be
+seeded from the website, from an agent and from the CLI alike.
 
 Deliberate differences, not gaps: Android settings stay local to the device, and
 Android has no note attach, tag editing or CSV import. Operator tooling (source
 gates, tokens, slop scoring, imports, duplicate and cluster recompute) lives in
-the CLI and the REST API only, on every platform.
+the CLI, the REST API and MCP only, on every platform.
 
 ### Brief quality and seeding (planned)
 
 What the next pass changes, in order:
 
-1. **Seeds become evidence.** Today a seed id only biases embedding sampling —
-   the seed's own text, explainer and palette never reach the model. They will be
-   handed over as a labelled reference, so "build from this post" means the post.
-2. **Seed from anywhere.** Bolt on a card (hover on desktop, a corner button on
-   touch), bolt in the detail view, long-press multi-select into a seed tray. The
-   tray also deletes, so one gesture feeds both.
-3. **Tweaking is optional.** A tap fires immediately. A caret or click-and-hold
-   opens one prefilled steer line ("build around <title> — keep <trait>") for
-   editing before firing, plus a `refine` re-run anchored to the previous job.
-4. **A kind contract.** Briefs are validated server-side against the kind that
+1. **Seeds become evidence.** Today a seed id biases embedding sampling and names
+   the seed in the goal line, but the seed's own text, explainer and palette are
+   not handed to the model as a labelled reference. They will be, so "build from
+   this post" means the post.
+2. **A kind contract.** Briefs are validated server-side against the kind that
    was picked: an electronics brief must carry a bill of materials, a power
    budget and a pin table, and must not carry a type system; a game brief must
    carry a core loop, mechanics with input/feedback/fail states, a premise and a
    scope ceiling. One corrective retry on violation.
-5. **A slop gate.** Every theme, part and step has to carry a number, a name or a
-   ref id. Adjective-only lines, a fixed filler vocabulary, and theme overlap
-   with the last ten briefs all fail and retry once.
-6. **Sparks.** `mode=brief` returns one build; `mode=sparks` returns 6-10
-   one-line ideas off the same seeds, with no palette or font sections.
-7. **Operator parity.** `te brief --seed`, `seed_ids` on the MCP `inspire` tool,
-   `sparks` as a CLI verb and MCP tool, and a JSON export next to the HTML one.
+3. **A stricter slop gate.** `score_brief` already scores the rendered brief and
+   retries once above 31, but the per-line rule is not enforced: every theme,
+   part and step should have to carry a number, a name or a ref id, and
+   adjective-only lines should fail.
+4. **Recency dedupe.** The last ten brief titles and theme words are injected as
+   "do not repeat", with one retry when overlap passes 40%.
+
+### Sparks (shipped, Dec 6 2026)
+
+`mode=sparks` on `POST /api/inspire` returns 3–10 (default 8) one-line ideas off
+the same sampled references a brief would use — `{title, one_liner, why_now,
+refs}` each, no palette, no type, no steps. The schema is enforced server-side:
+a spark with no name or no line is dropped, duplicate names collapse, and a ref
+id that is not one of the job's references is dropped rather than rendered as a
+dead chip. Clients stay dumb — whatever comes back is already valid.
+
+Same task, three doorways: `sparks` MCP tool, `te sparks "an idea" --count 6`,
+and the REST mode. `count` is clamped 3–10 on both sides.
+
+### Operator parity (shipped, Dec 6 2026)
+
+The CLI, MCP and REST now cover the same verbs:
+
+| Verb | REST | MCP | CLI |
+|---|---|---|---|
+| Seed a job | `seed_id`, `seed_ids` | `seed_ids` on `brief`, `inspire`, `sparks` | `--seed id,id` |
+| One build | `mode=brief` | `brief` | `te brief` |
+| Ideas, not one build | `mode=sparks` | `sparks` | `te sparks` |
+| Direction | `mode=direction` | `inspire` | `te inspire` |
+| Bulk delete | `POST /api/cleanup/delete` | `delete_items` | `te rm <id>...` |
+| Settings | `GET` / `PUT /api/settings` | `get_settings`, `set_settings` | `te settings [k=v]` |
+| Source gates | `POST /api/sources/{s}/pause` / `resume` | `pause_source`, `resume_source` | `te sources pause\|resume <s>` |
+| JSON export | `GET /api/inspire/{job}/brief.json` | `export_brief` | `te export <job> --json` |
+
+`te settings key=value` merges into the current settings rather than replacing
+them, because a replace would wipe every other key. `te export` defaults to the
+JSON artifact, which is what an agent can consume; `--md` and `--html` reach the
+markdown and the self-contained page.
 
 ### What the last pass shipped (desktop website, Dec 6 2026)
 
@@ -385,7 +415,7 @@ browser extension / android app / CLI / any HTTP client
                    ├── media       data/media/   (originals, never re-encoded)
                    ├── CLIP        backend/models/*.onnx (text + vision)
                    ├── pipeline    ingest → media → embed → colors → OCR → explainer
-                   └── MCP         POST /mcp (25 tools, same code path as REST)
+                   └── MCP         POST /mcp (32 tools, same code path as REST)
 ```
 
 `/healthz` and the SPA assets are open. Every API, media and MCP call needs
@@ -468,12 +498,18 @@ port, so one URL serves the app and the agent:
 }
 ```
 
-25 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
+32 tools. Read: `search_vault`, `browse_vault`, `retrieve_vault_context`,
 `get_vault_images`, `get_item`, `similar_items`, `vault_meta`, `list_followups`,
-`inspire_styles`, `import_bookmarks`. Jobs: `inspire`,
-`inspire_status`, `brief`, `brief_status`, `explain_item`. Write: `save_url`,
-`save_text`, `delete_item`, `set_followup_status`, `attach_note`, `set_tags`,
-`trash_restore`, `trash_destroy`, `cleanup_delete`. Pure: `slop_score`.
+`inspire_styles`, `import_bookmarks`, `get_settings`, `export_brief`. Jobs:
+`inspire`, `inspire_status`, `brief`, `brief_status`, `sparks`, `explain_item`.
+Write: `save_url`, `save_text`, `delete_item`, `delete_items`,
+`set_followup_status`, `attach_note`, `set_tags`, `trash_restore`,
+`trash_destroy`, `cleanup_delete`, `set_settings`, `pause_source`,
+`resume_source`. Pure: `slop_score`.
+
+`brief`, `inspire` and `sparks` all take `seed_ids`, so an agent can start from
+the same posts a person would tap. Every job tool returns `{job_id}` and takes
+`wait_seconds` to block instead of polling.
 
 `browse_vault` answers with one numbered contact sheet instead of N image
 round trips. Tools and REST routes share one code path, so search results never

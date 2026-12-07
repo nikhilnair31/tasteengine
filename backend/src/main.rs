@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 use tower_http::services::{ServeDir, ServeFile};
 use crate::lock::LockExt;
 
+mod briefcheck;
 mod cluster;
 mod color;
 mod contact_sheet;
@@ -1614,6 +1615,7 @@ async fn main() {
         .route("/api/inspire/preview", post(inspire_preview_start_route))
         .route("/api/inspire/preview/{job_id}", get(inspire_preview_status_route))
         .route("/api/inspire/{job_id}/export", get(inspire_export_route))
+        .route("/api/inspire/{job_id}/brief.json", get(inspire_json_route))
         .route("/api/inspire/{job_id}/brief.md", get(inspire_brief_md_route))
         .route("/api/inspire/{job_id}/design.md", get(inspire_design_md_route))
         .route("/api/inspire/{job_id}", get(inspire_status_route))
@@ -1766,9 +1768,12 @@ async fn inspire_start_route(
     }
     let about: String = get("about").and_then(|v| v.as_str()).unwrap_or("").trim().chars().take(600).collect();
     let mut mode = get("mode").and_then(|v| v.as_str()).unwrap_or("direction").trim().to_lowercase();
-    if mode != "brief" && mode != "direction" {
+    if mode != "brief" && mode != "direction" && mode != "sparks" {
         mode = "direction".into();
     }
+    // sparks: how many one-line ideas to ask for. Clamped here as well as in the
+    // engine so a bad client cannot buy a 200-line model call.
+    let count = get("count").and_then(|v| v.as_i64()).unwrap_or(8).clamp(3, 10);
     let seed_id: String = get("seed_id").and_then(|v| v.as_str()).unwrap_or("").trim().chars().take(64).collect();
     let seed_ids: Vec<String> = get("seed_ids")
         .and_then(|v| v.as_array())
@@ -1795,6 +1800,7 @@ async fn inspire_start_route(
         "style": string_list(get("style"), None),
         "about": about,
         "kind": kind,
+        "count": count,
         "logo_candidates": logo_candidates,
         "seed_id": seed_id,
         "seed_ids": seed_ids,
@@ -2203,14 +2209,61 @@ async fn inspire_brief_md_route(
     })
 }
 
+/// JSON artifact for one job — the machine-readable sibling of the HTML and
+/// markdown exports. A CLI or an agent consumes this; nothing here is derived
+/// from the rendered page, so the fields are exactly what the engine produced.
+async fn inspire_json_route(
+    axum::extract::State(state): axum::extract::State<Arc<App>>,
+    axum::extract::Path(job_id): axum::extract::Path<String>,
+) -> Response {
+    with_conn(&state, |conn| {
+        let st = inspire::status(conn, &job_id);
+        if st.get("result").is_none() {
+            let state_word = st.get("state").and_then(|v| v.as_str()).unwrap_or("missing");
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({"detail": format!("no finished result for {job_id} (state {state_word})")})),
+            )
+                .into_response();
+        }
+        let mode = st
+            .get("result")
+            .and_then(|r| r.get("mode"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("brief");
+        let doc = json!({
+            "job_id": job_id,
+            "state": st.get("state").cloned().unwrap_or(json!("done")),
+            "updated_at": st.get("updated_at").cloned().unwrap_or(Value::Null),
+            "mode": mode,
+            "result": st.get("result").cloned().unwrap_or(Value::Null),
+        })
+        .to_string();
+        let filename = format!("taste-engine-{}-{job_id}.json", mode.replace('"', ""));
+        (
+            StatusCode::OK,
+            [
+                ("content-type", "application/json; charset=utf-8"),
+                ("content-disposition", &format!("attachment; filename=\"{filename}\"")[..]),
+            ],
+            doc,
+        )
+            .into_response()
+    })
+}
+
 async fn mcp_handler(
     axum::extract::State(state): axum::extract::State<Arc<App>>,
     req: Request<Body>,
 ) -> Response {
     use axum::body::to_bytes;
+    // The auth middleware inserted the authenticated identity; settings are
+    // per-user, so the MCP surface must write to the same row the website does.
+    let user = req.extensions().get::<String>().cloned().unwrap_or_default();
     let mcp_state = mcp::McpState {
         db_path: state.cfg.data_dir.join("vault.db").to_string_lossy().to_string(),
         data_dir: state.cfg.data_dir.clone(),
+        user,
     };
     if req.method() != axum::http::Method::POST {
         // streamable-http GET opens a server->client SSE stream; the python

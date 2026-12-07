@@ -6,7 +6,12 @@
 //!   te ls [--limit 20] [--kind image] [--source x]
 //!   te search scenic --limit 10
 //!   te save https://x.com/user/status/1
-//!   te sources
+//!   te brief [about] [--seed id,id] [--kind 3dprint]
+//!   te sparks [about] [--seed id,id] [--count 8]
+//!   te rm id id id
+//!   te settings [key=value ...]
+//!   te export <job_id> [--json|--md|--html]
+//!   te sources [pause|resume <source>]
 //!   te gates
 //!   te origin <media_id>
 //!   te token create [name] | te token list | te token rm <id>
@@ -45,6 +50,7 @@ fn req(method: &str, path: &str, body: Option<String>) -> (u16, String) {
     let mut r = match method {
         "GET" => ureq::get(&url),
         "POST" => ureq::post(&url),
+        "PUT" => ureq::put(&url),
         "DELETE" => ureq::delete(&url),
         _ => ureq::get(&url),
     };
@@ -120,7 +126,7 @@ fn main() {
     }
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("usage: te <ls|search|save|detail|delete|explain|refresh|note|tags|followup|trash|cleanup|inspire|brief|slop|import|sources|gates|origin|token> [args]");
+        eprintln!("usage: te <ls|search|save|detail|delete|rm|explain|refresh|note|tags|followup|trash|cleanup|inspire|brief|sparks|export|settings|slop|import|sources|gates|origin|token> [args]");
         exit(2);
     }
     let pos = positional(&args);
@@ -189,6 +195,20 @@ fn main() {
             }
         }
         "sources" => {
+            let sub = pos.get(1).map(|s| s.as_str()).unwrap_or("");
+            if sub == "pause" || sub == "resume" {
+                let source = pos.get(2).cloned().unwrap_or_default();
+                if source.is_empty() {
+                    eprintln!("usage: te sources {sub} <source>");
+                    exit(2);
+                }
+                let (code, body) = req("POST", &format!("/api/sources/{source}/{sub}"), None);
+                pretty(&body);
+                if code >= 400 {
+                    exit(1);
+                }
+                return;
+            }
             let (code, body) = req("GET", "/api/sources", None);
             if code != 200 {
                 pretty(&body);
@@ -460,14 +480,37 @@ fn main() {
                 }
             }
         }
-        "inspire" | "brief" => {
+        "inspire" | "brief" | "sparks" => {
             let about = pos.get(1..).map(|s| s.join(" ")).unwrap_or_default();
-            let body = serde_json::json!({
-                "mode": if cmd == "brief" { "brief" } else { "direction" },
-                "about": about,
-            })
-            .to_string();
-            let (code, out) = req("POST", "/api/inspire", Some(body));
+            let mode = match cmd {
+                "brief" => "brief",
+                "sparks" => "sparks",
+                _ => "direction",
+            };
+            let mut body = serde_json::json!({ "mode": mode, "about": about });
+            // --seed r0,r1 / --seed id id: the same seeding the website does, so a
+            // direction job from the CLI is not blind.
+            if let Some(raw) = flag(&args, "--seed") {
+                let ids: Vec<String> = raw
+                    .split(|c: char| c == ',' || c.is_whitespace())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                if !ids.is_empty() {
+                    body["seed_ids"] = serde_json::json!(ids);
+                }
+            }
+            if let Some(kind) = flag(&args, "--kind") {
+                if !kind.trim().is_empty() {
+                    body["kind"] = serde_json::json!(kind.trim().to_lowercase());
+                }
+            }
+            if cmd == "sparks" {
+                if let Some(n) = flag(&args, "--count").and_then(|v| v.trim().parse::<i64>().ok()) {
+                    body["count"] = serde_json::json!(n);
+                }
+            }
+            let (code, out) = req("POST", "/api/inspire", Some(body.to_string()));
             if code >= 400 {
                 pretty(&out);
                 exit(1);
@@ -481,7 +524,11 @@ fn main() {
                 let s: serde_json::Value = serde_json::from_str(&st).unwrap_or_default();
                 match s.get("state").and_then(|x| x.as_str()).unwrap_or("") {
                     "done" => {
-                        pretty(&st);
+                        if cmd == "sparks" {
+                            print_sparks(&s);
+                        } else {
+                            pretty(&st);
+                        }
                         return;
                     }
                     "error" | "missing" => {
@@ -493,6 +540,85 @@ fn main() {
             }
             eprintln!("timed out waiting for {job}");
             exit(1);
+        }
+        "export" => {
+            let job = pos.get(1).cloned().unwrap_or_default();
+            if job.is_empty() {
+                eprintln!("usage: te export <job_id> [--json|--md|--html]");
+                exit(2);
+            }
+            // JSON is the default: an artifact a CLI or an agent can consume.
+            let path = if args.iter().any(|a| a == "--md") {
+                format!("/api/inspire/{job}/brief.md")
+            } else if args.iter().any(|a| a == "--html") {
+                format!("/api/inspire/{job}/export")
+            } else {
+                format!("/api/inspire/{job}/brief.json")
+            };
+            let (code, body) = req("GET", &path, None);
+            print!("{body}");
+            if !body.ends_with('\n') {
+                println!();
+            }
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "rm" | "remove" => {
+            let ids: Vec<String> = pos.get(1..).unwrap_or(&[]).to_vec();
+            if ids.is_empty() {
+                eprintln!("usage: te rm <item_id> [item_id ...]");
+                exit(2);
+            }
+            let body = serde_json::json!({ "ids": ids }).to_string();
+            let (code, out) = req("POST", "/api/cleanup/delete", Some(body));
+            pretty(&out);
+            if code >= 400 {
+                exit(1);
+            }
+        }
+        "settings" => {
+            let overrides: Vec<String> = pos.get(1..).unwrap_or(&[]).to_vec();
+            if overrides.is_empty() {
+                let (code, body) = req("GET", "/api/settings", None);
+                pretty(&body);
+                if code >= 400 {
+                    exit(1);
+                }
+                return;
+            }
+            // Merge, do not replace: `te settings gridSize=6` must not wipe the rest.
+            let (code, body) = req("GET", "/api/settings", None);
+            if code != 200 {
+                pretty(&body);
+                exit(1);
+            }
+            let current: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+            let mut settings = current.get("settings").cloned().unwrap_or(serde_json::json!({}));
+            if !settings.is_object() {
+                settings = serde_json::json!({});
+            }
+            for pair in overrides {
+                let Some((key, raw)) = pair.split_once('=') else {
+                    eprintln!("usage: te settings [key=value ...]");
+                    exit(2);
+                };
+                let key = key.trim();
+                if key.is_empty() {
+                    eprintln!("usage: te settings [key=value ...]");
+                    exit(2);
+                }
+                // bare JSON scalars stay typed; anything else is the literal string
+                let value: serde_json::Value =
+                    serde_json::from_str(raw).unwrap_or_else(|_| serde_json::json!(raw));
+                settings[key] = value;
+            }
+            let payload = serde_json::json!({ "settings": settings }).to_string();
+            let (code, out) = req("PUT", "/api/settings", Some(payload));
+            pretty(&out);
+            if code >= 400 {
+                exit(1);
+            }
         }
         "slop" => {
             use std::io::Read as _;
@@ -512,6 +638,44 @@ fn main() {
             eprintln!("unknown command: {other}");
             exit(2);
         }
+    }
+}
+
+/// Sparks are a scan sheet, so print them as one: number, name, one line, why,
+/// refs. A JSON dump of eight one-liners is unreadable in a terminal.
+fn print_sparks(status: &serde_json::Value) {
+    let result = status.get("result").cloned().unwrap_or_default();
+    let sparks = result
+        .get("sparks")
+        .and_then(|s| s.as_array())
+        .cloned()
+        .unwrap_or_default();
+    if sparks.is_empty() {
+        eprintln!("no sparks in that job");
+        return;
+    }
+    if let Some(about) = result.get("about").and_then(|v| v.as_str()) {
+        if !about.trim().is_empty() {
+            println!("{about}\n");
+        }
+    }
+    for (i, s) in sparks.iter().enumerate() {
+        let field = |k: &str| s.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let refs = s
+            .get("refs")
+            .and_then(|r| r.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(" "))
+            .unwrap_or_default();
+        println!("{}. {}", i + 1, field("title"));
+        println!("   {}", field("one_liner"));
+        let why = field("why_now");
+        if !why.is_empty() {
+            println!("   why: {why}");
+        }
+        if !refs.is_empty() {
+            println!("   refs: {refs}");
+        }
+        println!();
     }
 }
 

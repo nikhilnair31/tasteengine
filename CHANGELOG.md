@@ -7,6 +7,34 @@ follow semantic versioning.
 
 ### Added
 
+- **Sparks: many ideas, not one build.** `mode=sparks` on `POST /api/inspire`
+  returns 3–10 (default 8) one-line ideas off the same sampled references a
+  brief would use — `{title, one_liner, why_now, refs}` each, no palette, no
+  type, no steps. The schema is enforced in the engine: a row with no name or no
+  line is dropped, duplicate titles collapse, a ref id outside the job's
+  references is dropped, and fewer than three survivors fails the job instead of
+  rendering a half page. `count` is clamped 3–10 on both sides.
+
+- **MCP went from 25 tools to 32.** `inspire` now takes `seed_ids` like `brief`;
+  new tools are `sparks`, `export_brief`, `delete_items`, `get_settings`,
+  `set_settings`, `pause_source` and `resume_source`. Settings resolve to the
+  authenticated username the auth middleware injects, so a tool write lands on
+  the same row the website reads.
+
+- **CLI operator parity.** `te brief --seed <id,id>` and `te inspire --seed`
+  (plus `--kind`), `te sparks [--count N]` which prints a numbered scan sheet,
+  `te rm <id>...` for bulk delete, `te settings [key=value ...]` which merges into
+  the current settings, `te sources pause|resume <source>`, and
+  `te export <job> [--json|--md|--html]` (JSON by default).
+
+- **JSON brief artifact.** `GET /api/inspire/{job_id}/brief.json` returns
+  `{job_id, state, updated_at, mode, result}` — the machine-readable sibling of
+  the HTML and markdown exports.
+
+- **Renders survive a reopen.** `GET /api/inspire/{job_id}` now carries
+  `renders` (the last finished preview run for that job), so a brief reopened
+  later still shows the samples generated for it.
+
 - **Android 0.14.0: seeding, recipe reader, HTML export.** The selection bar
   carries a bolt and a trash button instead of wide text buttons: one long-press
   tray both builds and deletes, and the ids go into `runBrief(about, seedIds)`.

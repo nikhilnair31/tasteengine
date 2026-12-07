@@ -1,7 +1,7 @@
 # Feature parity across surfaces
 
 What each client of the one Rust binary can actually do. Verified against the
-code on 2026-12-05, not against intentions.
+code on 2026-12-06, not against intentions.
 
 | Surface | Where | Auth | Shipped in |
 |---|---|---|---|
@@ -33,17 +33,20 @@ code on 2026-12-05, not against intentions.
 | Follow-ups: list | yes | yes | yes | `list_followups` | — | — |
 | Follow-ups: set status | yes | yes | yes | `set_followup_status` | `followup` | — |
 | Inspire brief (typed or auto) | yes | yes | yes | `inspire`, `inspire_status`, `brief`, `brief_status` | `inspire`, `brief` | — |
-| Seed a brief from saved posts | yes (hover bolt, detail bolt, bulk) | yes (detail bolt, selection-bar bolt) | yes (`seed_id` / `seed_ids`) | `brief` | — | — |
+| Sparks (many one-line ideas) | — | — | yes (`mode=sparks`) | `sparks` | `sparks` | — |
+| Seed a brief from saved posts | yes (hover bolt, detail bolt, bulk) | yes (detail bolt, selection-bar bolt) | yes (`seed_id` / `seed_ids`) | `brief`, `inspire`, `sparks` (`seed_ids`) | `--seed` on `brief` / `inspire` / `sparks` | — |
 | Slop gate on a generated brief | yes | yes | yes (in job result) | — | `brief` output | — |
 | Slop score for arbitrary markup | — | — | yes (`POST /api/slop`) | `slop_score` | `slop` | — |
 | Follow-up → wiki page | yes | yes | yes | — | — | — |
-| View-panel settings (density) | yes (px slider) | yes (1–4 columns) | yes (`/api/settings`) | — | — | — |
-| Bulk CSV import | yes | — | yes | — | — | — |
-| Source gates / pause / report | — | — | yes | — | `gates` | — |
+| View-panel settings (density) | yes (px slider) | yes (1–4 columns) | yes (`/api/settings`) | `get_settings`, `set_settings` | `settings` | — |
+| Bulk CSV import | yes | — | yes | `import_bookmarks` | `import` | yes |
+| Bulk delete (max 200) | yes (selection bar) | yes | yes (`POST /api/cleanup/delete`) | `delete_items` | `rm` | — |
+| Source gates / pause / report | — | — | yes | `pause_source`, `resume_source` | `gates`, `sources pause\|resume` | — |
 | API tokens | — | — | yes | — | `token` | — |
-| Preview image for a brief | yes | yes (`renders`) | yes | — | — | — |
-| Export brief as standalone HTML | yes | yes (share sheet) | yes | — | — | — |
-| Export `DESIGN.md` / `brief.md` | yes | — | yes | — | — | — |
+| Preview image for a brief | yes | yes (`renders`) | yes (in job status) | — | — | — |
+| Export brief as JSON | — | — | yes (`/brief.json`) | `export_brief` | `export` (default) | — |
+| Export brief as standalone HTML | yes | yes (share sheet) | yes | — | `export --html` | — |
+| Export `DESIGN.md` / `brief.md` | yes | — | yes | — | `export --md` | — |
 
 ## Slop gate in inspire
 
@@ -59,15 +62,36 @@ call.
 
 1. **Android lacks CSV import** (web/API/MCP/CLI all have it). It also has
    no tag editing, no note attach, and no `DESIGN.md` export (the HTML export
-   went in with 0.14.0).
-2. **MCP has no preview or export**, so an agent can generate a brief but cannot
-   fetch the rendered HTML or `DESIGN.md` for it.
+   went in with 0.14.0). No sparks screen either.
+2. **MCP has no preview**: an agent can generate a brief and export its JSON,
+   but cannot ask for the rendered PNG samples or the HTML page. The preview
+   route is REST-only.
 3. **Groups are gone everywhere** — removed as a feature, not a gap.
 4. **Android settings are local** (`SharedPreferences`) and never reach
    `/api/settings`, so density and theme do not travel between web and phone.
    (Accepted by the owner, 2026-12-06: settings stay local on purpose.)
+5. **Sparks has no client surface** yet — the mode, the MCP tool and the CLI verb
+   ship ahead of the web and Android UI.
 
-## Closed on 2026-12-06
+## Closed on 2026-12-06 (operator surfaces)
+
+- `mode=sparks` on `POST /api/inspire`: 3–10 one-line build ideas off the same
+  sampled references, schema-validated server-side (no name or no line = dropped,
+  duplicate titles collapse, ref ids outside the job are dropped, fewer than
+  three survivors is a job error).
+- MCP `inspire` takes `seed_ids`. New tools: `sparks`, `export_brief`,
+  `delete_items`, `get_settings`, `set_settings`, `pause_source`,
+  `resume_source` — 25 tools to 32.
+- CLI: `--seed` on `brief` / `inspire` / `sparks`, `te sparks [--count]`, `te rm`,
+  `te settings [k=v]` (merges), `te sources pause|resume`, `te export <job>`.
+- `GET /api/inspire/{job_id}/brief.json` and the `export_brief` tool: the JSON
+  artifact that sits beside the HTML and markdown exports.
+- `GET /api/inspire/{job_id}` carries `renders` (the last finished preview run for
+  that job), so a reopened brief still shows its samples.
+- `POST /api/cleanup/delete` is documented as the one bulk-delete route (max 200,
+  soft into trash); single delete stays `DELETE /api/items/{id}`.
+
+## Closed on 2026-12-06 (clients)
 
 - Android 0.14.0 closed the phone-side seeding gaps: the selection bar carries a
   bolt (build from the selection, `seedIds` into `runBrief`) and a trash button

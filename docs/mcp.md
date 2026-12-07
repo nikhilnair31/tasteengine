@@ -1,6 +1,6 @@
 # MCP server — `/mcp` on :8770
 
-Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 25 tools.
+Streamable-HTTP JSON-RPC. Same Basic auth as the REST API. 32 tools.
 Registered in Hermes as `taste-engine` (`hermes mcp test taste-engine`).
 
 **Rule: MCP tools and REST routes share one code path.** `search_vault` calls
@@ -24,6 +24,7 @@ re-implement search or similar inside `mcp.rs`.
 | `list_followups` | open follow-up actions with product links |
 | `import_bookmarks` | bulk import from CSV/JSON file text |
 | `delete_item` | delete an item and its media |
+| `delete_items` | bulk delete: move up to 200 ids to trash in one call |
 | `set_followup_status` | mark a follow-up open, done or dismissed |
 | `attach_note` | set or replace an item's free-text note |
 | `set_tags` | replace an item's tags |
@@ -31,8 +32,12 @@ re-implement search or similar inside `mcp.rs`.
 | `trash_destroy` | permanently delete one trashed item and its media |
 | `cleanup_delete` | delete a cleanup selection (moves to trash, keeps group leaders) |
 | `slop_score` | score arbitrary markup for AI-made design tells, 0–100, fired rules named |
-| `brief` / `brief_status` | BUILD BRIEF: one concrete thing to make (any kind), with themes, palette, type, parts, steps, a steal list, and a ready `build_prompt`. Empty `about` = the server invents an idea |
-| `inspire` / `inspire_status` / `inspire_styles` | design-direction jobs (palette + typography + one material system, optional renders) and the style index |
+| `brief` / `brief_status` | BUILD BRIEF: one concrete thing to make (any kind), with themes, palette, type, parts, steps, a steal list, and a ready `build_prompt`. Empty `about` = the server invents an idea. Takes `seed_ids` |
+| `sparks` | SPARKS: 3–10 (default 8) one-line build ideas off the same references — `{title, one_liner, why_now, refs}` each, no palette, no fonts, no steps. Takes `seed_ids` and `count` |
+| `inspire` / `inspire_status` / `inspire_styles` | design-direction jobs (palette + typography + one material system, optional renders) and the style index. `inspire` takes `seed_ids` |
+| `export_brief` | one finished job as a JSON artifact: `{job_id, state, updated_at, mode, result}` |
+| `get_settings` / `set_settings` | read or replace the per-user UI settings |
+| `pause_source` / `resume_source` | stop or restart pulling one source; returns the gate table |
 
 `brief` is the build path. `inspire` is the art-direction path. Both sample the
 same vault pool, but a brief also reads each reference's post text and stored
@@ -51,6 +56,25 @@ only when the saved post names the family or shows that specimen.
 
 `GET /api/inspire/{job_id}/brief.md` returns the same brief as markdown.
 
+## Sparks schema
+
+`sparks()` starts a job on the same engine as `brief`, with `mode=sparks`; poll
+`brief_status(job_id)` (or `export_brief`) for the result:
+`{ mode: "sparks", about, count, sparks[], refs[], seed_ids }`. Each spark is
+`{title, one_liner, why_now, refs[]}`.
+
+The schema is enforced in the engine, not in the client. A spark without a name
+or a one-liner is dropped, duplicate names collapse, and a ref id outside this
+job's references is dropped. Fewer than three surviving sparks is a job error
+rather than a half-empty page. `count` is clamped to 3–10 in both the REST route
+and the tool.
+
+## Settings trap
+
+Settings are per-user, keyed by the Basic-auth username. The MCP handler reads
+the identity the auth middleware inserted and passes it into `McpState`; a tool
+that invents its own username writes to a row the website never reads.
+
 ## Schema trap
 
 Tool schemas are hand-written JSON in `backend/src/mcp.rs`. Every
@@ -60,7 +84,7 @@ Tool schemas are hand-written JSON in `backend/src/mcp.rs`. Every
 "Connecting…" forever.
 
 After any `mcp.rs` edit: rebuild, restart the container, then
-`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 25`.
+`hermes mcp test taste-engine` must show `✓ Connected` and `✓ Tools discovered: 32`.
 
 ## Transport notes
 

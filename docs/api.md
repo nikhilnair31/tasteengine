@@ -56,22 +56,46 @@ the route reads it.
 | POST | `/api/trash/purge` | hard delete the whole trash |
 | GET | `/api/duplicates` | near-duplicate groups |
 | GET | `/api/cleanup/groups` | cleanup buckets |
-| POST | `/api/cleanup/delete` | delete a selection |
+| POST | `/api/cleanup/delete` | **the bulk delete route**: `{"ids": [...]}`, max 200, moves them to trash and keeps group leaders. `DELETE /api/items/{id}` stays the single, soft-delete path |
 | POST | `/api/cleanup/delete-type` | delete a whole bucket |
 
 ## Inspire (design direction)
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/inspire` | start a job, returns `job_id` |
-| GET | `/api/inspire/{job_id}` | poll state + result |
+| POST | `/api/inspire` | start a job, returns `job_id`. Body: `mode` (`direction` \| `brief` \| `sparks`), `about`, `seed_id`, `seed_ids[]`, `kind`, `count` (sparks, 3–10), `project`, `platform`, `vibe`, `style` |
+| GET | `/api/inspire/{job_id}` | poll state + result. A finished job also carries `renders` — the most recent preview images stored against it, so a reopened brief still shows its samples |
 | GET | `/api/inspire/meta` | style index counts |
 | GET | `/api/inspire/recent?limit=` | finished briefs, newest first: `job_id`, `title`, `about`, `kind`, `thumb`, `slop`, `updated_at` — powers the Inspire gallery |
 | POST | `/api/inspire/preview` | start preview image generation |
 | GET | `/api/inspire/preview/{job_id}` | poll preview |
 | GET | `/api/inspire/{job_id}/export` | self-contained HTML export |
+| GET | `/api/inspire/{job_id}/brief.json` | JSON artifact: `{job_id, state, updated_at, mode, result}` |
 | GET | `/api/inspire/{job_id}/brief.md` | brief as markdown |
 | GET | `/api/inspire/{job_id}/design.md` | brief as a VoltAgent-style `DESIGN.md` |
+
+### `mode=sparks`
+
+The same sampling, evidence and reference payload as a brief, spent on a spread
+of one-line ideas instead of one build. Result:
+
+```json
+{
+  "mode": "sparks",
+  "about": "a desk lamp",
+  "count": 8,
+  "sparks": [
+    {"title": "Desk dither lamp", "one_liner": "…", "why_now": "…", "refs": ["r1", "r3"]}
+  ],
+  "refs": [{"id": "…", "ref": "r0", "thumb": "/media/…"}],
+  "seed_ids": ["…"]
+}
+```
+
+The schema is validated server-side: rows with no `title` or `one_liner` are
+dropped, duplicate titles collapse, and a `refs` token that is not one of this
+job's references is dropped. `count` is clamped to 3–10 (default 8); fewer than
+three valid sparks fails the job with an error rather than returning a half page.
 
 ## Slop score (AI-made design features)
 

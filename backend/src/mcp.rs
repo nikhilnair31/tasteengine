@@ -26,6 +26,9 @@ use crate::write;
 pub struct McpState {
     pub db_path: String,
     pub data_dir: std::path::PathBuf,
+    /// Authenticated identity from the HTTP layer; settings are per-user, so this
+    /// must be the same name the website writes.
+    pub user: String,
 }
 
 fn tool_defs() -> Value {
@@ -44,7 +47,7 @@ fn tool_defs() -> Value {
             {"name": "list_followups", "description": "List follow-up actions extracted from saved posts. Shopping rows include product links from Amazon, Alibaba, AliExpress, Temu, Seeed Studio, and other online stores.", "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "default": "open"}, "kind": {"type": "string", "default": ""}}}},
             {"name": "import_bookmarks", "description": "Bulk import bookmarks from the same CSV/JSON importer the website uses. Pass the file text as content; filename only picks the format.", "inputSchema": {"type": "object", "properties": {"content": {"type": "string"}, "filename": {"type": "string", "default": "import.csv"}}, "required": ["content"]}},
             {"name": "delete_item", "description": "Delete an item and its media files.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}}, "required": ["item_id"]}},
-            {"name": "inspire", "description": "Start a design-DIRECTION job (palette, typography, one material system, optional renders). Use brief instead when the user wants something to BUILD. Default returns {job_id} immediately — poll inspire_status. Pass wait_seconds > 0 to block.", "inputSchema": {"type": "object", "properties": {"project": {"type": "string", "default": "mixed"}, "platform": {"type": "string", "default": "any"}, "vibe": {"type": "string", "default": ""}, "style": {"type": "string", "default": ""}, "about": {"type": "string", "default": ""}, "wait_seconds": {"type": "integer", "default": 0}}}},
+            {"name": "inspire", "description": "Start a design-DIRECTION job (palette, typography, one material system, optional renders). Use brief instead when the user wants something to BUILD. Pass seed_ids to build the direction around specific saved posts. Default returns {job_id} immediately — poll inspire_status. Pass wait_seconds > 0 to block.", "inputSchema": {"type": "object", "properties": {"project": {"type": "string", "default": "mixed"}, "platform": {"type": "string", "default": "any"}, "vibe": {"type": "string", "default": ""}, "style": {"type": "string", "default": ""}, "about": {"type": "string", "default": ""}, "seed_ids": {"type": "array", "items": {"type": "string"}}, "wait_seconds": {"type": "integer", "default": 0}}}},
             {"name": "inspire_status", "description": "Check a running inspire job. Returns state + result when done.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}}, "required": ["job_id"]}},
             {"name": "inspire_styles", "description": "Counts of every visual style family across the vault (gradients, typography, poster, pixel, dither, ...) with one exemplar item each.", "inputSchema": {"type": "object", "properties": {}}},
             {"name": "brief", "description": "BUILD BRIEF from the saved taste vault. Returns ONE concrete thing to make, grounded in saved refs: kind (website/app/game/object/electronics/3dprint/interior/print/other), themes, palette hexes, type stack, parts, build steps, what to steal, and a ready build_prompt to hand to an agent. Use this for \"what should I build\", \"give me an idea\", \"fonts and palette for X\", \"gameplay idea\", \"3D print idea\". Leave about empty to get an invented suggestion. Default returns {job_id} — poll brief_status.", "inputSchema": {"type": "object", "properties": {"about": {"type": "string", "default": ""}, "seed_ids": {"type": "array", "items": {"type": "string"}}, "wait_seconds": {"type": "integer", "default": 0}}}},
@@ -55,7 +58,14 @@ fn tool_defs() -> Value {
             {"name": "trash_restore", "description": "Restore one trashed item.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}}, "required": ["item_id"]}},
             {"name": "trash_destroy", "description": "Permanently delete one trashed item and its media. Irreversible.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}}, "required": ["item_id"]}},
             {"name": "cleanup_delete", "description": "Delete a selection from cleanup: moves the given item ids to trash, keeping group leaders. Max 200 ids.", "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "string"}}}, "required": ["ids"]}},
-            {"name": "slop_score", "description": "Score a page's markup for AI-made design tells. Returns 0-100 (lower is better), a band, and every fired rule by name.", "inputSchema": {"type": "object", "properties": {"html": {"type": "string"}}, "required": ["html"]}}
+            {"name": "slop_score", "description": "Score a page's markup for AI-made design tells. Returns 0-100 (lower is better), a band, and every fired rule by name.", "inputSchema": {"type": "object", "properties": {"html": {"type": "string"}}, "required": ["html"]}},
+            {"name": "sparks", "description": "SPARKS from the saved taste vault: 6-10 one-line build ideas off the same references, each with a name, one line of what to make, one line of why it fits, and its ref ids. No palette, no fonts, no steps — a scan sheet. Use this when the user wants a spread of ideas instead of one build. Pass seed_ids to anchor the spread on saved posts. Default returns {job_id} — poll brief_status (the job id works there and in export_brief).", "inputSchema": {"type": "object", "properties": {"about": {"type": "string", "default": ""}, "seed_ids": {"type": "array", "items": {"type": "string"}}, "count": {"type": "integer", "default": 8}, "wait_seconds": {"type": "integer", "default": 0}}}},
+            {"name": "export_brief", "description": "Return one finished job as a JSON artifact: {job_id, state, updated_at, mode, result}. Works for brief, sparks and direction jobs. This is the machine-readable export — no HTML, no markdown.", "inputSchema": {"type": "object", "properties": {"job_id": {"type": "string"}}, "required": ["job_id"]}},
+            {"name": "delete_items", "description": "Bulk delete: move up to 200 saved items to trash in one call. Recoverable — trashed items can be restored with trash_restore.", "inputSchema": {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "string"}}}, "required": ["ids"]}},
+            {"name": "get_settings", "description": "Read the vault's per-user UI settings (grid size, theme, panel state and the rest).", "inputSchema": {"type": "object", "properties": {}}},
+            {"name": "set_settings", "description": "Replace the vault's per-user UI settings with the given object. Pass the whole object: this is a replace, not a merge.", "inputSchema": {"type": "object", "properties": {"settings": {"type": "object"}}, "required": ["settings"]}},
+            {"name": "pause_source", "description": "Pause pulling one source (x, instagram, pinterest, reddit, ...). Ingest gates for other sources are untouched. Returns the gate table.", "inputSchema": {"type": "object", "properties": {"source": {"type": "string"}}, "required": ["source"]}},
+            {"name": "resume_source", "description": "Resume pulling one source. Returns the gate table.", "inputSchema": {"type": "object", "properties": {"source": {"type": "string"}}, "required": ["source"]}}
         ]
     })
 }
@@ -81,6 +91,51 @@ fn insplit(value: &str) -> Vec<String> {
         .filter(|v| !v.is_empty())
         .map(|v| v.to_string())
         .collect()
+}
+
+/// Seed ids from a tool call, capped at the same 12 the REST route accepts so an
+/// agent cannot spend a bigger sampling budget than a browser can.
+fn seed_ids_arg(args: &Value) -> Vec<String> {
+    args.get("seed_ids")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| s.as_str())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .take(12)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Return a job id at once, or block until the job finishes. Every job tool has
+/// the same contract, so the wait lives in one place.
+fn await_job(conn: &Connection, job_id: &str, wait_seconds: i64, status_tool: &str) -> Value {
+    if wait_seconds <= 0 {
+        return tool_text(&json!({
+            "job_id": job_id,
+            "state": "queued",
+            "hint": format!("poll {status_tool}(job_id)"),
+        }));
+    }
+    let deadline = std::time::Instant::now()
+        + std::time::Duration::from_secs(wait_seconds.clamp(30, 480) as u64);
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let st = inspire::status(conn, job_id);
+        let st_state = st.get("state").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if ["done", "error", "missing"].contains(&st_state.as_str()) {
+            return tool_text(&st);
+        }
+        if std::time::Instant::now() >= deadline {
+            return tool_text(&json!({
+                "job_id": job_id,
+                "state": "working",
+                "hint": format!("poll {status_tool}(job_id)"),
+            }));
+        }
+    }
 }
 
 /// one tool call; conn access via the closure style used elsewhere
@@ -323,31 +378,14 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
                 "vibe": insplit(&astr("vibe")),
                 "style": insplit(&astr("style")),
                 "about": astr("about").trim().chars().take(600).collect::<String>(),
+                "seed_id": "",
+                "seed_ids": seed_ids_arg(args),
             });
             let job_id = inspire::start(&conn, &params);
-            let wait_seconds = arg("wait_seconds").as_i64().unwrap_or(0);
-            if wait_seconds <= 0 {
-                return tool_text(&json!({"job_id": job_id, "state": "queued", "hint": "poll inspire_status(job_id)"}));
-            }
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(wait_seconds.clamp(30, 480) as u64);
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(2));
-                let st = inspire::status(&conn, &job_id);
-                let st_state = st.get("state").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                if ["done", "error", "missing"].contains(&st_state.as_str()) {
-                    return tool_text(&st);
-                }
-                if std::time::Instant::now() >= deadline {
-                    return tool_text(&json!({"job_id": job_id, "state": "working", "hint": "poll inspire_status(job_id)"}));
-                }
-            }
+            await_job(&conn, &job_id, arg("wait_seconds").as_i64().unwrap_or(0), "inspire_status")
         }
         "inspire_status" => tool_text(&inspire::status(&conn, &astr("job_id"))),
         "brief" => {
-            let seed_ids: Vec<String> = arg("seed_ids")
-                .as_array()
-                .map(|a| a.iter().filter_map(|s| s.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).take(12).collect())
-                .unwrap_or_default();
             let params = json!({
                 "mode": "brief",
                 "project": "mixed",
@@ -356,25 +394,90 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
                 "style": Vec::<String>::new(),
                 "about": astr("about").trim().chars().take(600).collect::<String>(),
                 "seed_id": "",
-                "seed_ids": seed_ids,
+                "seed_ids": seed_ids_arg(args),
             });
             let job_id = inspire::start(&conn, &params);
-            let wait_seconds = arg("wait_seconds").as_i64().unwrap_or(0);
-            if wait_seconds <= 0 {
-                return tool_text(&json!({"job_id": job_id, "state": "queued", "hint": "poll brief_status(job_id)"}));
+            await_job(&conn, &job_id, arg("wait_seconds").as_i64().unwrap_or(0), "brief_status")
+        }
+        "sparks" => {
+            let params = json!({
+                "mode": "sparks",
+                "project": "mixed",
+                "platform": "any",
+                "vibe": Vec::<String>::new(),
+                "style": Vec::<String>::new(),
+                "about": astr("about").trim().chars().take(600).collect::<String>(),
+                // Same clamps as the REST route; the engine clamps again.
+                "count": arg("count").as_i64().unwrap_or(inspire::SPARKS_DEFAULT)
+                    .clamp(inspire::SPARKS_MIN, inspire::SPARKS_MAX),
+                "seed_id": "",
+                "seed_ids": seed_ids_arg(args),
+            });
+            let job_id = inspire::start(&conn, &params);
+            await_job(&conn, &job_id, arg("wait_seconds").as_i64().unwrap_or(0), "brief_status")
+        }
+        "export_brief" => {
+            let job_id = astr("job_id");
+            let st = inspire::status(&conn, &job_id);
+            if st.get("result").is_none() {
+                tool_error(&format!("no finished result for {job_id}"))
+            } else {
+                let mode = st
+                    .get("result")
+                    .and_then(|r| r.get("mode"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("brief");
+                tool_text(&json!({
+                    "job_id": job_id,
+                    "state": st.get("state").cloned().unwrap_or(json!("done")),
+                    "updated_at": st.get("updated_at").cloned().unwrap_or(Value::Null),
+                    "mode": mode,
+                    "result": st.get("result").cloned().unwrap_or(Value::Null),
+                }))
             }
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(wait_seconds.clamp(30, 480) as u64);
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(2));
-                let st = inspire::status(&conn, &job_id);
-                let st_state = st.get("state").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                if ["done", "error", "missing"].contains(&st_state.as_str()) {
-                    return tool_text(&st);
-                }
-                if std::time::Instant::now() >= deadline {
-                    return tool_text(&json!({"job_id": job_id, "state": "working", "hint": "poll brief_status(job_id)"}));
-                }
+        }
+        "delete_items" => {
+            let ids: Vec<String> = arg("ids")
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .map(|v| match v {
+                    Value::String(s) => s.clone(),
+                    other => other.to_string(),
+                })
+                .collect();
+            if ids.is_empty() {
+                tool_error("ids must be a non-empty list")
+            } else if ids.len() > write::MAX_IDS_PUBLIC {
+                tool_error(&format!("delete at most {} at once", write::MAX_IDS_PUBLIC))
+            } else {
+                tool_text(&maintain::delete_similar(&conn, &ids))
             }
+        }
+        "get_settings" => tool_text(&vault::get_settings(&conn, &state.user)),
+        "set_settings" => {
+            let body = json!({ "settings": arg("settings") });
+            match write::put_settings(&conn, &state.user, &body) {
+                Ok(v) => tool_text(&v),
+                Err((code, msg)) => tool_error(&format!("settings failed ({code}): {msg}")),
+            }
+        }
+        "pause_source" => {
+            let source = astr("source");
+            if source.trim().is_empty() {
+                return tool_error("source is required");
+            }
+            crate::gate::pause(&source);
+            tool_text(&crate::gate::snapshot())
+        }
+        "resume_source" => {
+            let source = astr("source");
+            if source.trim().is_empty() {
+                return tool_error("source is required");
+            }
+            crate::gate::resume(&source);
+            tool_text(&crate::gate::snapshot())
         }
         "brief_status" => tool_text(&inspire::status(&conn, &astr("job_id"))),
         "inspire_styles" => {
