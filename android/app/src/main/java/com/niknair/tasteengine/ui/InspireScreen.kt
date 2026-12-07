@@ -1129,21 +1129,22 @@ private fun BriefRenders(vm: VaultVm) {
             Spacer(Modifier.width(6.dp))
             // count: a stepper drawn as ONE chip with hairline dividers, so it
             // reads as the same family as the quality chip beside it
+            // the same box as Chip: same padding, same type size, so the two
+            // sit at exactly the same height
             Row(
                 Modifier
-                    .height(30.dp)
-                    .background(t.surface)
+                    .background(t.surface, RoundedCornerShape(0.dp))
                     .border(1.dp, t.lineStrong, RoundedCornerShape(0.dp)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     "−",
                     color = if (vm.renderCount > 1) t.accentStrong else t.muted,
-                    fontSize = 16.sp,
+                    fontSize = 12.sp,
                     fontFamily = AppFont,
                     modifier = Modifier
                         .clickable { if (vm.renderCount > 1) vm.renderCount -= 1 }
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
                 )
                 Text(
                     vm.renderCount.toString(),
@@ -1154,11 +1155,11 @@ private fun BriefRenders(vm: VaultVm) {
                 Text(
                     "+",
                     color = if (vm.renderCount < 5) t.accentStrong else t.muted,
-                    fontSize = 16.sp,
+                    fontSize = 12.sp,
                     fontFamily = AppFont,
                     modifier = Modifier
                         .clickable { if (vm.renderCount < 5) vm.renderCount += 1 }
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
                 )
             }
             Spacer(Modifier.weight(1f))
