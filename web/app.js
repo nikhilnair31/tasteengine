@@ -384,8 +384,6 @@ function closeFollowupsView() {
   syncGridSizeButton();
 }
 function openFollowupsView() {
-  $("sort-menu").classList.add("hidden");
-  $("filters").classList.add("collapsed");
   closeDetail();
   closeInspireView();
   closeCleanupView(); // also collapses follow-ups (fuOpen=false) — harmless here
@@ -1012,8 +1010,6 @@ function closeTrashView() {
 }
 function openTrashView() {
   collapseHoverRail();
-  $("sort-menu").classList.add("hidden");
-  $("filters").classList.add("collapsed");
   closeDetail();
   closeInspireView();
   closeCleanupView();
@@ -1356,24 +1352,11 @@ function syncCleanupSortUI() {
     option.classList.toggle("active", option.dataset.sort === cleanupSort);
   });
   const label = CLEANUP_SORTS.find((s) => s.value === cleanupSort)?.label || "";
-  // The shared toolbar sort button shows the active cleanup sort while the
-  // cleanup view is open; the standalone button (mobile) also gets the title.
-  const mainBtn = $("btn-sort");
-  if (mainBtn && $("main").classList.contains("cleanup-open")) {
-    mainBtn.title = label ? "sort: " + label : "sort";
-  }
+  // The toolbar sort button's icon/title are owned by syncToolbarDrawers(): it
+  // has to show X while its drawer is open and the sort label otherwise.
+  syncToolbarDrawers();
   const btn = $("btn-cleanup-sort");
   if (btn) btn.title = label ? "sort: " + label : "sort cleanup groups";
-}
-
-function setCleanupFilterBtnUI(open) {
-  // The shared #btn-filters icon tracks the cleanup pane while cleanup is
-  // open. Never touch it otherwise (it belongs to the vault #filters then).
-  if (!$("main").classList.contains("cleanup-open")) return;
-  const fic = $("filters-ic");
-  if (fic) fic.innerHTML = open ? (ICONS.x || fic.innerHTML) : (ICONS.filters || fic.innerHTML);
-  const fbtn = $("btn-filters");
-  if (fbtn) fbtn.title = open ? "close cleanup filters" : "filter cleanup groups";
 }
 
 // The search-box slot shows a refresh button inside full-page views
@@ -1410,38 +1393,13 @@ function runViewRefresh() {
   if (isTrashOpen()) { loadTrash(); return; }
 }
 
-function openCleanupFilterMenu() {
-  const m = $("cleanup-filter-menu");
-  if (!m) return;
-  closeCleanupSortMenu();
-  m.classList.remove("hidden");
-  renderCleanupFilterChips();
-  setCleanupFilterBtnUI(true);
-  syncViewPanelOffset();
-}
+function openCleanupFilterMenu() { setDrawer("filter", true); }
 
-function closeCleanupFilterMenu() {
-  const m = $("cleanup-filter-menu");
-  if (m && !m.classList.contains("hidden")) { panelOut(m, () => closeCleanupFilterMenuNow()); return; }
-  closeCleanupFilterMenuNow();
-}
-function closeCleanupFilterMenuNow() {
-  const m = $("cleanup-filter-menu");
-  if (m) m.classList.add("hidden");
-  setCleanupFilterBtnUI(false);
-  syncViewPanelOffset();
-}
+function closeCleanupFilterMenu() { setDrawer("filter", false); }
+function closeCleanupFilterMenuNow() { setDrawer("filter", false, { instant: true }); }
 
-function closeCleanupSortMenu() {
-  const m = $("cleanup-sort-menu");
-  if (m && !m.classList.contains("hidden")) { panelOut(m, () => closeCleanupSortMenuNow()); return; }
-  closeCleanupSortMenuNow();
-}
-function closeCleanupSortMenuNow() {
-  const m = $("cleanup-sort-menu");
-  if (m) m.classList.add("hidden");
-  syncViewPanelOffset();
-}
+function closeCleanupSortMenu() { setDrawer("sort", false); }
+function closeCleanupSortMenuNow() { setDrawer("sort", false, { instant: true }); }
 
 // Full-page views lay out the card grid against .trash-list / .followups-list
 // / .cleanup-groups. The filter/sort drawers float OVER those views (they
@@ -1576,11 +1534,6 @@ function closeCleanupView() {
   // button; derive from what is actually open (2026-08-26: an unconditional
   // reset here made cleanup's row-refresh revert the slot to inspire).
   syncViewRefreshSlot();
-  // Reset the shared filter button icon/title back to the vault filters.
-  const fic = $("filters-ic");
-  if (fic) fic.innerHTML = ICONS && ICONS.filters ? ICONS.filters : fic.innerHTML;
-  const fbtn = $("btn-filters");
-  if (fbtn) fbtn.title = "filters";
   $("search-q").placeholder = "search the vault…";
   cleanupQuery = "";
   syncSortUI(); // sort button title returns to the vault sort
@@ -1590,15 +1543,15 @@ function closeCleanupView() {
   if (count) count.textContent = "0";
   const del = $("cleanup-delete");
   if (del) del.setAttribute("data-state", "idle");
-  closeCleanupFilterMenu();
-  closeCleanupSortMenu();
+  // The cleanup drawers go with the view; the toolbar returns to the vault.
+  resetDrawers();
   syncCleanupTypeDeleteBtn();
   syncViewPanelOffset();
 }
 function openCleanupView() {
   collapseHoverRail();
-  $("sort-menu").classList.add("hidden");
-  $("filters").classList.add("collapsed");
+  // Both vault drawers close before the view flips: the toolbar now belongs to
+  // cleanup, and each button must show its closed glyph.
   closeDetail();
   closeInspireView();
   closeFollowupsView(); // full-page views are exclusive
@@ -1609,8 +1562,7 @@ function openCleanupView() {
   $("main").classList.add("cleanup-open");
   // From the search box: hide inspire, show the view refresh in its slot.
   setViewRefreshSlot(true);
-  closeCleanupFilterMenu();
-  closeCleanupSortMenu();
+  resetDrawers();
   renderCleanupSortMenu();
   syncGridSizeButton();
   $("search-q").placeholder = "search groups…";
@@ -1631,21 +1583,11 @@ function runCleanupRefresh() {
 $("btn-view-refresh").addEventListener("click", runViewRefresh);
 $("btn-cleanup-filters").addEventListener("click", (e) => {
   e.stopPropagation();
-  const menu = $("cleanup-filter-menu");
-  closeCleanupSortMenu();
-  if (menu.classList.contains("hidden")) {
-    menu.classList.remove("hidden");
-    renderCleanupFilterChips();
-  } else {
-    menu.classList.add("hidden");
-  }
+  setDrawer("filter", !drawerIntent.filter);
 });
 $("btn-cleanup-sort").addEventListener("click", (e) => {
   e.stopPropagation();
-  const menu = $("cleanup-sort-menu");
-  closeCleanupFilterMenu();
-  renderCleanupSortMenu();
-  menu.classList.toggle("hidden");
+  setDrawer("sort", !drawerIntent.sort);
 });
 
 async function runCleanupScan() {
@@ -2302,11 +2244,18 @@ document.addEventListener("click", (e) => {
   // A click that re-renders its own list detaches the clicked node mid-dispatch;
   // closest() then fails on the orphaned target and the view would wrongly close.
   const gone = e.target instanceof Element && !e.target.isConnected;
-  if (!e.target.closest("#sort-menu") && !e.target.closest("#btn-sort")) $("sort-menu").classList.add("hidden");
-  // Cleanup dropdown panels: close when clicking outside the panel + its toggle
-  // (the shared toolbar buttons on desktop, the cleanup row buttons on mobile).
-  if (!e.target.closest("#cleanup-filter-menu") && !e.target.closest("#btn-filters") && !e.target.closest("#btn-cleanup-filters")) closeCleanupFilterMenu();
-  if (!e.target.closest("#cleanup-sort-menu") && !e.target.closest("#btn-sort") && !e.target.closest("#btn-cleanup-sort")) closeCleanupSortMenu();
+  // Drawers close on an outside click through the owner, so their button glyph
+  // flips back in the same step. The vault filter drawer is sticky on purpose
+  // (posts/trash/follow-ups browse with it open) — only cleanup's closes here.
+  if (!e.target.closest("#sort-menu") && !e.target.closest("#btn-sort") &&
+      !e.target.closest("#cleanup-sort-menu") && !e.target.closest("#btn-cleanup-sort")) {
+    if (drawerIntent.sort) setDrawer("sort", false);
+  }
+  if (drawerIntent.filter && drawerView() === "cleanup" &&
+      !e.target.closest("#cleanup-filter-menu") && !e.target.closest("#btn-filters") &&
+      !e.target.closest("#btn-cleanup-filters")) {
+    setDrawer("filter", false);
+  }
   if (!gone && !e.target.closest("#cleanup") && !e.target.closest("#btn-cleanup") && !e.target.closest("#followups") && !e.target.closest("#btn-followups") && !e.target.closest("#detail") && !e.target.closest(".topbar") && !toolbarHit) {
     closeCleanupView();
   }
@@ -2544,33 +2493,18 @@ function syncSortUI() {
   document.querySelectorAll("#sort-menu .sort-option").forEach((option) => {
     option.classList.toggle("active", option.dataset.sort === state.sort);
   });
-  const button = $("btn-sort");
-  if (button) button.title = "sort: " + (SORT_LABELS[state.sort] || SORT_LABELS.random);
+  syncToolbarDrawers();
 }
 $("btn-sort").addEventListener("click", (e) => {
   e.stopPropagation();
-  // In the cleanup view the main sort button drives the cleanup sort menu.
-  if ($("main").classList.contains("cleanup-open")) {
-    const menu = $("cleanup-sort-menu");
-    closeCleanupFilterMenu();
-    renderCleanupSortMenu();
-    menu.classList.toggle("hidden");
-    syncCleanupSortUI();
-    syncViewPanelOffset();
-    return;
+  const open = drawerIntent.sort;
+  // Opening the vault sort leaves whatever view is up: same as before.
+  if (!open && drawerView() !== "cleanup") {
+    if (!isTrashOpen()) closeCleanupView();
+    closeInspireView();
+    $("settings").classList.add("hidden");
   }
-  const menu = $("sort-menu");
-  if (!isTrashOpen()) closeCleanupView();
-  closeInspireView();
-  $("settings").classList.add("hidden");
-  $("filters").classList.add("collapsed");
-  const applySort = (hidden) => { menu.classList.toggle("hidden", hidden); syncSortUI(); syncViewPanelOffset(); };
-  if (menu.classList.contains("hidden")) {
-    menu.classList.remove("panel-out");
-    menu.style.height = "";
-    applySort(false);
-  }
-  else panelOut(menu, () => applySort(true));
+  setDrawer("sort", !open);
 });
 document.querySelectorAll(".sort-option").forEach((option) => option.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -2702,9 +2636,15 @@ function panelOut(el, applyHide) {
   // one 150-180ms curve so nothing jumps.
   document.documentElement.style.setProperty("--panel-push", "0px");
   let done = false;
+  const seq = el.__panelSeq || 0;
   const finish = () => {
     if (done) return;
     done = true;
+    // A reopen landed while this close was in flight (setDrawer bumps the
+    // sequence): drop the stale hide instead of collapsing the drawer the user
+    // just asked for. This is what made a fast filter -> sort -> filter click
+    // sequence leave an icon and a panel disagreeing.
+    if ((el.__panelSeq || 0) !== seq) return;
     el.classList.remove("panel-out");
     el.style.height = "";
     applyHide();
@@ -2713,35 +2653,103 @@ function panelOut(el, applyHide) {
   setTimeout(finish, 200);        // safety net: no transitionend if the tab is hidden
 }
 
-/* ---------- filters toggle ---------- */
+/* ---------- toolbar drawers: filters + sort, ONE owner ----------
+   Both drawers share one toolbar, so at most one is open at a time and each
+   button's glyph must follow ITS OWN drawer. Every handler used to paint its
+   own icon, which is how filter stayed on X while sort was open and why the
+   next filter click toggled from a state that no longer matched the screen.
+   Every path (toolbar click, outside click, chip apply, view switch) now calls
+   setDrawer(), which owns the mutual exclusion, the intent flags and both
+   icons. -- filters/sort, 2026-12-07 */
+const drawerIntent = { filter: false, sort: false };
+const SORT_ICON = '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h9M8 18h5"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>';
+const FILTER_TITLE = {
+  cleanup: ["filter cleanup groups", "close cleanup filters"],
+  trash: ["filter trash", "close trash filters"],
+  followups: ["filter follow-ups", "close follow-up filters"],
+  posts: ["filters", "close filters"],
+};
+
+function drawerView() {
+  const main = $("main");
+  if (main.classList.contains("cleanup-open")) return "cleanup";
+  if (isTrashOpen()) return "trash";
+  if (isFollowupsOpen()) return "followups";
+  return "posts";
+}
+function drawerPanel(which) {
+  const v = drawerView();
+  if (v === "cleanup") return which === "filter" ? $("cleanup-filter-menu") : $("cleanup-sort-menu");
+  return which === "filter" ? $("filters") : $("sort-menu");
+}
+function currentSortLabel() {
+  if (drawerView() === "cleanup") return (CLEANUP_SORTS.find((s) => s.value === cleanupSort) || {}).label || "";
+  return SORT_LABELS[state.sort] || SORT_LABELS.random;
+}
+// Repaint both toolbar buttons from the intent flags. Called after every
+// drawer change and after anything that changes the active view or sort.
+function syncToolbarDrawers() {
+  const v = drawerView();
+  const fIcon = $("filters-ic");
+  if (fIcon) fIcon.innerHTML = drawerIntent.filter ? ICONS.x : ICONS.filters;
+  const sIcon = $("sort-ic");
+  if (sIcon) sIcon.innerHTML = drawerIntent.sort ? ICONS.x : SORT_ICON;
+  const fbtn = $("btn-filters");
+  if (fbtn) fbtn.title = FILTER_TITLE[v][drawerIntent.filter ? 1 : 0];
+  const sbtn = $("btn-sort");
+  if (sbtn) {
+    sbtn.title = drawerIntent.sort
+      ? (v === "cleanup" ? "close cleanup sort" : "close sort")
+      : (v === "cleanup" ? "sort cleanup groups" : "sort: " + currentSortLabel());
+  }
+}
+function setDrawer(which, open, opts = {}) {
+  const panel = drawerPanel(which);
+  if (!panel) return;
+  if (open) {
+    // one drawer at a time, in either direction
+    const other = which === "filter" ? "sort" : "filter";
+    if (drawerIntent[other]) setDrawer(other, false, { instant: true });
+    drawerIntent[which] = true;
+    panel.__panelSeq = (panel.__panelSeq || 0) + 1;   // cancels a pending close
+    panel.classList.remove("panel-out", "hidden", "collapsed");
+    panel.style.height = "";
+    if (drawerView() === "cleanup") {
+      if (which === "filter") renderCleanupFilterChips(); else renderCleanupSortMenu();
+    }
+  } else {
+    drawerIntent[which] = false;
+    const hideClass = which === "filter" && drawerView() !== "cleanup" ? "collapsed" : "hidden";
+    const applyHide = () => {
+      if (drawerIntent[which]) return;                 // reopened meanwhile
+      panel.classList.add(hideClass);
+      syncToolbarDrawers();
+      syncViewPanelOffset();
+    };
+    if (opts.instant) {
+      panel.__panelSeq = (panel.__panelSeq || 0) + 1;
+      panel.classList.remove("panel-out");
+      panel.style.height = "";
+      applyHide();
+    } else {
+      panelOut(panel, applyHide);
+    }
+  }
+  syncToolbarDrawers();
+  syncViewPanelOffset();
+}
+// A view switch owns the toolbar: both drawers close and both icons reset.
+function resetDrawers() {
+  setDrawer("filter", false, { instant: true });
+  setDrawer("sort", false, { instant: true });
+}
+
 $("btn-filters").addEventListener("click", (e) => {
   e.stopPropagation();
-  // In the cleanup view the main filter button drives the cleanup evidence
-  // panel (same toolbar, same slot — no duplicate buttons).
-  if ($("main").classList.contains("cleanup-open")) {
-    const menu = $("cleanup-filter-menu");
-    if (menu.classList.contains("hidden")) openCleanupFilterMenu();
-    else closeCleanupFilterMenu();
-    return;
-  }
-  const f = $("filters");
-  const willOpen = f.classList.contains("collapsed");
-  const settle = (open) => {
-    $("filters-ic").innerHTML = open ? ICONS.x : ICONS.filters;
-    $("btn-filters").title = open
-      ? (isTrashOpen() ? "close trash filters" : isFollowupsOpen() ? "close follow-up filters" : "close filters")
-      : (isTrashOpen() ? "filter trash" : isFollowupsOpen() ? "filter follow-ups" : "filters");
-    syncViewPanelOffset();
-  };
-  if (willOpen) {
-    // A close interrupted mid-collapse leaves an inline height behind; clearing
-    // it here keeps the reopened drawer from staying pinned at 0px.
-    f.classList.remove("collapsed", "panel-out");
-    f.style.height = "";
-    settle(true);
-  } else {
-    panelOut(f, () => { f.classList.add("collapsed"); settle(false); });
-  }
+  // One toggle, every view: the cleanup evidence panel, the trash/follow-up
+  // drawers and the vault drawer all go through setDrawer, so the icon and the
+  // panel can never end up describing different states.
+  setDrawer("filter", !drawerIntent.filter);
 });
 
 /* ---------- meta / filter chips ---------- */
