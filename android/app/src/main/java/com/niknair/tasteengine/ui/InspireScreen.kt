@@ -223,37 +223,8 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         // and stacking it here leaves a crimson gap between the two bars.
         // A brief or a sparks run owns the whole screen: no search field, no
         // hamburger. Those belong to the grid.
-        if (brief != null || vm.sparks.isNotEmpty() || vm.briefLoading) {
-            // nothing
-        } else if (picked.isNotEmpty()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(BottomBarHeight)
-                    .background(t.surface)
-                    .padding(start = 14.dp, end = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "${picked.size} selected",
-                    color = t.accentStrong,
-                    fontSize = 12.sp,
-                    fontFamily = AppFont,
-                )
-                Spacer(Modifier.weight(1f))
-                SelectionIcon(desc = "delete ${picked.size} briefs", danger = true, onClick = {
-                    val ids = picked.toList()
-                    picked = emptySet()
-                    vm.deleteRecentBriefs(ids) { n ->
-                        Toast.makeText(context, "$n deleted", Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    Icon(Icons.Default.Delete, contentDescription = null, tint = t.danger, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(6.dp))
-                FlatButton("x", ghost = true, onClick = { picked = emptySet() })
-            }
-        } else if (resultOpen) {
+        if (resultOpen || vm.briefLoading) {
+
             // the same row a post's detail carries: equal thirds, one action each
             Row(
                 Modifier
@@ -272,10 +243,15 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                         }
                     }
                 }) {
-                    Text("md", color = t.text, fontSize = 13.sp, fontFamily = AppFont)
+                    Icon(
+                        Icons.Default.Share,
+                        contentDescription = "share markdown",
+                        tint = t.text,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
                 ResultAction(onClick = { shareBrief() }) {
-                    Text("html", color = t.text, fontSize = 13.sp, fontFamily = AppFont)
+                    FileGlyph(t.text, Modifier.size(22.dp))
                 }
                 ResultAction(onClick = { showDelete = true }) {
                     Icon(
@@ -312,6 +288,34 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     },
                     containerColor = t.surface,
                 )
+            }
+        } else if (picked.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(BottomBarHeight)
+                    .background(t.surface)
+                    .padding(start = 14.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${picked.size} selected",
+                    color = t.accentStrong,
+                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                )
+                Spacer(Modifier.weight(1f))
+                SelectionIcon(desc = "delete ${picked.size} briefs", danger = true, onClick = {
+                    val ids = picked.toList()
+                    picked = emptySet()
+                    vm.deleteRecentBriefs(ids) { n ->
+                        Toast.makeText(context, "$n deleted", Toast.LENGTH_SHORT).show()
+                    }
+                }) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = t.danger, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+                FlatButton("x", ghost = true, onClick = { picked = emptySet() })
             }
         } else Row(
             Modifier
@@ -400,6 +404,37 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
 private fun promptOnly(brief: Brief?): String = brief?.buildPrompt ?: ""
 
 /** Write the server's HTML export to cache and hand it to the system share sheet. */
+@Composable
+private fun FileGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = size.minDimension * 0.085f
+        val ear = w * 0.30f
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.20f, sw / 2f)
+            lineTo(w * 0.62f, sw / 2f)
+            lineTo(w * 0.80f, h * 0.24f)
+            lineTo(w * 0.80f, h - sw / 2f)
+            lineTo(w * 0.20f, h - sw / 2f)
+            close()
+        }
+        drawPath(path, tint, style = androidx.compose.ui.graphics.drawscope.Stroke(width = sw))
+        drawLine(
+            tint,
+            androidx.compose.ui.geometry.Offset(w * 0.62f, sw / 2f),
+            androidx.compose.ui.geometry.Offset(w * 0.62f, h * 0.24f),
+            strokeWidth = sw,
+        )
+        drawLine(
+            tint,
+            androidx.compose.ui.geometry.Offset(w * 0.62f, h * 0.24f),
+            androidx.compose.ui.geometry.Offset(w * 0.80f, h * 0.24f),
+            strokeWidth = sw,
+        )
+    }
+}
+
 @Composable
 private fun RowScope.ResultAction(
     onClick: () -> Unit,
