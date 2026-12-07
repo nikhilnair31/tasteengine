@@ -101,6 +101,8 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf("newest") }
     var kind by remember { mutableStateOf("") }
+    // gallery filter, separate from vm.inspireMode (which picks the NEXT run)
+    var modeFilter by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
     // long-press a brief to pick it; the tray then deletes the batch
     var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -108,9 +110,10 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
     val kinds = remember(vm.recentBriefs) {
         vm.recentBriefs.map { it.kind.lowercase() }.filter { it.isNotBlank() }.distinct().sorted()
     }
-    val filteredRecent = remember(vm.recentBriefs, query, sort, kind) {
+    val filteredRecent = remember(vm.recentBriefs, query, sort, kind, modeFilter) {
         val q = query.trim().lowercase()
         vm.recentBriefs
+            .filter { modeFilter.isBlank() || it.mode.equals(modeFilter, ignoreCase = true) }
             .filter { kind.isBlank() || it.kind.equals(kind, ignoreCase = true) }
             .filter {
                 q.isBlank() || it.title.lowercase().contains(q) ||
@@ -359,7 +362,26 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            SectionLabel("mode")
+            SectionLabel("show")
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // what the gallery lists — a corner mark on each card says the
+                // same thing, this narrows the wall down to one of them
+                Chip("all", active = modeFilter.isBlank(), count = null) {
+                    modeFilter = ""
+                }
+                Chip("briefs", active = modeFilter == "brief", count = null) {
+                    modeFilter = "brief"
+                }
+                Chip("sparks", active = modeFilter == "sparks", count = null) {
+                    modeFilter = "sparks"
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            SectionLabel("next run")
             Spacer(Modifier.height(6.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -829,38 +851,37 @@ private fun InspireGallery(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                                // what this card is, colour-coded like a follow-up's
-                                // kind chip on the web: brief carries the accent,
-                                // sparks carries the teal
-                                val labelColor =
-                                    if (b.mode == "sparks") Color(0xFF7CD4C8) else t.accentStrong
-                                Text(
-                                    if (b.mode == "sparks") "sparks" else "brief",
-                                    color = labelColor,
-                                    fontSize = 9.sp,
-                                    fontFamily = AppFont,
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .background(labelColor.copy(alpha = 0.20f))
-                                        .background(Color(0xF2120A0D))
-                                        .padding(horizontal = 5.dp, vertical = 2.dp),
-                                )
+                                // no word: a filled corner says which it is.
+                                // brief = accent rose, sparks = teal.
+                                Canvas(
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(16.dp),
+                                ) {
+                                    val c = if (b.mode == "sparks") Color(0xFF7CD4C8) else t.accentStrong
+                                    drawPath(
+                                        androidx.compose.ui.graphics.Path().apply {
+                                            moveTo(size.width, 0f)
+                                            lineTo(0f, 0f)
+                                            lineTo(size.width, size.height)
+                                            close()
+                                        },
+                                        c,
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(6.dp))
                         }
                         if (cover.isEmpty()) {
-                            val labelColor =
-                                if (b.mode == "sparks") Color(0xFF7CD4C8) else t.accentStrong
-                            Text(
-                                if (b.mode == "sparks") "sparks" else "brief",
-                                color = labelColor,
-                                fontSize = 9.sp,
-                                fontFamily = AppFont,
-                                modifier = Modifier
-                                    .background(labelColor.copy(alpha = 0.14f))
-                                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .background(
+                                        if (b.mode == "sparks") Color(0xFF7CD4C8) else t.accentStrong,
+                                    ),
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(6.dp))
                         }
                         Text(
                             b.title.ifEmpty { b.about.ifEmpty { "untitled brief" } },
