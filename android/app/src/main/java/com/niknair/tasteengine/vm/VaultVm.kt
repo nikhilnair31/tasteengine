@@ -640,6 +640,9 @@ class VaultVm(app: Application) : AndroidViewModel(app) {
                     inspireMode = "brief"
                     sparks = emptyList()
                     brief = b
+                    // renders already attached to the job belong on screen too:
+                    // opening a brief that had samples showed an empty section
+                    renderImages = b.renders
                 }
             } catch (e: Exception) {
                 if (gen == briefGen) briefError = e.message ?: "could not open that brief"

@@ -1,6 +1,7 @@
 package com.niknair.tasteengine.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
@@ -141,12 +142,47 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         }
     }
 
+    // one share action, used by the brief body and by the bottom action bar
+    val shareBrief: () -> Unit = {
+        scope.launch {
+            val jobId = vm.briefJobId.orEmpty()
+            val html = vm.briefHtml()
+            if (html.isBlank()) {
+                Toast.makeText(context, "no export from the server", Toast.LENGTH_SHORT).show()
+            } else {
+                shareHtml(context, jobId, brief?.title ?: "build brief", html)
+            }
+        }
+    }
+    val resultOpen = brief != null || vm.sparks.isNotEmpty()
     Column(
         Modifier
             .fillMaxSize()
             .background(t.field)
             .statusBarsPadding(),
     ) {
+        // A brief or a sparks run is a page of its own, like a post's detail:
+        // a back control at the top and the actions at the bottom, instead of
+        // leaving the reader to guess that system back is the way out.
+        if (resultOpen) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .background(t.surface)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SelectionIcon(desc = "back to the inspire grid", onClick = { vm.clearBrief() }) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = t.text,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
         // no tab label up top: the other tabs do not carry one either, and the
         // prompt bar belongs at the bottom with every other control
         BriefBody(
@@ -172,17 +208,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     }
                 }
             },
-            onExportBrief = {
-                scope.launch {
-                    val jobId = vm.briefJobId.orEmpty()
-                    val html = vm.briefHtml()
-                    if (html.isBlank()) {
-                        Toast.makeText(context, "no export from the server", Toast.LENGTH_SHORT).show()
-                    } else {
-                        shareHtml(context, jobId, brief?.title ?: "build brief", html)
-                    }
-                }
-            },
+            onExportBrief = { shareBrief() },
             modifier = Modifier.weight(1f),
         )
 
@@ -192,7 +218,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
         // and stacking it here leaves a crimson gap between the two bars.
         // A brief or a sparks run owns the whole screen: no search field, no
         // hamburger. Those belong to the grid.
-        if (brief != null || vm.sparks.isNotEmpty()) {
+        if (brief != null || vm.sparks.isNotEmpty() || vm.briefLoading) {
             // nothing
         } else if (picked.isNotEmpty()) {
             Row(
@@ -221,6 +247,20 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 }
                 Spacer(Modifier.width(6.dp))
                 FlatButton("x", ghost = true, onClick = { picked = emptySet() })
+            }
+        } else if (resultOpen) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(BottomBarHeight)
+                    .background(t.surface)
+                    .padding(start = 10.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.weight(1f))
+                SelectionIcon(desc = "share this brief", onClick = { shareBrief() }) {
+                    Icon(Icons.Default.Share, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
+                }
             }
         } else Row(
             Modifier
@@ -535,16 +575,7 @@ private fun BriefBody(
             // One action, icon only: the share sheet carries the file (and the
             // copy target with it). Two text buttons for one intent read as
             // clutter at the end of every brief.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 18.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                SelectionIcon(desc = "share this brief", onClick = onExportBrief) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
-                }
-            }
+
         }
     }
 }
@@ -903,29 +934,37 @@ private fun BriefCard(content: @Composable () -> Unit) {
 @Composable
 private fun PaletteRow(brief: Brief) {
     val t = LocalTaste.current
-    FlowRow(
+    // One row that scrolls sideways. The hex lives INSIDE its swatch (on the
+    // colour, in contrasting ink) so the card stays narrow and six colours do
+    // not wrap into two ragged rows.
+    LazyRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(end = 12.dp),
     ) {
-        brief.palette.forEach { sw ->
-            val c = hexColor(sw.hex)
-            Column(Modifier.width(78.dp)) {
+        items(brief.palette.size) { i ->
+            val sw = brief.palette[i]
+            val c = hexColor(sw.hex) ?: t.surface2
+            val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+            val ink = if (lum > 0.55f) Color(0xFF120E0F) else Color(0xFFFDF6F6)
+            Column(Modifier.width(64.dp)) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
-                        .background(c ?: t.surface2)
-                        .border(1.dp, t.line, RoundedCornerShape(0.dp)),
-                )
+                        .height(58.dp)
+                        .background(c)
+                        .border(1.dp, t.line, RoundedCornerShape(0.dp))
+                        .padding(5.dp),
+                    contentAlignment = Alignment.BottomStart,
+                ) {
+                    Text(
+                        sw.hex.lowercase(),
+                        color = ink,
+                        fontSize = 9.sp,
+                        fontFamily = AppFont,
+                        maxLines = 1,
+                    )
+                }
                 Spacer(Modifier.height(3.dp))
-                Text(
-                    sw.hex.lowercase(),
-                    color = t.text,
-                    fontSize = 10.sp,
-                    fontFamily = AppFont,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
                 Text(
                     sw.role.ifEmpty { sw.name },
                     color = t.muted,
@@ -1069,8 +1108,13 @@ private fun BriefRenders(vm: VaultVm) {
         // One control row: quality cycles low -> medium -> high, the count is a
         // plus/minus stepper (1..5), and the render button is an icon.
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // quality: one chip, three letters, same chrome as every other chip
             Chip(
-                label = vm.renderQuality,
+                label = when (vm.renderQuality) {
+                    "low" -> "L"
+                    "high" -> "H"
+                    else -> "M"
+                },
                 active = vm.renderQuality != "medium",
                 count = null,
             ) {
@@ -1080,28 +1124,44 @@ private fun BriefRenders(vm: VaultVm) {
                     else -> "low"
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SelectionIcon(desc = "fewer renders", onClick = {
-                    if (vm.renderCount > 1) vm.renderCount -= 1
-                }) {
-                    Text("−", color = t.text, fontSize = 18.sp, fontFamily = AppFont)
-                }
+            Spacer(Modifier.width(6.dp))
+            // count: a stepper drawn as ONE chip with hairline dividers, so it
+            // reads as the same family as the quality chip beside it
+            Row(
+                Modifier
+                    .height(30.dp)
+                    .background(t.surface)
+                    .border(1.dp, t.lineStrong, RoundedCornerShape(0.dp)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "−",
+                    color = if (vm.renderCount > 1) t.accentStrong else t.muted,
+                    fontSize = 16.sp,
+                    fontFamily = AppFont,
+                    modifier = Modifier
+                        .clickable { if (vm.renderCount > 1) vm.renderCount -= 1 }
+                        .padding(horizontal = 10.dp),
+                )
                 Text(
                     vm.renderCount.toString(),
                     color = t.text,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontFamily = AppFont,
-                    modifier = Modifier.width(30.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                SelectionIcon(desc = "more renders", onClick = {
-                    if (vm.renderCount < 5) vm.renderCount += 1
-                }) {
-                    Text("+", color = t.text, fontSize = 18.sp, fontFamily = AppFont)
-                }
+                Text(
+                    "+",
+                    color = if (vm.renderCount < 5) t.accentStrong else t.muted,
+                    fontSize = 16.sp,
+                    fontFamily = AppFont,
+                    modifier = Modifier
+                        .clickable { if (vm.renderCount < 5) vm.renderCount += 1 }
+                        .padding(horizontal = 10.dp),
+                )
             }
             Spacer(Modifier.weight(1f))
+            // render: the same bolt used for "make something", in the same
+            // 28dp icon button the rest of the app uses
             SelectionIcon(
                 desc = if (vm.renderBusy) "rendering" else "render ${vm.renderCount} samples",
                 onClick = { if (!vm.renderBusy) vm.renderPreview() },
@@ -1109,7 +1169,7 @@ private fun BriefRenders(vm: VaultVm) {
                 if (vm.renderBusy) {
                     PulseText("…", t.accentStrong)
                 } else {
-                    RenderGlyph(t.accentStrong, Modifier.size(18.dp))
+                    BoltGlyph(t.accentStrong, Modifier.size(18.dp), desc = null)
                 }
             }
         }
