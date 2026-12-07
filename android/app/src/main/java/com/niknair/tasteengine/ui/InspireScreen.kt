@@ -158,7 +158,9 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(t.field)
+            // A brief or a sparks run is a page of its own: obsidian like a post
+            // card, not the crimson field. The chrome bars sit one step lighter.
+            .background(if (resultOpen) t.surface else t.field)
             .statusBarsPadding(),
     ) {
         // A brief or a sparks run is a page of its own, like a post's detail:
@@ -169,7 +171,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(46.dp)
-                    .background(t.surface)
+                    .background(t.surface2)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -253,7 +255,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(BottomBarHeight)
-                    .background(t.surface)
+                    .background(t.surface2)
                     .padding(start = 10.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
