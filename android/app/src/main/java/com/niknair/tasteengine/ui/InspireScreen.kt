@@ -161,13 +161,13 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             .fillMaxSize()
             // A brief or a sparks run is a page of its own: the same canvas a
             // post's detail paints on, not the crimson grid field.
-            .background(if (resultOpen) t.canvas else t.field)
+            .background(if (resultOpen || vm.briefLoading) t.canvas else t.field)
             .statusBarsPadding(),
     ) {
         // A brief or a sparks run is a page of its own, like a post's detail:
         // a back control at the top and the actions at the bottom, instead of
         // leaving the reader to guess that system back is the way out.
-        if (resultOpen) {
+        if (resultOpen || vm.briefLoading) {
             // the post detail's own bar: a plain 48dp IconButton on the canvas
             Row(
                 Modifier
@@ -440,17 +440,6 @@ private fun BriefBody(
                 Section("palette", "palette", brief.palette.size.toString()) { PaletteRow(brief) }
             }
             Section("font", "font") { BriefFontPicks(brief) }
-            if (brief.scaleNote.isNotEmpty()) {
-                Section("scale", "scale") {
-                    Text(
-                        brief.scaleNote,
-                        color = t.muted,
-                        fontSize = 12.sp,
-                        fontFamily = AppFont,
-                        lineHeight = 17.sp,
-                    )
-                }
-            }
             Section("renders", "renders") { BriefRenders(vm) }
             if (brief.make.isNotEmpty()) {
                 Section("make", "make", brief.make.size.toString()) {
@@ -642,27 +631,32 @@ private fun BriefHead(brief: Brief, about: String) {
 /** A frame with a spark: "make pictures from this". */
 @Composable
 private fun RenderGlyph(tint: Color, modifier: Modifier = Modifier) {
+    // a photo: frame, sun, ridge. Nothing here that could be read as a bolt.
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = size.minDimension * 0.09f)
+        val strokePx = size.minDimension * 0.09f
         drawRoundRect(
             color = tint,
-            topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
-            size = androidx.compose.ui.geometry.Size(w, h),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(0f),
-            style = stroke,
+            topLeft = androidx.compose.ui.geometry.Offset(strokePx / 2f, strokePx / 2f),
+            size = androidx.compose.ui.geometry.Size(w - strokePx, h - strokePx),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension * 0.10f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokePx),
+        )
+        drawCircle(
+            color = tint,
+            radius = size.minDimension * 0.075f,
+            center = androidx.compose.ui.geometry.Offset(w * 0.32f, h * 0.32f),
         )
         val p = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.58f, h * 0.24f)
-            lineTo(w * 0.44f, h * 0.54f)
-            lineTo(w * 0.56f, h * 0.54f)
-            lineTo(w * 0.46f, h * 0.78f)
-            lineTo(w * 0.68f, h * 0.46f)
-            lineTo(w * 0.55f, h * 0.46f)
+            moveTo(w * 0.14f, h * 0.80f)
+            lineTo(w * 0.42f, h * 0.50f)
+            lineTo(w * 0.58f, h * 0.68f)
+            lineTo(w * 0.70f, h * 0.56f)
+            lineTo(w * 0.88f, h * 0.80f)
             close()
         }
-        drawPath(p, color = tint)
+        drawPath(p, tint)
     }
 }
 
@@ -919,7 +913,7 @@ private fun Section(
 @Composable
 private fun BriefCard(
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val t = LocalTaste.current
     Column(
@@ -1080,14 +1074,20 @@ private fun BriefFontPicks(brief: Brief) {
         ) {
             items(picks.size) { i ->
                 val p = picks[i]
-                BriefCard(modifier = Modifier.width(210.dp)) {
+                BriefCard(modifier = Modifier.width(210.dp).height(118.dp)) {
+                    // every card is the same box: name on one line at a fixed
+                    // size, meta on one line, specimen clamped to two lines —
+                    // a face with tall metrics cannot stretch its card
                     Text(
                         p.name,
                         color = t.accentStrong,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontFamily = p.face ?: AppFont,
                         fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (p.category.isNotEmpty()) Mark(p.category.lowercase(), color = t.muted)
                         if (p.license.isNotEmpty()) {
@@ -1095,13 +1095,15 @@ private fun BriefFontPicks(brief: Brief) {
                             Mark(p.license.lowercase(), color = t.muted)
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.weight(1f))
                     Text(
                         "the quick brown fox jumps over the lazy dog",
                         color = t.text,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontFamily = p.face ?: AppFont,
-                        lineHeight = 18.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -1171,14 +1173,15 @@ private fun BriefRenders(vm: VaultVm) {
             Spacer(Modifier.weight(1f))
             // render: the same bolt used for "make something", in the same
             // 28dp icon button the rest of the app uses
-            // a labelled chip, in the same family as L/M/H and the stepper —
-            // any square-with-a-glyph here read as another zap
-            Chip(
-                label = if (vm.renderBusy) "…" else "render",
-                active = false,
-                count = null,
+            SelectionIcon(
+                desc = if (vm.renderBusy) "rendering" else "render ${vm.renderCount} samples",
+                onClick = { if (!vm.renderBusy) vm.renderPreview() },
             ) {
-                if (!vm.renderBusy) vm.renderPreview()
+                if (vm.renderBusy) {
+                    PulseText("…", t.accentStrong)
+                } else {
+                    RenderGlyph(t.accentStrong, Modifier.size(18.dp))
+                }
             }
         }
         if (vm.renderError.isNotEmpty()) {
