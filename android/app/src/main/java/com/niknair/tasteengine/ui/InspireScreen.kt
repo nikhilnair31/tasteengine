@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import android.content.ClipData
@@ -26,8 +27,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -155,6 +158,7 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
             }
         }
     }
+    var showDelete by remember { mutableStateOf(false) }
     val resultOpen = brief != null || vm.sparks.isNotEmpty()
     Column(
         Modifier
@@ -250,18 +254,64 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 FlatButton("x", ghost = true, onClick = { picked = emptySet() })
             }
         } else if (resultOpen) {
+            // the same row a post's detail carries: equal thirds, one action each
             Row(
                 Modifier
                     .fillMaxWidth()
                     .height(BottomBarHeight)
                     .background(t.surface)
-                    .padding(start = 10.dp, end = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .navigationBarsPadding(),
             ) {
-                Spacer(Modifier.weight(1f))
-                SelectionIcon(desc = "share this brief", onClick = { shareBrief() }) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
+                ResultAction(onClick = {
+                    scope.launch {
+                        val md = vm.briefMarkdown()
+                        if (md.isBlank()) {
+                            Toast.makeText(context, "no markdown from the server", Toast.LENGTH_SHORT).show()
+                        } else {
+                            shareMarkdown(context, brief?.title ?: "build brief", md)
+                        }
+                    }
+                }) {
+                    Text("md", color = t.text, fontSize = 13.sp, fontFamily = AppFont)
                 }
+                ResultAction(onClick = { shareBrief() }) {
+                    Text("html", color = t.text, fontSize = 13.sp, fontFamily = AppFont)
+                }
+                ResultAction(onClick = { showDelete = true }) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "delete",
+                        tint = t.danger,
+                        modifier = Modifier.size(23.dp),
+                    )
+                }
+            }
+            if (showDelete) {
+                AlertDialog(
+                    onDismissRequest = { showDelete = false },
+                    title = { Text("delete this brief?", color = t.text, fontFamily = AppFont) },
+                    text = {
+                        Text(
+                            "The brief and any renders that came with it go with it.",
+                            color = t.muted,
+                            fontSize = 13.sp,
+                            fontFamily = AppFont,
+                        )
+                    },
+                    confirmButton = {
+                        FlatButton(text = "delete", onClick = {
+                            showDelete = false
+                            val id = vm.briefJobId
+                            if (id != null) {
+                                vm.deleteRecentBriefs(listOf(id)) { vm.clearBrief() }
+                            }
+                        })
+                    },
+                    dismissButton = {
+                        FlatButton(text = "cancel", ghost = true, onClick = { showDelete = false })
+                    },
+                    containerColor = t.surface,
+                )
             }
         } else Row(
             Modifier
@@ -350,6 +400,35 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
 private fun promptOnly(brief: Brief?): String = brief?.buildPrompt ?: ""
 
 /** Write the server's HTML export to cache and hand it to the system share sheet. */
+@Composable
+private fun RowScope.ResultAction(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clickable { onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        content()
+    }
+}
+
+private fun shareMarkdown(context: Context, title: String, md: String) {
+    try {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, md)
+        }
+        context.startActivity(Intent.createChooser(send, "share brief markdown"))
+    } catch (_: Exception) {
+    }
+}
+
 private fun shareHtml(context: Context, jobId: String, title: String, html: String) {
     try {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
