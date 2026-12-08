@@ -2538,6 +2538,7 @@ const ICONS = {
   instagram: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
   check: '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
   minus: '<svg viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12"/></svg>',
   "grid-dense": '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg>',
   "grid-regular": '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 11V3h8v8zm0 10v-8h8v8zm10-10V3h8v8zm0 10v-8h8v8z"/></svg>',
@@ -4240,7 +4241,11 @@ if ($("bulk-clear")) $("bulk-clear").innerHTML = ic("x");
 if ($("bulk-export")) $("bulk-export").innerHTML = ic("download");
 if ($("bulk-brief-delete")) $("bulk-brief-delete").innerHTML = ic("trash");
 if ($("bulk-done")) $("bulk-done").innerHTML = ic("check");
-if ($("bulk-dismiss")) $("bulk-dismiss").innerHTML = ic("minus");
+if ($("bulk-dismiss")) {
+  $("bulk-dismiss").innerHTML = ic("minus");
+  // same weight as the posts bulk delete: dismiss is the destructive verb here
+  $("bulk-dismiss").classList.add("danger");
+}
 
 function flashHoverButton(button, ok, message) {
   if (!button) return;
@@ -5239,7 +5244,7 @@ function vaultRefStrip(cands) {
     const title = String(c.title || c.text || "").trim().replace(/\s+/g, " ");
     const thumb = c.cover && c.cover.thumb ? String(c.cover.thumb) : "";
     const img = thumb ? `<img src="${escHtmlAttr(mediaUrl(thumb))}" alt="" loading="lazy">` : "";
-    return `<button type="button" class="spark-ref" data-id="${escAttr(String(c.id))}" title="${escAttr(title.slice(0, 90) || "open saved post")}">${img}<span class="vault-ref-t">${esc(title.slice(0, 40) || "saved")}</span></button>`;
+    return `<button type="button" class="spark-ref" data-id="${escAttr(String(c.id))}" title="${escAttr(title.slice(0, 90) || "open saved post")}">${img}</button>`;
   }).join("");
   return cards ? `<div class="spark-refs">${cards}</div>` : "";
 }
@@ -5723,8 +5728,8 @@ function renderBrief(result, jobId, job) {
   const stealItems = steal.map((s) => {
     const line = stealLine(s).trim();
     if (!line) return "";
-    const cards = s && typeof s === "object" && s.ref ? vaultRefStrip(rowRefCards([s.ref], refs)) : "";
-    return `<li>${esc(line)}${cards}</li>`;
+    const ref = s && typeof s === "object" && s.ref ? inspRefChips([s.ref], refs) : "";
+    return `<li>${esc(line)}${ref ? ` <span class="brief-steal-ref">${ref}</span>` : ""}</li>`;
   }).join("");
   // Nothing readable in the list: drop the section instead of drawing a header
   // over an empty box.
@@ -5755,7 +5760,7 @@ function renderBrief(result, jobId, job) {
             <span class="render-count-n" id="brief-render-count">2</span>
             <button type="button" class="chip render-step" id="brief-render-plus" aria-label="more renders">+</button>
           </div>
-          <button type="button" class="btn-primary" id="brief-render-btn" title="render samples" aria-label="render samples">${ic("zap")}</button>
+          <button type="button" class="btn-primary" id="brief-render-btn" title="render samples" aria-label="render samples">${ic("image")}</button>
         </div>
         <p class="import-status" id="brief-render-status"></p>
         <div class="inspire-preview-shots" id="brief-render-shots"></div>

@@ -740,7 +740,7 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   transition: border-color var(--motion);
   display: flex; flex-direction: column;
 }
-.card:hover { border-color: transparent; }
+.card, .card:hover { border: 0; }
 .card-hover-actions {
   position: absolute; top: 6px; right: 6px; z-index: 2;
   display: flex; gap: 4px;
@@ -1629,7 +1629,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
   background: var(--surface); border: 1px solid transparent;
   padding: 12px 14px;
 }
-.tr-card:hover { border-color: transparent; }
+.tr-card, .tr-card:hover { border: 0; border-color: transparent; }
 .tr-cover { flex: none; width: 56px; height: 56px; border-radius: var(--radius); background: var(--surface2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .tr-cover-img { width: 100%; height: 100%; object-fit: cover; }
 .tr-cover-missing { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; }
@@ -1719,7 +1719,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
    let them shrink and wrap instead of running past the card. */
 .fu-actions .ghost { flex: 0 1 auto; min-width: 0; padding: 0 8px; }
 .fu-actions .ghost span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fu-card:hover { border-color: transparent; }
+.fu-card, .fu-card:hover, .fu-card[data-open]:hover { border: 0; border-color: transparent; }
 .fu-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .fu-chip {
   display: inline-flex; align-items: center; gap: 6px;
@@ -2292,13 +2292,15 @@ a.fu-title:hover { color: var(--accent-strong); }
 .brief-renders { margin: 14px 0 6px; }
 .brief-renders .row-toggle { width: 100%; }
 .brief-render-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 4px 0 12px; }
-/* one row, one height: quality chip, count stepper, render verb */
+/* one row of identical squares: quality, minus, plus, render */
 .brief-render-actions > .chip,
-.brief-render-actions > .render-count,
-.brief-render-actions > .btn-primary { height: 34px; min-height: 34px; box-sizing: border-box; }
-.brief-render-actions > .chip { display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; }
-.brief-render-actions > .render-count .chip { display: inline-flex; align-items: center; justify-content: center; padding: 0 9px; }
-.brief-render-actions > .btn-primary { display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; width: 46px; }
+.brief-render-actions > .render-count .chip,
+.brief-render-actions > .btn-primary {
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px;
+  box-sizing: border-box; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.brief-render-actions > .render-count { height: 36px; }
 .brief-render-actions > .btn-primary .ic svg { width: 16px; height: 16px; }
 .brief-render-actions > .btn-primary.is-busy { opacity: .55; cursor: progress; }
 .render-count { display: inline-flex; align-items: center; gap: 2px; }
@@ -3171,9 +3173,9 @@ body.rail-hover #detail {
 .inspire-gallery { padding: 6px 24px 48px; }
 .inspire-results { padding: 0 24px; }
 .inspire-gallery-grid { gap: 8px; }
-.inspire-gallery-card { border-radius: 0; background: transparent; border: 1px solid rgba(255, 255, 255, .16); }
-.inspire-gallery-card:hover { border-color: rgba(255, 255, 255, .38); }
-.inspire-gallery-card img { border-bottom: 1px solid rgba(255, 255, 255, .12); }
+.inspire-gallery-card { border-radius: 0; background: transparent; border: 0; }
+.inspire-gallery-card:hover { border-color: transparent; }
+.inspire-gallery-card img { border-bottom: 0; }
 .brief-chip { border-radius: 0; }
 .brief-chip.quality.mild { color: #ffd9e3; border-color: var(--accent-strong); background: rgba(228, 98, 139, .28); }
 .brief-chip.quality.obvious, .brief-chip.quality.template { color: #fff; border-color: #ff5470; background: rgba(255, 84, 112, .32); }
@@ -3500,6 +3502,18 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   }
 }
 
+/* ---------- no outlines on any card, ever ---------- */
+.card, .card:hover,
+.fu-card, .fu-card:hover,
+.tr-card, .tr-card:hover,
+.cleanup-card, .cleanup-dupe, .cleanup-card:hover, .cleanup-dupe:hover,
+.inspire-gallery-card, .inspire-gallery-card:hover,
+.sim-card, .sim-card:hover { border: 0 !important; }
+/* selection and leader marks keep their meaning without a border */
+.card.selected { border: 0 !important; box-shadow: inset 0 0 0 2px var(--accent); }
+.cleanup-card.is-leader { border: 0 !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.cleanup-card.is-delete { opacity: .55; }
+
 /* ---------- hover verbs on every card face (Dec 7) ---------- */
 .fu-card .card-hover-actions, .tr-card .card-hover-actions { top: 8px; right: 8px; }
 .fu-card .card-hover-btn, .tr-card .card-hover-btn { width: 26px; height: 26px; }
@@ -3517,13 +3531,11 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
 }
 .spark-refs::-webkit-scrollbar, .steal-refs::-webkit-scrollbar { display: none; }
 .spark-ref, .steal-ref {
-  flex: 0 0 104px; display: block; text-align: left; padding: 0;
+  flex: 0 0 104px; height: 72px; display: block; text-align: left; padding: 0;
   background: var(--surface2); border: 0; cursor: pointer; color: var(--text);
+  overflow: hidden;
 }
 .spark-ref img, .steal-ref img { width: 104px; height: 72px; object-fit: cover; display: block; }
-.spark-ref .vault-ref-t, .steal-ref .vault-ref-t {
-  display: block; font-size: .64rem; line-height: 1.25; color: var(--muted);
-  padding: 4px 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
+.spark-ref .vault-ref-t, .steal-ref .vault-ref-t { display: none; }
 .brief-steal li { margin-bottom: 6px; }
 .brief-steal .steal-refs { margin-top: 6px; }
