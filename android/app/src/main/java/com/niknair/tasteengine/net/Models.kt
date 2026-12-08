@@ -406,6 +406,8 @@ data class Brief(
     val parts: List<BriefPart> = emptyList(),
     val make: List<BriefStep> = emptyList(),
     val steal: List<String> = emptyList(),
+    /** ref token per steal line, same index; blank when the line cites nothing. */
+    val stealRefs: List<String> = emptyList(),
     val buildPrompt: String = "",
     val refs: List<BriefRef> = emptyList(),
     val lensName: String = "",
@@ -513,6 +515,17 @@ object BriefParse {
         return out
     }
 
+    /** The ref token each steal line came from, index-aligned with stealLines(). */
+    private fun stealRefTokens(a: JSONArray?): List<String> {
+        if (a == null) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until a.length()) {
+            val obj = a.optJSONObject(i)
+            out.add(obj?.optString("ref")?.trim().orEmpty())
+        }
+        return out
+    }
+
     /** job = the inspire_status payload: { state, result: { brief, refs, brainstorm } } */
     fun fromJob(job: JSONObject?): Brief? {
         if (job == null) return null
@@ -613,6 +626,7 @@ object BriefParse {
             parts = parts,
             make = make,
             steal = stealLines(b.optJSONArray("steal")),
+            stealRefs = stealRefTokens(b.optJSONArray("steal")),
             buildPrompt = b.optString("build_prompt"),
             refs = refs,
             lensName = result.optJSONObject("brainstorm")?.optString("name") ?: "",
