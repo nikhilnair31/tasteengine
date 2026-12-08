@@ -797,7 +797,7 @@ function fuCardHtml(f) {
     <div class="fu-actions">
       ${wikiBtn}
       ${isRecipe ? "" : `<button type="button" class="ghost fu-done" title="mark done" aria-label="mark done"><svg viewBox="0 0 24 24" class="fu-btn-ic"><path d="M20 6L9 17l-5-5"/></svg></button>`}
-      <button type="button" class="ghost fu-x" title="dismiss" aria-label="dismiss"><svg viewBox="0 0 24 24" class="fu-btn-ic"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <button type="button" class="ghost fu-x" title="dismiss" aria-label="dismiss"><svg viewBox="0 0 24 24" class="fu-btn-ic"><line x1="4" y1="12" x2="20" y2="12"/></svg></button>
     </div>
   </article>`;
 }
@@ -4238,7 +4238,7 @@ if ($("bulk-clear")) $("bulk-clear").innerHTML = ic("x");
 if ($("bulk-export")) $("bulk-export").innerHTML = ic("download");
 if ($("bulk-brief-delete")) $("bulk-brief-delete").innerHTML = ic("trash");
 if ($("bulk-done")) $("bulk-done").innerHTML = ic("check");
-if ($("bulk-dismiss")) $("bulk-dismiss").innerHTML = ic("x");
+if ($("bulk-dismiss")) $("bulk-dismiss").innerHTML = '<svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><line x1="4" y1="12" x2="20" y2="12"/></svg>';
 
 function flashHoverButton(button, ok, message) {
   if (!button) return;
@@ -5112,6 +5112,11 @@ $("btn-inspire-nav").addEventListener("click", inspireTab);
 window.addEventListener("popstate", () => {
   const main = $("main");
   if (!main || !main.classList.contains("inspire-open")) return;
+  // A post opened from a ref wall owns this back press: closing it must land
+  // back on the sparks/brief that spawned it, not wipe it for the gallery.
+  const det = $("detail");
+  if (det && !det.classList.contains("hidden")) return;
+  if (backIntent) { backIntent = 0; return; }
   const results = $("inspire-results");
   if (results && !results.classList.contains("hidden")) {
     results.classList.add("hidden");
@@ -5207,6 +5212,20 @@ function resolveInspRef(token, candidates) {
   const idx = m ? Number(m[1]) : -1;
   if (idx >= 0 && idx < candidates.length) return candidates[idx].id;
   return candidates.some((c) => c.id === t) ? t : "";
+}
+
+/* A spark row says "build a drink with R0, R10". R-tokens are internal ref
+   keys; swap them for the saved card's own title so the line reads in English. */
+function refTokensToTitles(text, candidates) {
+  const src = String(text == null ? "" : text);
+  if (!src) return "";
+  const list = Array.isArray(candidates) ? candidates : [];
+  return src.replace(/\bR(\d{1,2})\b/g, (m, n) => {
+    const item = list[Number(n)];
+    if (!item) return m;
+    const t = String(item.title || item.text || "").trim().replace(/\s+/g, " ");
+    return t ? t.slice(0, 40) : m;
+  });
 }
 
 function inspRefChips(refs, candidates) {
@@ -5334,6 +5353,30 @@ function setInspireGalleryVisible(show) {
 }
 
 let gallerySig = "";
+
+/* Hover verbs on a brief card: pull the picture down, or drop the brief. */
+function downloadMediaName(name) {
+  if (!name) return;
+  const a = document.createElement("a");
+  a.href = mediaUrl(name);
+  a.download = String(name).split("/").pop() || "taste-engine";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function deleteBriefFromCard(jobId) {
+  if (!jobId) return;
+  if (!window.confirm("delete this brief?")) return;
+  try {
+    await api("/api/inspire/delete", { method: "POST", body: { job_ids: [jobId] } });
+    const el = document.querySelector(`#inspire-gallery .inspire-gallery-card[data-job="${jobId}"]`);
+    if (el) el.remove();
+    if (Date.now() - galleryLoaded > 800) loadInspireGallery(true);
+  } catch (err) {
+    if (err.message !== "auth required") console.warn("brief delete failed:", err.message);
+  }
+}
 function renderInspireGallery(jobs) {
   const host = $("inspire-gallery");
   if (!host) return;
@@ -5372,18 +5415,25 @@ function renderInspireGallery(jobs) {
           : "";
         const rawTitle = String(j.title || "").trim();
         const title = (/^untitled( brief)?$/i.test(rawTitle) ? "" : rawTitle) || String(j.about || "").trim();
+        const thumbName = String(j.thumb || "");
         return `<button type="button" class="inspire-gallery-card${thumb ? "" : " text-only"}" data-job="${escAttr(j.job_id)}">
           ${thumb}
+          <span class="card-hover-actions inspire-hover">
+            ${thumbName ? `<span class="card-hover-btn inspire-dl" role="button" tabindex="0" title="download the picture" data-thumb="${escAttr(thumbName)}">${ic("download")}</span>` : ""}
+            <span class="card-hover-btn card-hover-delete inspire-del" role="button" tabindex="0" title="delete this brief">${ic("trash")}</span>
+          </span>
           <span class="gc-body">
-            ${title ? `<span class="gc-title">${esc(title)}</span>` : `<span class="gc-title">untitled brief</span>`}
-            <span class="gc-meta">${esc((j.about || j.kind || "").toLowerCase())}</span>
-            <span class="gc-foot">${score != null ? `<span class="brief-chip quality ${escAttr(band)}">${score} · ${esc(band)}</span>` : "<span></span>"}<span class="gc-when"><span class="gc-date">${esc(whenDate)}</span><span class="gc-time">${esc(whenTime)}</span></span></span>
+            <span class="gc-title">${title ? esc(title) : "untitled brief"}</span>
           </span>
         </button>`;
       }).join("")}
     </div>`;
   host.querySelectorAll(".inspire-gallery-card").forEach((card) => {
     card.addEventListener("click", (e) => {
+      const dl = e.target.closest && e.target.closest(".inspire-dl");
+      if (dl) { e.preventDefault(); e.stopPropagation(); downloadMediaName(dl.dataset.thumb); return; }
+      const del = e.target.closest && e.target.closest(".inspire-del");
+      if (del) { e.preventDefault(); e.stopPropagation(); deleteBriefFromCard(card.dataset.job); return; }
       // same modifier as posts and follow-ups: ctrl/cmd toggles, shift ranges
       if (selModifierClick(e, card)) return;
       openInspireJob(card.dataset.job);
@@ -5659,15 +5709,21 @@ function renderBrief(result, jobId, job) {
       <button class="row-toggle${rendersOpen ? " open" : ""}" type="button" id="brief-renders-toggle" data-brief-row="renders" aria-expanded="${rendersOpen ? "true" : "false"}"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
       <div class="row-body${rendersOpen ? "" : " hidden"}" id="brief-renders-body">
         <div class="brief-render-actions">
-          <button type="button" class="btn-primary" id="brief-render-btn">render 2 samples</button>
-          <p class="import-status" id="brief-render-status"></p>
+          <button type="button" class="chip render-quality" id="brief-render-quality" title="render quality">medium</button>
+          <div class="render-count">
+            <button type="button" class="chip render-step" id="brief-render-minus" aria-label="fewer renders">−</button>
+            <span class="render-count-n" id="brief-render-count">2</span>
+            <button type="button" class="chip render-step" id="brief-render-plus" aria-label="more renders">+</button>
+          </div>
+          <button type="button" class="btn-primary" id="brief-render-btn">render</button>
         </div>
+        <p class="import-status" id="brief-render-status"></p>
         <div class="inspire-preview-shots" id="brief-render-shots"></div>
       </div>
     </section>`;
 
   const refsHtml = refs.length
-    ? '<div class="inspire-refs">' + refs.map((c, i) => '<div class="brief-ref"><span class="brief-ref-id">' + esc(c.ref || ("r" + i)) + "</span>" + similarCardHtml(c, i) + "</div>").join("") + '</div><p class="inspire-refs-note">click any card to open it.</p>'
+    ? '<div class="inspire-refs">' + refs.map((c, i) => '<div class="brief-ref">' + similarCardHtml(c, i) + "</div>").join("") + '</div><p class="inspire-refs-note">click any card to open it.</p>'
     : "";
 
   const brainstorm = result.brainstorm && result.brainstorm.name
@@ -5806,15 +5862,15 @@ function renderSparks(result, jobId) {
   const chip = `<span class="brief-chip">sparks · ${rows.length}</span>`;
   const listHtml = rows.length
     ? `<ol class="brief-steps spark-list">${rows.map((s) => {
-        const title = String(s.title || "").trim();
-        const line = String(s.one_liner || "").trim();
-        const why = String(s.why_now || "").trim();
+        const title = refTokensToTitles(String(s.title || "").trim(), refs);
+        const line = refTokensToTitles(String(s.one_liner || "").trim(), refs);
+        const why = refTokensToTitles(String(s.why_now || "").trim(), refs);
         const chips = Array.isArray(s.refs) && s.refs.length ? `<div class="inspire-facet-refs">${inspRefChips(s.refs, refs)}</div>` : "";
         return `<li><strong>${esc(title)}</strong>${line ? ` ${esc(line)}` : ""}${why ? `<em>${esc(why)}</em>` : ""}${chips}</li>`;
       }).join("")}</ol>`
     : `<p class="inspire-refs-note">no sparks survived the schema — run it again.</p>`;
   const refsHtml = refs.length
-    ? '<div class="inspire-refs">' + refs.map((c, i) => '<div class="brief-ref"><span class="brief-ref-id">' + esc(c.ref || ("r" + i)) + "</span>" + similarCardHtml(c, i) + "</div>").join("") + '</div><p class="inspire-refs-note">click any card to open it.</p>'
+    ? '<div class="inspire-refs">' + refs.map((c, i) => '<div class="brief-ref">' + similarCardHtml(c, i) + "</div>").join("") + '</div><p class="inspire-refs-note">click any card to open it.</p>'
     : "";
   host.innerHTML = `
   <div class="inspire-output">
@@ -6065,6 +6121,31 @@ function bindBriefRenders(b, pal, themes, jobId, result, job) {
     briefSetRow("renders", open);
   });
 
+  /* Same three controls as the app: quality cycles, a count stepper, one verb. */
+  const qBtn = $("brief-render-quality");
+  const minus = $("brief-render-minus");
+  const plus = $("brief-render-plus");
+  const countEl = $("brief-render-count");
+  const QUALITIES = ["small", "medium", "large"];
+  let quality = "medium";
+  let renderCount = 2;
+  const paintCount = () => {
+    if (countEl) countEl.textContent = String(renderCount);
+    if (minus) minus.classList.toggle("is-off", renderCount <= 1);
+    if (plus) plus.classList.toggle("is-off", renderCount >= 5);
+    if (btn && !btn.disabled) btn.textContent = "render";
+  };
+  if (qBtn) {
+    qBtn.addEventListener("click", () => {
+      quality = QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length];
+      qBtn.textContent = quality;
+      qBtn.classList.toggle("is-on", quality !== "medium");
+    });
+  }
+  if (minus) minus.addEventListener("click", () => { if (renderCount > 1) { renderCount -= 1; paintCount(); } });
+  if (plus) plus.addEventListener("click", () => { if (renderCount < 5) { renderCount += 1; paintCount(); } });
+  paintCount();
+
   /* Paint one render artifact (media names, same-origin /media thumbs). */
   const paintShots = (images) => {
     if (!images || !images.length) return false;
@@ -6140,7 +6221,7 @@ function bindBriefRenders(b, pal, themes, jobId, result, job) {
     try {
       const started = await api("/api/inspire/preview", {
         method: "POST",
-        body: { inspire_job_id: jobId || "", direction, subject },
+        body: { inspire_job_id: jobId || "", direction, subject, quality, count: renderCount },
       });
       while (true) {
         await new Promise((r) => setTimeout(r, 1600));

@@ -497,7 +497,7 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 .filters.collapsed { padding: 0; position: static; border-bottom: 0; }
 .filters.collapsed .fmeta { display: none; }
 .fgroup { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; flex-wrap: nowrap; position: relative; }
-.fgroup .chips { flex-wrap: wrap; align-items: center; }
+.fgroup .chips { flex-wrap: nowrap; align-items: center; }
 .flabel {
   font-size: .66rem; text-transform: uppercase; letter-spacing: .14em;
   color: var(--field-muted); width: 60px; font-weight: 500; flex: none;
@@ -505,6 +505,14 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   overflow: hidden; white-space: nowrap;
 }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+/* filter-panel tags ride one sideways line, never wrap (desktop + phone) */
+#filters .chips, #brief-filter-panel .chips, .fgroup .chips {
+  flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; max-width: 100%; -webkit-overflow-scrolling: touch;
+}
+#filters .chips::-webkit-scrollbar,
+#brief-filter-panel .chips::-webkit-scrollbar,
+.fgroup .chips::-webkit-scrollbar { display: none; }
 .chip {
   font-size: .78rem; padding: 5px 10px; border-radius: 0;
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
@@ -727,12 +735,12 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   /* makes cqi below resolve against the CARD, not the viewport: the action
      row scales with card width instead of a fixed 40px */
   container-type: inline-size;
-  background: var(--surface); border: 1px solid var(--line);
+  background: var(--surface); border: 1px solid transparent;
   border-radius: var(--radius-lg); overflow: hidden; cursor: pointer;
-  transition: border-color var(--motion), transform var(--motion);
+  transition: border-color var(--motion);
   display: flex; flex-direction: column;
 }
-.card:hover { border-color: var(--accent-dim); transform: translateY(-2px); }
+.card:hover { border-color: transparent; }
 .card-hover-actions {
   position: absolute; top: 6px; right: 6px; z-index: 2;
   display: flex; gap: 4px;
@@ -753,16 +761,15 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   border: 1px solid var(--line-strong); color: var(--muted);
   transition: border-color var(--motion), color var(--motion), background var(--motion), opacity var(--motion);
 }
-.card-hover-btn:hover { color: var(--accent-strong); border-color: var(--accent-dim); background: var(--surface2); }
-.card-hover-btn.card-hover-open { color: var(--accent-strong); }
+/* one monochrome family; only delete carries colour, and it always does */
+.card-hover-btn:hover { color: var(--text); border-color: var(--line-strong); background: var(--surface2); }
+.card-hover-btn.card-hover-open { color: var(--muted); }
 .card-hover-btn .ic { width: auto; height: auto; }
 .card-hover-btn .ic svg {
   width: clamp(11px, 8.5cqi, 17px); height: clamp(11px, 8.5cqi, 17px);
 }
-/* bolt sits FIRST in the cluster, and delete is separated from its neighbours
-   so a fast click cannot land a delete where a zap was meant. */
-.card-hover-btn.card-hover-inspire { color: var(--accent-strong); }
-.card-hover-btn.card-hover-delete { margin-left: 6px; }
+.card-hover-btn.card-hover-inspire { color: var(--muted); }
+.card-hover-btn.card-hover-delete { margin-left: 0; color: var(--danger); }
 .card-hover-btn.card-hover-delete:hover { color: var(--danger); border-color: var(--danger); }
 .card-hover-btn.flash-ok { color: var(--ok); border-color: var(--ok); }
 .card-hover-btn.flash-fail { color: var(--danger); border-color: var(--danger); }
@@ -1194,17 +1201,18 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
   font-size: .68rem; text-transform: uppercase; letter-spacing: .14em;
 }
 .explainer-palette { margin-top: 14px; }
-.swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch-row { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.swatch-row::-webkit-scrollbar { display: none; }
 .swatch {
   position: relative;
   width: 34px; height: 34px; padding: 0;
   flex: none;
-  border: 1px solid var(--line-strong);
+  border: 0;
   border-radius: 4px;
   cursor: pointer;
-  transition: transform var(--motion), border-color var(--motion), box-shadow var(--motion);
+  transition: box-shadow var(--motion);
 }
-.swatch:hover { transform: scale(1.12); border-color: var(--accent-strong); z-index: 2; }
+.swatch:hover { box-shadow: 0 0 0 1px var(--accent-strong); z-index: 2; }
 .swatch.copied { box-shadow: 0 0 0 2px var(--accent-strong); }
 .swatch-code {
   position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
@@ -2283,7 +2291,13 @@ a.fu-title:hover { color: var(--accent-strong); }
 /* renders: collapsed by default, one button, expands when the pictures land */
 .brief-renders { margin: 14px 0 6px; }
 .brief-renders .row-toggle { width: 100%; }
-.brief-render-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
+.brief-render-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 4px 0 12px; }
+.render-count { display: inline-flex; align-items: center; gap: 2px; }
+.render-count-n { min-width: 18px; text-align: center; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--text); }
+.render-step { padding: 4px 9px; line-height: 1; }
+.render-step.is-off { opacity: .35; }
+.render-quality { min-width: 68px; text-align: center; }
+.render-quality.is-on { border-color: var(--accent-strong); color: var(--accent-strong); }
 /* On the crimson grid an accent-filled button is crimson on crimson, so the
    render button uses the ink/chip language: white plate, crimson label. */
 .brief-render-actions .btn-primary {
@@ -2426,17 +2440,18 @@ a.fu-title:hover { color: var(--accent-strong); }
   color: var(--muted); margin: 14px 0 8px; font-weight: 600;
 }
 .inspire-palette-note { color: var(--muted); font-size: .76rem; line-height: 1.4; margin: -2px 0 8px; }
-.inspire-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.inspire-swatches { display: flex; flex-wrap: nowrap; gap: 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.inspire-swatches::-webkit-scrollbar { display: none; }
 .inspire-swatches .swatch {
   width: 104px; height: 76px; display: flex; flex-direction: column; align-items: flex-start;
-  justify-content: flex-end; padding: 8px 9px; border: 1px solid var(--line-strong);
+  justify-content: flex-end; padding: 8px 9px; border: 0; flex: none;
   border-radius: 0; cursor: pointer; color: var(--on-accent); text-align: left;
-  transition: border-color var(--motion);
+  transition: none;
 }
 .inspire-swatches .swatch .swatch-name,
 .inspire-swatches .swatch .swatch-role,
 .inspire-swatches .swatch .swatch-hex { text-shadow: 0 0 2px rgba(0,0,0,.35); }
-.inspire-swatches .swatch:hover { border-color: var(--accent-dim); }
+.inspire-swatches .swatch:hover { border-color: transparent; }
 .inspire-swatches .swatch.copied { outline: 1px solid var(--accent-strong); }
 .swatch-name { display: block; font-size: .72rem; font-weight: 600; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swatch-role { display: block; font-size: .68rem; opacity: .75; margin-top: 2px; }
@@ -3179,6 +3194,12 @@ body.rail-hover #detail {
 .inspire-gallery-card .gc-meta { font-size: .74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inspire-gallery-card .gc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .inspire-gallery-card .gc-when { font-size: .66rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; margin-left: auto; }
+/* hover verbs: download the picture / drop the brief. No motion, no lift. */
+.inspire-gallery-card .card-hover-actions { top: 6px; right: 6px; }
+.inspire-gallery-card .card-hover-btn { width: 26px; height: 26px; }
+.inspire-gallery-card .card-hover-btn .ic svg { width: 14px; height: 14px; }
+.inspire-gallery-card:hover .card-hover-actions,
+.inspire-gallery-card:focus-within .card-hover-actions { opacity: 1; pointer-events: auto; }
 .inspire-gallery-card .brief-chip { font-size: .66rem; padding: 2px 8px; border-radius: 0; }
 .brief-chip.untitled { color: var(--muted); border-color: var(--line-strong); background: transparent; }
 .brief-bar { gap: 10px; align-items: center; padding: 8px 24px; }
