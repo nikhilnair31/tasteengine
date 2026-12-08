@@ -1626,10 +1626,10 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
 .trash-empty { border: 1px dashed var(--line-strong); padding: 26px 20px; color: var(--muted); font-size: .85rem; text-align: center; }
 .tr-card {
   display: flex; align-items: center; gap: 14px;
-  background: var(--surface); border: 1px solid var(--line);
+  background: var(--surface); border: 1px solid transparent;
   padding: 12px 14px;
 }
-.tr-card:hover { border-color: var(--accent-dim); }
+.tr-card:hover { border-color: transparent; }
 .tr-cover { flex: none; width: 56px; height: 56px; border-radius: var(--radius); background: var(--surface2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .tr-cover-img { width: 100%; height: 100%; object-fit: cover; }
 .tr-cover-missing { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; }
@@ -1702,7 +1702,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
 .followups-list { position: relative; padding: 16px 24px 32px; }
 .fu-card {
   position: absolute; box-sizing: border-box;
-  background: var(--surface); border: 1px solid var(--line);
+  background: var(--surface); border: 1px solid transparent;
   border-radius: var(--radius-lg);
   display: flex; flex-direction: column; gap: 10px;
   padding: 12px 14px;
@@ -1719,7 +1719,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
    let them shrink and wrap instead of running past the card. */
 .fu-actions .ghost { flex: 0 1 auto; min-width: 0; padding: 0 8px; }
 .fu-actions .ghost span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fu-card:hover { border-color: var(--accent-dim); }
+.fu-card:hover { border-color: transparent; }
 .fu-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .fu-chip {
   display: inline-flex; align-items: center; gap: 6px;
@@ -2036,7 +2036,7 @@ a.fu-title:hover { color: var(--accent-strong); }
   transition: border-color var(--motion), opacity var(--motion);
 }
 .cleanup-card:hover,
-.cleanup-dupe:hover { border-color: var(--accent-dim); }
+.cleanup-dupe:hover { border-color: transparent; }
 .cleanup-card.is-leader { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 /* Dim the copies that will go. No red outlines: the tint and the badge carry it. */
 .cleanup-card.is-delete .cleanup-ph,
@@ -2292,6 +2292,15 @@ a.fu-title:hover { color: var(--accent-strong); }
 .brief-renders { margin: 14px 0 6px; }
 .brief-renders .row-toggle { width: 100%; }
 .brief-render-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 4px 0 12px; }
+/* one row, one height: quality chip, count stepper, render verb */
+.brief-render-actions > .chip,
+.brief-render-actions > .render-count,
+.brief-render-actions > .btn-primary { height: 34px; min-height: 34px; box-sizing: border-box; }
+.brief-render-actions > .chip { display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; }
+.brief-render-actions > .render-count .chip { display: inline-flex; align-items: center; justify-content: center; padding: 0 9px; }
+.brief-render-actions > .btn-primary { display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; width: 46px; }
+.brief-render-actions > .btn-primary .ic svg { width: 16px; height: 16px; }
+.brief-render-actions > .btn-primary.is-busy { opacity: .55; cursor: progress; }
 .render-count { display: inline-flex; align-items: center; gap: 2px; }
 .render-count-n { min-width: 18px; text-align: center; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--text); }
 .render-step { padding: 4px 9px; line-height: 1; }
@@ -2458,7 +2467,10 @@ a.fu-title:hover { color: var(--accent-strong); }
 .swatch-hex { display: block; font-size: .64rem; font-variant-numeric: tabular-nums; opacity: .9; margin-top: 2px; }
 
 /* typography preview */
-.inspire-families { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.inspire-families { display: flex; flex-wrap: nowrap; gap: 12px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.inspire-families::-webkit-scrollbar { display: none; }
+.inspire-families .inspire-family { flex: 0 0 300px; }
+.inspire-families-empty { color: var(--muted); font-size: .78rem; }
 .inspire-family {
   border: 1px solid var(--line); background: var(--surface); padding: 14px;
   display: flex; flex-direction: column; gap: 0;
@@ -3120,11 +3132,11 @@ body.rail-hover #detail {
 .inspire-gallery-card {
   position: relative;
   display: flex; flex-direction: column; gap: 6px; padding: 0;
-  background: var(--surface2); border: 1px solid var(--line-soft);
+  background: var(--surface2); border: 1px solid transparent;
   border-radius: 2px; overflow: hidden; cursor: pointer; text-align: left;
   color: var(--text); font: inherit;
 }
-.inspire-gallery-card:hover { border-color: var(--line-strong); }
+.inspire-gallery-card:hover { border-color: transparent; }
 .inspire-gallery-card img {
   width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block;
 }
@@ -3183,14 +3195,14 @@ body.rail-hover #detail {
   display: inline-flex; flex-direction: column;
   width: 100%; margin: 0 0 8px; break-inside: avoid;
   background: var(--surface); color: var(--text);
-  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  border: 1px solid transparent; border-radius: var(--radius-lg);
   overflow: hidden; text-align: left; font: inherit; cursor: pointer;
   padding: 0;
 }
-.inspire-gallery-card:hover { border-color: var(--line-strong); }
+.inspire-gallery-card:hover { border-color: transparent; }
 .inspire-gallery-card img { width: 100%; display: block; object-fit: cover; }
 .inspire-gallery-card .gc-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; }
-.inspire-gallery-card .gc-title { font-size: .9rem; font-weight: 500; line-height: 1.35; color: var(--text); }
+.inspire-gallery-card .gc-title {  font-size: .8rem; font-weight: 500; line-height: 1.3; color: var(--text); }
 .inspire-gallery-card .gc-meta { font-size: .74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inspire-gallery-card .gc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .inspire-gallery-card .gc-when { font-size: .66rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; margin-left: auto; }
@@ -3487,3 +3499,31 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
     color: var(--accent-strong); border-color: var(--line-strong);
   }
 }
+
+/* ---------- hover verbs on every card face (Dec 7) ---------- */
+.fu-card .card-hover-actions, .tr-card .card-hover-actions { top: 8px; right: 8px; }
+.fu-card .card-hover-btn, .tr-card .card-hover-btn { width: 26px; height: 26px; }
+.fu-card .card-hover-btn .ic svg, .tr-card .card-hover-btn .ic svg { width: 14px; height: 14px; }
+.fu-card:hover .card-hover-actions, .fu-card:focus-within .card-hover-actions,
+.tr-card:hover .card-hover-actions, .tr-card:focus-within .card-hover-actions {
+  opacity: 1; pointer-events: auto;
+}
+
+/* ---------- inline vault refs: one sideways strip per row ---------- */
+.spark-refs, .steal-refs {
+  display: flex; flex-wrap: nowrap; gap: 8px; align-items: flex-start;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  margin: 8px 0 2px; padding-bottom: 2px;
+}
+.spark-refs::-webkit-scrollbar, .steal-refs::-webkit-scrollbar { display: none; }
+.spark-ref, .steal-ref {
+  flex: 0 0 104px; display: block; text-align: left; padding: 0;
+  background: var(--surface2); border: 0; cursor: pointer; color: var(--text);
+}
+.spark-ref img, .steal-ref img { width: 104px; height: 72px; object-fit: cover; display: block; }
+.spark-ref .vault-ref-t, .steal-ref .vault-ref-t {
+  display: block; font-size: .64rem; line-height: 1.25; color: var(--muted);
+  padding: 4px 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.brief-steal li { margin-bottom: 6px; }
+.brief-steal .steal-refs { margin-top: 6px; }

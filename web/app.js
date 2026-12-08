@@ -2537,6 +2537,8 @@ const ICONS = {
   "panel-close": '<svg viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>',
   instagram: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
+  minus: '<svg viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12"/></svg>',
   "grid-dense": '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg>',
   "grid-regular": '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 11V3h8v8zm0 10v-8h8v8zm10-10V3h8v8zm0 10v-8h8v8z"/></svg>',
   "grid-exploded": '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 11V4h20v7zm8 9v-7h12v7zm-8 0v-7h6v7z"/></svg>',
@@ -4238,7 +4240,7 @@ if ($("bulk-clear")) $("bulk-clear").innerHTML = ic("x");
 if ($("bulk-export")) $("bulk-export").innerHTML = ic("download");
 if ($("bulk-brief-delete")) $("bulk-brief-delete").innerHTML = ic("trash");
 if ($("bulk-done")) $("bulk-done").innerHTML = ic("check");
-if ($("bulk-dismiss")) $("bulk-dismiss").innerHTML = '<svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><line x1="4" y1="12" x2="20" y2="12"/></svg>';
+if ($("bulk-dismiss")) $("bulk-dismiss").innerHTML = ic("minus");
 
 function flashHoverButton(button, ok, message) {
   if (!button) return;
@@ -5228,6 +5230,44 @@ function refTokensToTitles(text, candidates) {
   });
 }
 
+/* Inline vault refs: the saved cards themselves, one sideways strip. The app
+   shows refs inside the row; this is that, not a badge with a number. */
+function vaultRefStrip(cands) {
+  const list = (Array.isArray(cands) ? cands : []).filter((c) => c && c.id);
+  if (!list.length) return "";
+  const cards = list.map((c) => {
+    const title = String(c.title || c.text || "").trim().replace(/\s+/g, " ");
+    const thumb = c.cover && c.cover.thumb ? String(c.cover.thumb) : "";
+    const img = thumb ? `<img src="${escHtmlAttr(mediaUrl(thumb))}" alt="" loading="lazy">` : "";
+    return `<button type="button" class="spark-ref" data-id="${escAttr(String(c.id))}" title="${escAttr(title.slice(0, 90) || "open saved post")}">${img}<span class="vault-ref-t">${esc(title.slice(0, 40) || "saved")}</span></button>`;
+  }).join("");
+  return cards ? `<div class="spark-refs">${cards}</div>` : "";
+}
+
+function rowRefCards(tokens, candidates) {
+  const list = Array.isArray(candidates) ? candidates : [];
+  const values = Array.isArray(tokens) ? tokens : tokens == null ? [] : [tokens];
+  const seen = new Set();
+  const out = [];
+  values.forEach((token) => {
+    const id = resolveInspRef(token, list);
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    const hit = list.find((c) => c && String(c.id) === String(id));
+    if (hit) out.push(hit);
+  });
+  return out;
+}
+
+/* Any inline vault ref strip opens the saved post in place. */
+document.addEventListener("click", (e) => {
+  const ref = e.target.closest && e.target.closest(".spark-ref[data-id]");
+  if (!ref) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openDetail(ref.dataset.id);
+});
+
 function inspRefChips(refs, candidates) {
   const values = Array.isArray(refs) ? refs : refs == null ? [] : [refs];
   const seen = new Set();
@@ -5658,7 +5698,7 @@ function renderBrief(result, jobId, job) {
   const fontQuery = [themes.map((t) => t.name).join(" "), b.one_liner || "", b.kind || ""]
     .join(" ").trim().slice(0, 200);
   const typeHtml = fontQuery
-    ? `<div class="inspire-families" id="brief-font-picks" data-q="${escHtmlAttr(fontQuery)}"></div>`
+    ? `<div class="inspire-families" id="brief-font-picks" data-q="${escHtmlAttr(fontQuery)}"><span class="inspire-families-empty">loading fonts…</span></div>`
     : "";
 
   const makeHtml = make.length
@@ -5683,8 +5723,8 @@ function renderBrief(result, jobId, job) {
   const stealItems = steal.map((s) => {
     const line = stealLine(s).trim();
     if (!line) return "";
-    const ref = s && typeof s === "object" && s.ref ? inspRefChips([s.ref], refs) : "";
-    return `<li>${esc(line)}${ref ? ` <span class="brief-steal-ref">${ref}</span>` : ""}</li>`;
+    const cards = s && typeof s === "object" && s.ref ? vaultRefStrip(rowRefCards([s.ref], refs)) : "";
+    return `<li>${esc(line)}${cards}</li>`;
   }).join("");
   // Nothing readable in the list: drop the section instead of drawing a header
   // over an empty box.
@@ -5709,13 +5749,13 @@ function renderBrief(result, jobId, job) {
       <button class="row-toggle${rendersOpen ? " open" : ""}" type="button" id="brief-renders-toggle" data-brief-row="renders" aria-expanded="${rendersOpen ? "true" : "false"}"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
       <div class="row-body${rendersOpen ? "" : " hidden"}" id="brief-renders-body">
         <div class="brief-render-actions">
-          <button type="button" class="chip render-quality" id="brief-render-quality" title="render quality">medium</button>
+          <button type="button" class="chip render-quality" id="brief-render-quality" title="render quality: medium">M</button>
           <div class="render-count">
             <button type="button" class="chip render-step" id="brief-render-minus" aria-label="fewer renders">−</button>
             <span class="render-count-n" id="brief-render-count">2</span>
             <button type="button" class="chip render-step" id="brief-render-plus" aria-label="more renders">+</button>
           </div>
-          <button type="button" class="btn-primary" id="brief-render-btn">render</button>
+          <button type="button" class="btn-primary" id="brief-render-btn" title="render samples" aria-label="render samples">${ic("zap")}</button>
         </div>
         <p class="import-status" id="brief-render-status"></p>
         <div class="inspire-preview-shots" id="brief-render-shots"></div>
@@ -5865,7 +5905,7 @@ function renderSparks(result, jobId) {
         const title = refTokensToTitles(String(s.title || "").trim(), refs);
         const line = refTokensToTitles(String(s.one_liner || "").trim(), refs);
         const why = refTokensToTitles(String(s.why_now || "").trim(), refs);
-        const chips = Array.isArray(s.refs) && s.refs.length ? `<div class="inspire-facet-refs">${inspRefChips(s.refs, refs)}</div>` : "";
+        const chips = Array.isArray(s.refs) && s.refs.length ? vaultRefStrip(rowRefCards(s.refs, refs)) : "";
         return `<li><strong>${esc(title)}</strong>${line ? ` ${esc(line)}` : ""}${why ? `<em>${esc(why)}</em>` : ""}${chips}</li>`;
       }).join("")}</ol>`
     : `<p class="inspire-refs-note">no sparks survived the schema — run it again.</p>`;
@@ -6126,19 +6166,21 @@ function bindBriefRenders(b, pal, themes, jobId, result, job) {
   const minus = $("brief-render-minus");
   const plus = $("brief-render-plus");
   const countEl = $("brief-render-count");
+  // S / M / L, exactly like the app's single quality toggle
   const QUALITIES = ["small", "medium", "large"];
+  const SHORT = { small: "S", medium: "M", large: "L" };
   let quality = "medium";
   let renderCount = 2;
   const paintCount = () => {
     if (countEl) countEl.textContent = String(renderCount);
     if (minus) minus.classList.toggle("is-off", renderCount <= 1);
     if (plus) plus.classList.toggle("is-off", renderCount >= 5);
-    if (btn && !btn.disabled) btn.textContent = "render";
   };
   if (qBtn) {
     qBtn.addEventListener("click", () => {
       quality = QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length];
-      qBtn.textContent = quality;
+      qBtn.textContent = SHORT[quality];
+      qBtn.title = "render quality: " + quality;
       qBtn.classList.toggle("is-on", quality !== "medium");
     });
   }
@@ -6213,8 +6255,7 @@ function bindBriefRenders(b, pal, themes, jobId, result, job) {
   btn.addEventListener("click", async () => {
     if (btn.disabled) return;
     btn.disabled = true;
-    const label = btn.textContent;
-    btn.textContent = "rendering…";
+    btn.classList.add("is-busy");
     if (status) { status.className = "import-status"; status.textContent = ""; }
     shots.innerHTML = "";
     setOpen(true);
@@ -6254,7 +6295,7 @@ function bindBriefRenders(b, pal, themes, jobId, result, job) {
       }
     } finally {
       btn.disabled = false;
-      btn.textContent = label;
+      btn.classList.remove("is-busy");
     }
   });
 }
