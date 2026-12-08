@@ -402,15 +402,6 @@ private fun FollowupTile(
                     modifier = Modifier.padding(9.dp),
                 )
             }
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .background(t.surface)
-                    .border(1.dp, t.line, RoundedCornerShape(0.dp))
-                    .padding(horizontal = 5.dp, vertical = 3.dp),
-            ) {
-                Mark(f.kind, color = t.accentStrong)
-            }
             // recipes are readable in place; say so, or nobody taps
             if (f.kind == "recipe" && f.body.isNotBlank()) {
                 Box(
