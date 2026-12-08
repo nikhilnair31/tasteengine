@@ -13,8 +13,8 @@ android {
         applicationId = "com.niknair.tasteengine"
         minSdk = 31
         targetSdk = 36
-        versionCode = 102
-        versionName = "0.17.7"
+        versionCode = 103
+        versionName = "0.17.8"
     }
 
     val ksPath = System.getenv("KEYSTORE_PATH")

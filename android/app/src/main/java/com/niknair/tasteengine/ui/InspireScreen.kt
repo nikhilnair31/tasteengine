@@ -3,6 +3,7 @@ package com.niknair.tasteengine.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -312,7 +313,10 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                     Icon(Icons.Default.Delete, contentDescription = null, tint = t.danger, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                FlatButton("x", ghost = true, onClick = { picked = emptySet() })
+                // same 38dp square as the other tabs' bars, not a text "x"
+                SelectionIcon(desc = "exit selection", onClick = { picked = emptySet() }) {
+                    Icon(Icons.Default.Close, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
+                }
             }
         } else Row(
             Modifier

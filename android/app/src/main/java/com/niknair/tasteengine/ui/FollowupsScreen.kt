@@ -181,7 +181,7 @@ fun FollowupsScreen(
                     selected.forEach { vm.updateFollowup(it, "dismissed") }
                     selected = emptySet()
                 }) {
-                    MinusBarGlyph(t.text, Modifier.size(20.dp))
+                    MinusBarGlyph(t.danger, Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))
                 // the X sits last and only ever means "leave selection"
