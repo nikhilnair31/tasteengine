@@ -6,6 +6,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.niknair.tasteengine.LocalTaste
+import com.niknair.tasteengine.TasteTokens
 import com.niknair.tasteengine.AppFont
 import com.niknair.tasteengine.net.Api
 import com.niknair.tasteengine.net.Followup
@@ -360,7 +362,8 @@ private fun FollowupTile(
     onReopen: () -> Unit,
 ) {
     val t = LocalTaste.current
-    Column(
+    // chrome on the Box so the corner mark can sit on the card's own ground
+    Box(
         Modifier
             .fillMaxWidth()
             .background(t.surface)
@@ -374,6 +377,7 @@ private fun FollowupTile(
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongPress),
     ) {
+    Column(Modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -443,6 +447,44 @@ private fun FollowupTile(
             }
         }
     }
+        // the same L bracket the inspire cards carry, coloured by kind and
+        // muted once the follow-up is done
+        Canvas(
+            Modifier
+                .align(Alignment.TopStart)
+                .size(40.dp),
+        ) {
+            val c = followupKindColor(f.kind, t).let {
+                if (f.status == "done") it.copy(alpha = 0.45f) else it
+            }
+            val thick = 8.dp.toPx()
+            drawRect(
+                c,
+                topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                size = androidx.compose.ui.geometry.Size(size.width, thick),
+            )
+            drawRect(
+                c,
+                topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                size = androidx.compose.ui.geometry.Size(thick, size.height),
+            )
+        }
+    }
+}
+
+/** The web's follow-up kind palette, so a card's corner reads the same here. */
+private fun followupKindColor(kind: String, t: TasteTokens): Color = when (kind.lowercase()) {
+    "build" -> Color(0xFF7AA2F7)
+    "games", "game" -> Color(0xFFF08A7A)
+    "visit" -> Color(0xFF7CD4C8)
+    "recipe" -> Color(0xFFF0B429)
+    "watch" -> Color(0xFFE6C877)
+    "read" -> Color(0xFFC9738F)
+    "dev" -> Color(0xFF7FB5D8)
+    "app" -> Color(0xFF4EC9C9)
+    "buy" -> t.danger
+    "listen" -> t.accentStrong
+    else -> t.accentStrong
 }
 
 @Composable
