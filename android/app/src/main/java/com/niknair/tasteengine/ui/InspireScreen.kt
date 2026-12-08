@@ -552,28 +552,28 @@ private fun BriefBody(
                             Text("·", color = t.accentStrong, fontSize = 13.sp, modifier = Modifier.width(12.dp))
                             Text(line, color = t.text, fontSize = 13.sp, fontFamily = AppFont, lineHeight = 18.sp)
                         }
-                        // the saved card this line steals from, as a link under it
+                        // the saved post this line steals from: a small square, like the web
                         val token = brief.stealRefs.getOrNull(i).orEmpty()
                         if (token.isNotEmpty()) {
                             val hit = brief.refs.firstOrNull {
                                 it.ref.equals(token, ignoreCase = true) || it.id == token
                             }
                             if (hit != null) {
-                                Row(
+                                Box(
                                     Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 12.dp, bottom = 6.dp)
+                                        .padding(start = 12.dp, top = 4.dp, bottom = 8.dp)
+                                        .size(52.dp)
+                                        .background(t.surface)
                                         .clickable { openDetail(hit.id) },
-                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        "↗ " + hit.title.ifEmpty { "open saved post" },
-                                        color = t.accentStrong,
-                                        fontSize = 12.sp,
-                                        fontFamily = AppFont,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    if (hit.thumb.isNotEmpty()) {
+                                        AsyncImage(
+                                            model = Api.mediaUrl(hit.thumb),
+                                            contentDescription = hit.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
                                 }
                             }
                         }
