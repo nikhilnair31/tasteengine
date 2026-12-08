@@ -2298,7 +2298,8 @@ a.fu-title:hover { color: var(--accent-strong); }
 .brief-renders .row-toggle { width: 100%; }
 .brief-render-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 4px 0 12px; }
 /* one chrome rectangle holding quality + stepper, render verb pushed right */
-.brief-render-actions { justify-content: space-between; }
+.brief-render-actions { justify-content: flex-start; gap: 8px; }
+.brief-render-actions > .btn-primary { margin-left: auto; }
 .render-group {
   display: inline-flex; align-items: stretch; height: 36px; box-sizing: border-box;
   border: 1px solid var(--line-strong); background: var(--surface);
