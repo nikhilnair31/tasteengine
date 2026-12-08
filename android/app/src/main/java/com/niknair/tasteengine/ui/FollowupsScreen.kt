@@ -148,9 +148,6 @@ fun FollowupsScreen(
                                 onLongPress = {
                                     selected = if (f.id in selected) selected - f.id else selected + f.id
                                 },
-                                onDone = { vm.updateFollowup(f.id, "done") },
-                                onDismiss = { vm.updateFollowup(f.id, "dismissed") },
-                                onReopen = { vm.updateFollowup(f.id, "open") },
                             )
                         }
                     }
@@ -163,9 +160,20 @@ fun FollowupsScreen(
                     .fillMaxWidth()
                     .height(BottomBarHeight)
                     .background(t.surface)
-                    .padding(start = 14.dp, end = 10.dp),
+                    .padding(start = 10.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // exit is the same X the posts bar uses; dismiss below is a
+                // minus-circle so X never means two different things
+                SelectionIcon(desc = "exit selection", onClick = { selected = emptySet() }) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = null,
+                        tint = t.text,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
                 Text(
                     "${selected.size} selected",
                     color = t.accentStrong,
@@ -173,11 +181,12 @@ fun FollowupsScreen(
                     fontFamily = AppFont,
                 )
                 Spacer(Modifier.weight(1f))
-                FlatButton("all", ghost = true, onClick = {
+                SelectionIcon(desc = "select all", onClick = {
                     selected = vm.followups.map { it.id }.toSet()
-                })
+                }) {
+                    SelectAllGlyph(t.text, Modifier.size(20.dp))
+                }
                 Spacer(Modifier.width(6.dp))
-                // same square outline as the posts selection bar's icons
                 SelectionIcon(desc = "mark done", onClick = {
                     selected.forEach { vm.updateFollowup(it, "done") }
                     selected = emptySet()
@@ -185,14 +194,20 @@ fun FollowupsScreen(
                     Icon(Icons.Default.Done, contentDescription = null, tint = t.accentStrong, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))
+                // minus-circle, not an X: X means "close a surface" everywhere else
                 SelectionIcon(desc = "dismiss", onClick = {
                     selected.forEach { vm.updateFollowup(it, "dismissed") }
                     selected = emptySet()
                 }) {
-                    Icon(Icons.Default.Close, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
+                    MinusCircleGlyph(t.text, Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                FlatButton("cancel", ghost = true, onClick = { selected = emptySet() })
+                SelectionIcon(desc = "reopen", onClick = {
+                    selected.forEach { vm.updateFollowup(it, "open") }
+                    selected = emptySet()
+                }) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = t.muted, modifier = Modifier.size(20.dp))
+                }
             }
         } else Row(
             // posts-bar furniture: the vault search field filters the loaded
@@ -357,9 +372,6 @@ private fun FollowupTile(
     selected: Boolean,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
-    onDone: () -> Unit,
-    onDismiss: () -> Unit,
-    onReopen: () -> Unit,
 ) {
     val t = LocalTaste.current
     // chrome on the Box so the corner mark can sit on the card's own ground
@@ -427,18 +439,8 @@ private fun FollowupTile(
                 )
             }
         }
-        // full-width actions: 44dp tall, half the card each, real touch targets
-        Row(Modifier.fillMaxWidth().height(44.dp)) {
-            if (f.status == "open") {
-                TileAction(Icons.Default.Done, "mark done", t.accentStrong, onDone, Modifier.weight(1f))
-                Box(Modifier.width(1.dp).fillMaxHeight().background(t.line))
-                TileAction(Icons.Default.Close, "dismiss", t.muted, onDismiss, Modifier.weight(1f))
-            } else {
-                TileAction(Icons.Default.Refresh, "reopen", t.muted, onReopen, Modifier.fillMaxWidth())
-            }
-        }
     }
-        // the same L bracket the inspire cards carry, coloured by kind and
+    // the same L bracket the inspire cards carry, coloured by kind and
         // muted once the follow-up is done
         Canvas(
             Modifier
@@ -476,26 +478,6 @@ private fun followupKindColor(kind: String, t: TasteTokens): Color = when (kind.
     "buy" -> t.danger
     "listen" -> t.accentStrong
     else -> t.accentStrong
-}
-
-@Composable
-private fun TileAction(
-    icon: ImageVector,
-    desc: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val t = LocalTaste.current
-    Box(
-        modifier
-            .fillMaxHeight()
-            .background(t.surface2)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = desc, tint = tint, modifier = Modifier.size(19.dp))
-    }
 }
 
 /**

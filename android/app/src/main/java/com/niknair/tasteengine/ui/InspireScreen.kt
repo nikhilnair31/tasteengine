@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
@@ -381,26 +382,15 @@ fun InspireScreen(vm: VaultVm, openDetail: (String) -> Unit) {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            SectionLabel("next run")
-            Spacer(Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Chip("1 build", active = vm.inspireMode == "brief", count = null) {
-                    vm.inspireMode = "brief"
-                }
-                Chip("sparks", active = vm.inspireMode == "sparks", count = null) {
-                    vm.inspireMode = "sparks"
-                }
-            }
             if (kinds.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
                 SectionLabel("kind")
                 Spacer(Modifier.height(6.dp))
-                FlowRow(
+                // one sideways line, like the follow-ups sheet: chips never wrap
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Chip("all", active = kind.isBlank(), count = null) {
                         kind = ""

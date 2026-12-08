@@ -695,6 +695,42 @@ fun BoltGlyph(tint: Color, modifier: Modifier = Modifier, desc: String? = null) 
     }
 }
 
+/**
+ * Minus-in-circle glyph: "dismiss / drop this" without borrowing the X, which
+ * everywhere else in the app means "close this surface".
+ */
+@Composable
+fun MinusCircleGlyph(tint: Color, modifier: Modifier = Modifier, desc: String? = null) {
+    Canvas(modifier.semantics { if (desc != null) contentDescription = desc }) {
+        val s = size.minDimension
+        drawCircle(tint, radius = s * 0.44f, style = Stroke(width = s * 0.11f))
+        drawLine(
+            tint,
+            start = Offset(s * 0.29f, s * 0.5f),
+            end = Offset(s * 0.71f, s * 0.5f),
+            strokeWidth = s * 0.11f,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** 2x2 tile grid inside an outline: "select all of these". */
+@Composable
+fun SelectAllGlyph(tint: Color, modifier: Modifier = Modifier, desc: String? = null) {
+    Canvas(modifier.semantics { if (desc != null) contentDescription = desc }) {
+        val s = size.minDimension
+        drawRect(
+            tint,
+            topLeft = Offset(s * 0.06f, s * 0.06f),
+            size = Size(s * 0.88f, s * 0.88f),
+            style = Stroke(width = s * 0.09f),
+        )
+        listOf(0.28f to 0.28f, 0.61f to 0.28f, 0.28f to 0.61f, 0.61f to 0.61f).forEach { (x, y) ->
+            drawRect(tint, topLeft = Offset(s * x, s * y), size = Size(s * 0.11f, s * 0.11f))
+        }
+    }
+}
+
 /** Shared height of every bottom bar — tab bar, toolbars, detail actions. Keep them equal. */
 val BottomBarHeight = 56.dp
 
