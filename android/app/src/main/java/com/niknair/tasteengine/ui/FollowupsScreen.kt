@@ -163,17 +163,6 @@ fun FollowupsScreen(
                     .padding(start = 10.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // exit is the same X the posts bar uses; dismiss below is a
-                // minus-circle so X never means two different things
-                SelectionIcon(desc = "exit selection", onClick = { selected = emptySet() }) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = null,
-                        tint = t.text,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
                 Text(
                     "${selected.size} selected",
                     color = t.accentStrong,
@@ -181,12 +170,6 @@ fun FollowupsScreen(
                     fontFamily = AppFont,
                 )
                 Spacer(Modifier.weight(1f))
-                SelectionIcon(desc = "select all", onClick = {
-                    selected = vm.followups.map { it.id }.toSet()
-                }) {
-                    SelectAllGlyph(t.text, Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(6.dp))
                 SelectionIcon(desc = "mark done", onClick = {
                     selected.forEach { vm.updateFollowup(it, "done") }
                     selected = emptySet()
@@ -194,19 +177,16 @@ fun FollowupsScreen(
                     Icon(Icons.Default.Done, contentDescription = null, tint = t.accentStrong, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                // minus-circle, not an X: X means "close a surface" everywhere else
                 SelectionIcon(desc = "dismiss", onClick = {
                     selected.forEach { vm.updateFollowup(it, "dismissed") }
                     selected = emptySet()
                 }) {
-                    MinusCircleGlyph(t.text, Modifier.size(20.dp))
+                    MinusBarGlyph(t.text, Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                SelectionIcon(desc = "reopen", onClick = {
-                    selected.forEach { vm.updateFollowup(it, "open") }
-                    selected = emptySet()
-                }) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = t.muted, modifier = Modifier.size(20.dp))
+                // the X sits last and only ever means "leave selection"
+                SelectionIcon(desc = "exit selection", onClick = { selected = emptySet() }) {
+                    Icon(Icons.Default.Close, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
                 }
             }
         } else Row(
