@@ -2307,8 +2307,11 @@ a.fu-title:hover { color: var(--accent-strong); }
   height: 34px; display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: 0; background: transparent; box-sizing: border-box;
 }
-.render-group .render-quality { width: 40px; color: var(--text); }
-.render-group .render-quality.is-on { color: var(--accent-strong); }
+.brief-render-actions > .render-quality {
+  width: 36px; height: 36px; min-width: 36px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.brief-render-actions > .render-quality.is-on { color: var(--accent-strong); }
 .render-group .render-step { width: 34px; color: var(--accent-strong); font-size: .95rem; }
 .render-group .render-step.is-off { color: var(--muted); opacity: .5; }
 .render-group .render-count-n {
@@ -3125,8 +3128,8 @@ body.rail-hover #detail {
 .brief-chip {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 3px 9px; border-radius: 999px;
-  background: transparent; color: var(--muted);
-  border: 1px solid var(--line-soft);
+  background: rgba(0,0,0,.16); color: #fff;
+  border: 1px solid rgba(255,255,255,.34);
   font-size: .68rem; letter-spacing: .06em; white-space: nowrap;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
@@ -3562,4 +3565,7 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
 .spark-ref img, .steal-ref img { width: 104px; height: 72px; object-fit: cover; display: block; }
 .spark-ref .vault-ref-t, .steal-ref .vault-ref-t { display: none; }
 .brief-steal li { margin-bottom: 6px; }
-.brief-steal .steal-refs { margin-top: 6px; }
+.brief-steal .spark-refs { margin: 5px 0 8px; gap: 6px; }
+.brief-steal .spark-ref,
+.brief-steal .spark-ref img { width: 52px; height: 52px; flex: 0 0 52px; }
+.brief-steal .spark-refs { margin: 5px 0 8px; }

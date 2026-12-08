@@ -5733,11 +5733,9 @@ function renderBrief(result, jobId, job) {
     // a bare r-token is an internal key, not a sentence: show the post instead
     if (/^r\d{1,2}$/i.test(line)) line = hitTitle;
     if (!line) return "";
-    const showLink = !!hit && !!hitTitle && hitTitle !== line;
-    const link = showLink
-      ? ` <button type="button" class="steal-post-link" data-id="${escAttr(String(hit.id))}">${esc(hitTitle.slice(0, 60))}</button>`
-      : "";
-    return `<li>${esc(line)}${link}</li>`;
+    // the saved post itself, small, under the line — same shape as the sparks strip
+    const strip = hit ? vaultRefStrip([hit]) : "";
+    return `<li>${esc(line)}${strip}</li>`;
   }).join("");
   // Nothing readable in the list: drop the section instead of drawing a header
   // over an empty box.
@@ -5762,8 +5760,8 @@ function renderBrief(result, jobId, job) {
       <button class="row-toggle${rendersOpen ? " open" : ""}" type="button" id="brief-renders-toggle" data-brief-row="renders" aria-expanded="${rendersOpen ? "true" : "false"}"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
       <div class="row-body${rendersOpen ? "" : " hidden"}" id="brief-renders-body">
         <div class="brief-render-actions">
+          <button type="button" class="chip render-quality" id="brief-render-quality" title="render quality: medium">M</button>
           <div class="render-group">
-            <button type="button" class="chip render-quality" id="brief-render-quality" title="render quality: medium">M</button>
             <button type="button" class="chip render-step" id="brief-render-minus" aria-label="fewer renders">−</button>
             <span class="render-count-n" id="brief-render-count">2</span>
             <button type="button" class="chip render-step" id="brief-render-plus" aria-label="more renders">+</button>
