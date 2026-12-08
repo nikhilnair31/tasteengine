@@ -5715,7 +5715,7 @@ function renderBrief(result, jobId, job) {
   // object-only form left the steal block with a header and no lines.
   const stealLine = (s) => {
     if (s && typeof s === "object") {
-      for (const k of ["line", "text", "what", "why", "takeaway", "lesson"]) {
+      for (const k of ["line", "text", "what", "why", "note", "step", "takeaway", "lesson"]) {
         const v = s[k];
         if (typeof v === "string" && v.trim()) return v;
       }
@@ -5726,10 +5726,23 @@ function renderBrief(result, jobId, job) {
     return String(s || "");
   };
   const stealItems = steal.map((s) => {
-    const token = s && typeof s === "object" && s.ref ? String(s.ref) : "";
+    // ref token hides under ref, detail or hex depending on the writer
+    const tokenOf = (o) => {
+      if (!o || typeof o !== "object") return "";
+      for (const k of ["ref", "detail", "hex"]) {
+        const v = String(o[k] || "").trim();
+        if (/^r\d{1,2}$/i.test(v)) return v;
+      }
+      for (const v of Object.values(o)) {
+        const t = String(v || "").trim();
+        if (/^r\d{1,2}$/i.test(t)) return t;
+      }
+      return "";
+    };
+    const token = tokenOf(s);
     const hit = token ? rowRefCards([token], refs)[0] : null;
     const hitTitle = hit ? String(hit.title || hit.text || "").trim().replace(/\s+/g, " ") : "";
-    let line = stealLine(s).trim();
+    let line = stealLine(s).trim().replace(/^r\d{1,2}\s*:\s*/i, "");
     // a bare r-token is an internal key, not a sentence: show the post instead
     if (/^r\d{1,2}$/i.test(line)) line = hitTitle;
     if (!line) return "";

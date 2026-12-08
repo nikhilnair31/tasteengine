@@ -502,15 +502,31 @@ object BriefParse {
         return out
     }
 
-    /** Newer briefs carry steal entries as {line, ref}; older ones are plain strings. */
+    /**
+     * Steal entries arrive in several shapes from the brief writer:
+     * {line, ref}, {ref, text}, {why, hex}, {step, detail}, or a plain string.
+     * Text lives under any of the keys below; the ref token can sit under ref,
+     * detail or hex. Both readers walk every element so the two lists stay
+     * index-aligned (the UI pairs them by position).
+     */
+    private val STEAL_TEXT_KEYS = listOf("line", "text", "what", "why", "note", "step", "takeaway", "lesson")
+    private val STEAL_REF_KEYS = listOf("ref", "detail", "hex")
+    private val REF_TOKEN = Regex("^r\\d{1,2}$", RegexOption.IGNORE_CASE)
+    private val REF_PREFIX = Regex("^r\\d{1,2}\\s*:\\s*", RegexOption.IGNORE_CASE)
+
     private fun stealLines(a: JSONArray?): List<String> {
         if (a == null) return emptyList()
         val out = mutableListOf<String>()
         for (i in 0 until a.length()) {
             val obj = a.optJSONObject(i)
-            val v = obj?.let { it.optString("line").ifEmpty { it.optString("what").ifEmpty { it.optString("why") } } }
-                ?: a.optString(i)
-            if (v.isNotEmpty()) out.add(v)
+            val v = obj?.let { o ->
+                STEAL_TEXT_KEYS.firstNotNullOfOrNull { k -> o.optString(k).trim().ifEmpty { null } }
+                    ?: o.keys().asSequence()
+                        .map { k -> o.optString(k).trim() }
+                        .firstOrNull { s -> s.isNotEmpty() && !REF_TOKEN.matches(s) }
+                        .orEmpty()
+            } ?: a.optString(i)
+            out.add(v.replace(REF_PREFIX, "").trim())
         }
         return out
     }
@@ -521,7 +537,13 @@ object BriefParse {
         val out = mutableListOf<String>()
         for (i in 0 until a.length()) {
             val obj = a.optJSONObject(i)
-            out.add(obj?.optString("ref")?.trim().orEmpty())
+            val token = obj?.let { o ->
+                STEAL_REF_KEYS.map { k -> o.optString(k).trim() }.firstOrNull { REF_TOKEN.matches(it) }
+                    ?: o.keys().asSequence()
+                        .map { k -> o.optString(k).trim() }
+                        .firstOrNull { REF_TOKEN.matches(it) }
+            }
+            out.add(token.orEmpty())
         }
         return out
     }

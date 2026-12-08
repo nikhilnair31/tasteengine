@@ -548,6 +548,7 @@ private fun BriefBody(
             if (brief.steal.isNotEmpty()) {
                 Section("steal", "steal") {
                     brief.steal.forEachIndexed { i, line ->
+                        if (line.isBlank()) return@forEachIndexed
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                             Text("·", color = t.accentStrong, fontSize = 13.sp, modifier = Modifier.width(12.dp))
                             Text(line, color = t.text, fontSize = 13.sp, fontFamily = AppFont, lineHeight = 18.sp)
