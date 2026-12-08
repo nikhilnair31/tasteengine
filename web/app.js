@@ -4236,11 +4236,11 @@ $("bulk-done")?.addEventListener("click", () => bulkFollowupStatus("done"));
 $("bulk-dismiss")?.addEventListener("click", () => bulkFollowupStatus("dismissed"));
 // icon-only buttons, real Material Symbols SVGs (single source: ICONS)
 if ($("bulk-delete")) $("bulk-delete").innerHTML = ic("trash");
-if ($("bulk-inspire")) $("bulk-inspire").innerHTML = ic("zap");
+if ($("bulk-inspire")) { $("bulk-inspire").innerHTML = ic("zap"); $("bulk-inspire").classList.add("is-accent"); }
 if ($("bulk-clear")) $("bulk-clear").innerHTML = ic("x");
-if ($("bulk-export")) $("bulk-export").innerHTML = ic("download");
+if ($("bulk-export")) { $("bulk-export").innerHTML = ic("download"); $("bulk-export").classList.add("is-accent"); }
 if ($("bulk-brief-delete")) $("bulk-brief-delete").innerHTML = ic("trash");
-if ($("bulk-done")) $("bulk-done").innerHTML = ic("check");
+if ($("bulk-done")) { $("bulk-done").innerHTML = ic("check"); $("bulk-done").classList.add("is-accent"); }
 if ($("bulk-dismiss")) {
   $("bulk-dismiss").innerHTML = ic("minus");
   // same weight as the posts bulk delete: dismiss is the destructive verb here
@@ -5266,7 +5266,7 @@ function rowRefCards(tokens, candidates) {
 
 /* Any inline vault ref strip opens the saved post in place. */
 document.addEventListener("click", (e) => {
-  const ref = e.target.closest && e.target.closest(".spark-ref[data-id]");
+  const ref = e.target.closest && e.target.closest(".spark-ref[data-id], .steal-post-link[data-id]");
   if (!ref) return;
   e.preventDefault();
   e.stopPropagation();
@@ -5726,10 +5726,18 @@ function renderBrief(result, jobId, job) {
     return String(s || "");
   };
   const stealItems = steal.map((s) => {
-    const line = stealLine(s).trim();
+    const token = s && typeof s === "object" && s.ref ? String(s.ref) : "";
+    const hit = token ? rowRefCards([token], refs)[0] : null;
+    const hitTitle = hit ? String(hit.title || hit.text || "").trim().replace(/\s+/g, " ") : "";
+    let line = stealLine(s).trim();
+    // a bare r-token is an internal key, not a sentence: show the post instead
+    if (/^r\d{1,2}$/i.test(line)) line = hitTitle;
     if (!line) return "";
-    const ref = s && typeof s === "object" && s.ref ? inspRefChips([s.ref], refs) : "";
-    return `<li>${esc(line)}${ref ? ` <span class="brief-steal-ref">${ref}</span>` : ""}</li>`;
+    const showLink = !!hit && !!hitTitle && hitTitle !== line;
+    const link = showLink
+      ? ` <button type="button" class="steal-post-link" data-id="${escAttr(String(hit.id))}">${esc(hitTitle.slice(0, 60))}</button>`
+      : "";
+    return `<li>${esc(line)}${link}</li>`;
   }).join("");
   // Nothing readable in the list: drop the section instead of drawing a header
   // over an empty box.
@@ -5754,8 +5762,8 @@ function renderBrief(result, jobId, job) {
       <button class="row-toggle${rendersOpen ? " open" : ""}" type="button" id="brief-renders-toggle" data-brief-row="renders" aria-expanded="${rendersOpen ? "true" : "false"}"><span>renders</span><span class="row-chev">${ic("chev-r", "sm")}</span></button>
       <div class="row-body${rendersOpen ? "" : " hidden"}" id="brief-renders-body">
         <div class="brief-render-actions">
-          <button type="button" class="chip render-quality" id="brief-render-quality" title="render quality: medium">M</button>
-          <div class="render-count">
+          <div class="render-group">
+            <button type="button" class="chip render-quality" id="brief-render-quality" title="render quality: medium">M</button>
             <button type="button" class="chip render-step" id="brief-render-minus" aria-label="fewer renders">−</button>
             <span class="render-count-n" id="brief-render-count">2</span>
             <button type="button" class="chip render-step" id="brief-render-plus" aria-label="more renders">+</button>

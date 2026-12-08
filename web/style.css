@@ -740,7 +740,8 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   transition: border-color var(--motion);
   display: flex; flex-direction: column;
 }
-.card, .card:hover { border: 0; }
+.card { border: 0; transition: transform var(--motion); }
+.card:hover { border: 0; transform: translateY(-2px); }
 .card-hover-actions {
   position: absolute; top: 6px; right: 6px; z-index: 2;
   display: flex; gap: 4px;
@@ -825,6 +826,10 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 }
 .bulk-btn .ic svg { width: 17px; height: 17px; }
 .bulk-btn:hover { border-color: var(--accent-dim); color: var(--accent-strong); }
+#bulk-bar .bulk-btn.is-accent {
+  color: #ffd9e3; border-color: var(--accent-strong);
+  background: color-mix(in srgb, var(--accent-strong) 22%, transparent);
+}
 /* The generic .danger helper forces color: var(--danger) !important; the
    ID-scoped rules below win on specificity so the delete icon stays readable. */
 #bulk-bar .bulk-btn.danger,
@@ -2292,15 +2297,28 @@ a.fu-title:hover { color: var(--accent-strong); }
 .brief-renders { margin: 14px 0 6px; }
 .brief-renders .row-toggle { width: 100%; }
 .brief-render-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 4px 0 12px; }
-/* one row of identical squares: quality, minus, plus, render */
-.brief-render-actions > .chip,
-.brief-render-actions > .render-count .chip,
+/* one chrome rectangle holding quality + stepper, render verb pushed right */
+.brief-render-actions { justify-content: space-between; }
+.render-group {
+  display: inline-flex; align-items: stretch; height: 36px; box-sizing: border-box;
+  border: 1px solid var(--line-strong); background: var(--surface);
+}
+.render-group > * {
+  height: 34px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 0; background: transparent; box-sizing: border-box;
+}
+.render-group .render-quality { width: 40px; color: var(--text); }
+.render-group .render-quality.is-on { color: var(--accent-strong); }
+.render-group .render-step { width: 34px; color: var(--accent-strong); font-size: .95rem; }
+.render-group .render-step.is-off { color: var(--muted); opacity: .5; }
+.render-group .render-count-n {
+  min-width: 26px; text-align: center; font-size: .82rem; color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
 .brief-render-actions > .btn-primary {
-  width: 36px; height: 36px; min-width: 36px; min-height: 36px;
-  box-sizing: border-box; padding: 0;
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
 }
-.brief-render-actions > .render-count { height: 36px; }
 .brief-render-actions > .btn-primary .ic svg { width: 16px; height: 16px; }
 .brief-render-actions > .btn-primary.is-busy { opacity: .55; cursor: progress; }
 .render-count { display: inline-flex; align-items: center; gap: 2px; }
@@ -2440,7 +2458,7 @@ a.fu-title:hover { color: var(--accent-strong); }
 .inspire-output { padding: 12px 24px 22px; }
 .inspire-head { display: flex; align-items: center; gap: 8px; margin-top: 0; min-width: 0; }
 .inspire-head h3 {
-  color: var(--accent-strong); font-size: 1.15rem; font-weight: 700; letter-spacing: .02em;
+  color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.28); font-size: 1.15rem; font-weight: 700; letter-spacing: .02em;
   margin: 0; flex: 0 1 auto; min-width: 0;
 }
 .inspire-head .inspire-tool-actions { margin-left: 0; }
@@ -3180,6 +3198,12 @@ body.rail-hover #detail {
 .brief-chip.quality.mild { color: #ffd9e3; border-color: var(--accent-strong); background: rgba(228, 98, 139, .28); }
 .brief-chip.quality.obvious, .brief-chip.quality.template { color: #fff; border-color: #ff5470; background: rgba(255, 84, 112, .32); }
 .brief-steal-ref { display: inline-block; margin-left: 6px; }
+.steal-post-link {
+  display: inline; padding: 0; margin: 0; background: transparent; border: 0;
+  border-bottom: 1px solid currentColor; color: #fff; font: inherit;
+  font-size: .92em; cursor: pointer; text-align: left;
+}
+.steal-post-link:hover { color: #ffd9e3; }
 .brief-steal-ref .inspire-ref-chip { padding: 1px 6px; font-size: .64rem; }
 
 /* ---------- Inspire: same furniture as the vault, same card language ---------- */
