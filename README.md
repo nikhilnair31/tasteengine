@@ -109,6 +109,22 @@ opens first. Ctrl/shift-click collects cards into a tray with the same verbs, an
 one selection module drives the posts grid, the briefs gallery and follow-ups, so
 all three behave the same way.
 
+### On a phone
+
+Below 561px the site becomes a three-tab app: posts, follow-ups, inspire. The bar
+along the bottom switches views, and everything else hides behind one floating
+button: it opens a single sheet whose first field follows the tab — vault search
+on posts, a scoped search inside follow-ups, trash or cleanup, and "ask for an
+idea" with a brief/sparks toggle on inspire. The same sheet carries filters, sort
+and density, then cleanup, trash and settings; filters and sort take the sheet
+over and one `back` returns to the list. Phone density is three columns (dense),
+two (regular) or one (exploded).
+
+Cards on a phone are the picture alone: no hover cluster, no per-card icons. Press
+and hold a card to open its action row and start a selection. The inspire tab is
+the same wall — briefs render as pictures, and an open brief uses the wall's
+gutters rather than a second inset.
+
 ### Browser extension
 
 Load `extension/chrome` unpacked in Chrome, Edge or Brave. For Firefox and Zen,
@@ -169,7 +185,8 @@ default is `http://localhost:8770`; from an emulator use `http://10.0.2.2:8770`.
 
 The app is a client: grid, detail, inspire, follow-ups, cleanup, trash, and a
 share target so any app's share sheet can save into the vault. Current build:
-**0.15.0** (versionCode 75). Selection bars are icon-only with the same hairline
+**0.18.1** (versionCode 106). Returning from a post restores the grid to the
+position it was left at, on every tab. Selection bars are icon-only with the same hairline
 as the buttons beside them: posts carry a bolt (build from the selection) and a
 trash, follow-ups carry done and dismiss, the inspire gallery carries a trash for
 long-pressed briefs. Settings stay local to the device on purpose; there is no

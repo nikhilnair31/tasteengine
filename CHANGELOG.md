@@ -32,6 +32,27 @@ follow semantic versioning.
 
 ### Fixed
 
+- **Returning from a post no longer throws you to the top of the app (Android
+  0.18.1).** Tabs were exclusive branches of one `when`, so opening a post removed
+  the tab subtree and every scroll state inside it. A `SaveableStateHolder` keyed
+  per tab keeps each tab's scroll offset and search text across that round trip.
+
+- **The phone site is one sheet behind one button.** The bottom bar is posts /
+  follow-ups / inspire; the floating button opens a sheet that takes its verb from
+  the open tab (vault search, a scoped search in follow-ups / trash / cleanup, or
+  "ask for an idea" with a brief/sparks toggle on inspire) and carries the same
+  filters / sort / density / cleanup / trash / settings chips below it. Filters and
+  sort drill into the sheet and one `back` returns. Density now actually changes
+  the column count on a phone (3 / 2 / 1) — every masonry host used to clamp the
+  card target to 150px, so all three presets produced the same layout. Cards on a
+  phone are the picture alone; press and hold opens the action row.
+
+- **Follow-ups, inspire and cleanup could not be opened on a phone.** The
+  document click-outside handler closed any view whose id or button was not in its
+  whitelist, and the bottom bar (and the floating button, and the drawer's parked
+  panel host) were not in it: the view opened and was closed inside the same
+  click. Settings only worked because it is not in that close list.
+
 - **Sparks sheets could come back empty.** The schema wall required exactly
   `title` / `one_liner` / `why_now`, so a model that answered with `name` / `line`
   / `why` had every row dropped and the job failed with a bare count. Field reads
