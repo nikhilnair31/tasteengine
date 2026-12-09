@@ -30,7 +30,33 @@ follow semantic versioning.
   `format` = `json` | `md` | `html`. MCP 32 → 34 tools, and `te preview <job>`
   covers the CLI.
 
+### Changed
+
+- **Colours in a post act like a filter, not just a clipboard.** Clicking a
+  swatch copies the hex and now says so (a tick for 1.5s; the 2px ring was
+  invisible). Shift/cmd-click collects colours into the palette filter, so
+  several swatches make a multi-colour search and each selected one keeps a ring.
+- **Follow-ups open scoped to the post you came from.** The detail's
+  `N follow-ups` chip lands in the follow-ups view filtered to that item — a
+  scope line names the post, its card is scrolled to and outlined, and
+  `show all follow-ups` clears the scope. Before, it opened all ~1700 rows with
+  nothing marking the post.
+- **Explainer prose no longer repeats hex codes.** The palette row already shows
+  them, so `(almost #000000)` and `(#8B0000 to #DC143C)` are stripped from
+  summary, visuals, mood, style dna and why-it-fits.
+
 ### Fixed
+
+- **A follow-up older than the newest 300 could not be found.** `/api/followups`
+  caps at 300 rows and the browser searched that page, so typing a real
+  follow-up's name (`blood vial`) returned "no follow-ups match this filter"
+  while the row existed. The endpoint now takes `q` and `item_id` and filters in
+  SQL; the client sends the term instead of filtering a truncated list.
+
+- **The URL rewound under a view opened straight after closing a post.**
+  `closeDetail()` pops a history entry and the pop is async, so the follow-ups
+  push landed first and the URL fell back to `/posts` a frame later. The chip
+  path now awaits the pop before pushing the view.
 
 - **Returning from a post no longer throws you to the top of the app (Android
   0.18.1).** Tabs were exclusive branches of one `when`, so opening a post removed
