@@ -44,11 +44,13 @@ follow semantic versioning.
   chips and the search box go through the server too: a browser-side filter only
   ever saw the rows it had already fetched, which is also why the kind counts now
   appear only once the whole filtered set is loaded.
-- **A post's follow-up chip highlights instead of scoping.** It opens the whole
-  follow-ups view, pulses the card and scrolls to it. If the follow-up is far down
-  the list it does not page through twenty screens: it puts that follow-up's title
-  in the search box (visible, clearable) and pulses the result. The scope bar
-  with "follow-ups from …" and "show all follow-ups" is gone.
+- **A post's follow-up chip shows *that post's* follow-ups.** It opens the
+  follow-ups view scoped to the item (`item_id`) with the post's title in the
+  search box, so a post with four follow-ups shows four cards and clearing the ×
+  returns the whole list. An earlier pass searched a single follow-up's title
+  instead, which showed one card for a post that had four. The first card pulses
+  so the eye lands. The scope bar with "follow-ups from …" and "show all
+  follow-ups" stays gone.
 - **Explainer prose no longer repeats hex codes.** The palette row already shows
   them, so `(almost #000000)` and `(#8B0000 to #DC143C)` are stripped from
   summary, visuals, mood, style dna and why-it-fits.

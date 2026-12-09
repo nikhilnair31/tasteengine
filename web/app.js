@@ -726,6 +726,8 @@ async function loadFollowups(reset = true) {
   });
   if (fuQuery.trim()) params.set("q", fuQuery.trim());
   if (fuFilterKind) params.set("kind", fuFilterKind);
+  // Exact scope from a post's follow-up chip; the search box carries its title.
+  if (fuTargetItem) params.set("item_id", fuTargetItem);
   try {
     const data = await api("/api/followups?" + params.toString());
     if (data.error) throw new Error(data.error);
@@ -744,7 +746,7 @@ async function loadFollowups(reset = true) {
   } finally {
     fuLoading = false;
   }
-  if (reset && fuTargetItem) fuRevealTarget();
+  if (reset && fuTargetItem) fuPulseFirst();
 }
 
 /* The wall sorts on the server, so the follow-ups must too: a page window cannot
@@ -786,49 +788,18 @@ function renderFollowups() {
   fuRenderRows(fuItems);
 }
 
-/* Landed from a post's follow-up chip. The view stays the WHOLE list — the
-   promise is only "here it is", so the card pulses. Look in the rows already
-   loaded first, walk a couple of pages if needed, and past that search the
-   follow-up's own title instead of paging through twenty screens of cards. The
-   search box then says what happened and clearing it brings the list back. */
-let fuRevealBusy = false;
-async function fuRevealTarget() {
-  const want = fuTargetItem;
-  if (!want || fuRevealBusy) return;
-  fuRevealBusy = true;
-  try {
-    if (fuPulseCard(want)) return;
-    for (let guard = 0; guard < 2; guard++) {
-      if (want !== fuTargetItem || fuOffset >= fuTotal || fuLoading) break;
-      await loadFollowups(false);
-      if (fuPulseCard(want)) return;
-    }
-    if (want !== fuTargetItem) return;
-    const data = await api(`/api/followups?status=${encodeURIComponent(fuStatus)}&item_id=${encodeURIComponent(want)}&limit=1`);
-    const row = (data.items || [])[0];
-    const term = row ? String(row.title || "").trim() : "";
-    if (!term || want !== fuTargetItem) return;
-    fuQuery = term;
-    const q = $("search-q");
-    if (q) { q.value = term; syncClearState(q); }
-    await loadFollowups(true);
-    fuPulseCard(want);
-  } catch (err) {
-    /* leave the list as it is — the follow-ups are still all there */
-  } finally {
-    fuRevealBusy = false;
-  }
-}
-
-function fuPulseCard(itemId) {
+/* Landed from a post's follow-up chip. The view is scoped to that post through
+   fuTargetItem and the search box shows its title, so a post with four follow-ups
+   shows four cards. Pulse the first one so the eye lands. */
+function fuPulseFirst() {
+  if (!fuTargetItem) return;
   const list = $("followups-list");
-  const card = Array.from(list.querySelectorAll(".fu-card")).find((c) => c.dataset.item === itemId);
-  if (!card) return false;
+  const card = Array.from(list.querySelectorAll(".fu-card")).find((c) => c.dataset.item === fuTargetItem);
+  if (!card) return;
   card.scrollIntoView({ block: "center", behavior: "auto" });
   card.classList.add("fu-flash");
   clearTimeout(fuFlashTimer);
-  fuFlashTimer = setTimeout(() => card.classList.remove("fu-flash"), 2600);
-  return true;
+  fuFlashTimer = setTimeout(() => card.classList.remove("fu-flash"), 2200);
 }
 
 function sortFollowups(items) {
@@ -5350,9 +5321,14 @@ function bindDetailEvents(it, opts) {
       e.stopPropagation();
       // Scope the follow-ups to THIS post and come back scrolled to the card,
       // instead of opening the whole list with nothing marking the post.
+      // Scope to the post AND put its title in the search box: the box is the
+      // visible state, the item id is what makes the match exact. Searching a
+      // single follow-up's title here showed one card for a post with four.
       fuTargetItem = it.id;
-      fuTargetTitle = displayTitle(it);
-      fuQuery = "";
+      fuTargetTitle = displayTitle(it) || "";
+      fuQuery = fuTargetTitle;
+      const q = $("search-q");
+      if (q) { q.value = fuQuery; syncClearState(q); }
       closeDetail();
       // closeDetail pops the detail's history entry, and that pop is async: the
       // view push has to wait for it or the URL rewinds to /posts a frame later
