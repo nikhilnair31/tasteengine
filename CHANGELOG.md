@@ -53,6 +53,17 @@ follow semantic versioning.
   them, so `(almost #000000)` and `(#8B0000 to #DC143C)` are stripped from
   summary, visuals, mood, style dna and why-it-fits.
 
+### Added
+
+- **A clear (×) inside every search and ask bar.** Posts, follow-ups, the inspire
+  ask bar and both bars in the phone's command sheet show a 26px × at the right
+  end of the field while there is text. Clearing re-runs the search so the list
+  actually comes back (posts, follow-ups, trash, cleanup); the inspire ask bars
+  only empty, because submitting an empty ask builds nothing. The browser's own
+  `::-webkit-search-cancel-button` is switched off so there is never a double ×.
+  The handler is delegated on `document` — the inspire bar and the command sheet
+  are rebuilt on view switches, and a per-node listener died with the node.
+
 ### Fixed
 
 - **A follow-up older than the newest 300 could not be found.** `/api/followups`

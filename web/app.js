@@ -810,7 +810,7 @@ async function fuRevealTarget() {
     if (!term || want !== fuTargetItem) return;
     fuQuery = term;
     const q = $("search-q");
-    if (q) q.value = term;
+    if (q) { q.value = term; syncClearState(q); }
     await loadFollowups(true);
     fuPulseCard(want);
   } catch (err) {
@@ -3293,6 +3293,53 @@ $("f-clear").addEventListener("click", () => {
 });
 
 /* ---------- search / load ---------- */
+/* A clear (×) inside every search / ask bar, shown only while there is text.
+   Posts, follow-ups, trash and cleanup re-run the search so the list actually
+   comes back; the inspire ask boxes only empty (submitting an empty brief would
+   build nothing). Call syncClearState() after setting a field's value in code,
+   since that fires no input event. */
+function syncClearState(input) {
+  const targets = input ? [input] : ["search-q", "brief-q", "cmd-search-q", "cmd-ask-q"]
+    .map((id) => $(id)).filter(Boolean);
+  for (const el of targets) {
+    const btn = document.querySelector(`[data-clear-for="${el.id}"]`);
+    if (btn) btn.classList.toggle("hidden", !el.value);
+  }
+}
+/* Delegated, not per-node: the inspire bar and the command sheet are rebuilt on
+   view switches, and a node that gets replaced takes its listener with it. */
+document.addEventListener("click", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest("[data-clear-for]") : null;
+  if (!btn) return;
+  const input = $(btn.dataset.clearFor);
+  if (!input) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!input.value) { syncClearState(input); return; }
+  input.value = "";
+  syncClearState(input);
+  input.focus();
+  // The inspire ask boxes only empty: submitting an empty ask builds nothing.
+  if (input.id === "brief-q" || input.id === "cmd-ask-q") return;
+  const form = input.form || input.closest("form");
+  if (form) {
+    if (form.requestSubmit) form.requestSubmit();
+    else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+  }
+});
+document.addEventListener("mousedown", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest("[data-clear-for]") : null;
+  if (btn) e.preventDefault();   // keep the caret in the field
+}, true);
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t && t.matches && t.matches("input[type='search']")) syncClearState(t);
+}, true);
+for (const btn of document.querySelectorAll("[data-clear-for]")) {
+  btn.type = "button";
+  syncClearState($(btn.dataset.clearFor));
+}
+
 $("search-form").addEventListener("submit", (e) => {
   e.preventDefault();
   doSearch();
@@ -7167,6 +7214,7 @@ function openExternalUrl(url) {
       // posts run the vault search. Writing state.query directly here is what
       // dumped a follow-ups search into the posts tab.
       $("search-q").value = q;
+      syncClearState($("search-q"));
       closeOverlay(true);
       doSearch();
     });
@@ -7350,6 +7398,7 @@ function openExternalUrl(url) {
       // The browser can restore old form text after a reload. The landing
       // feed starts without a query, so keep the field consistent with it.
       $("search-q").value = state.query;
+      syncClearState($("search-q"));
       await refresh({ replace: true });
       if (!saved) restoreView();
       if (saved) openDetail(saved);

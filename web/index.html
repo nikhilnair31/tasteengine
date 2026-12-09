@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261209-fu-reveal">
+<link rel="stylesheet" href="/style.css?v=20261209-clear-x">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -62,6 +62,7 @@
     <div class="toolbar" id="toolbar">
       <form id="search-form" class="searchbox">
         <input id="search-q" type="search" placeholder="search the vault…" autocomplete="off">
+        <button type="button" class="search-clear hidden" data-clear-for="search-q" title="clear" aria-label="clear search"><svg viewBox="0 0 24 24"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>
         <button type="submit" class="submit" title="search"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></button>
         <button id="btn-view-refresh" type="button" class="inspire-btn hidden" title="refresh current view" aria-label="refresh current view"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></span></button>
       </form>
@@ -210,6 +211,7 @@
       <div id="brief-bar" class="brief-bar">
         <form id="brief-form" class="searchbox" autocomplete="off" onsubmit="return false">
           <input id="brief-q" type="search" maxlength="600" placeholder="ask for an idea…">
+        <button type="button" class="search-clear hidden" data-clear-for="brief-q" title="clear" aria-label="clear the ask"><svg viewBox="0 0 24 24"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>
           <button id="brief-go" type="submit" class="submit" title="build a brief from this ask" aria-label="build a brief"><span class="ic"><svg viewBox="0 0 24 24"><line x1="4" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></span></button>
         </form>
         <div class="tool-actions" role="group" aria-label="brief tools">
@@ -245,11 +247,13 @@
         <button id="cmd-back" class="cmd-back hidden" type="button" title="back to search and filters">‹ back</button>
         <form id="cmd-search-form" class="cmd-searchbox">
           <input id="cmd-search-q" type="search" placeholder="search the vault…" autocomplete="off">
+        <button type="button" class="search-clear hidden" data-clear-for="cmd-search-q" title="clear" aria-label="clear search"><svg viewBox="0 0 24 24"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>
           <button type="submit" title="search"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></button>
         </form>
         <!-- Inspire tab: the FAB opens this instead of vault search -->
         <form id="cmd-ask-form" class="cmd-searchbox hidden">
           <input id="cmd-ask-q" type="search" maxlength="600" placeholder="ask for an idea…" autocomplete="off">
+        <button type="button" class="search-clear hidden" data-clear-for="cmd-ask-q" title="clear" aria-label="clear the ask"><svg viewBox="0 0 24 24"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>
           <button type="submit" title="find an idea" aria-label="find an idea"><span class="ic"><svg viewBox="0 0 24 24"><line x1="4" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></span></button>
         </form>
         <div id="cmd-ask-modes" class="cmd-modes hidden">
@@ -459,6 +463,6 @@
   </section>
 </div>
 
-<script src="/app.js?v=20261209-fu-reveal"></script>
+<script src="/app.js?v=20261209-clear-x"></script>
 </body>
 </html>

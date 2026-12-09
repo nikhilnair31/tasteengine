@@ -325,7 +325,7 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
   box-shadow: 0 12px 48px rgba(0,0,0,.5);
   max-width: 92vw; box-sizing: border-box;
 }
-.cmd-searchbox { display: flex; gap: 8px; }
+.cmd-searchbox { position: relative; display: flex; gap: 8px; }
 .cmd-searchbox input {
   flex: 1; height: 48px; padding: 0 16px; min-width: 0;
   background: var(--bg2); border: 1px solid var(--line-strong);
@@ -386,7 +386,7 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 }
 .brand-mark { width: 34px; height: 34px; object-fit: contain; flex: none; }
 .mark { color: var(--accent-strong); margin-right: 0; }
-.searchbox { display: flex; flex: 1; min-width: 220px; gap: 10px; }
+.searchbox { position: relative; display: flex; flex: 1; min-width: 220px; gap: 10px; }
 .searchbox input { flex: 1; border-radius: 0; height: 52px; padding: 0 16px; }
 .searchbox button, .ghost {
   background: transparent; border: 1px solid var(--line); border-radius: 0;
@@ -403,6 +403,44 @@ html[data-boot-pending] #toolbar { visibility: hidden; }
 .searchbox button .ic { display: flex; }
 .searchbox button .ic svg { display: block; }
 .searchbox button[type="submit"] { background: var(--surface2); border-color: var(--line); color: var(--text); }
+/* Clearing the field. The browser's own cancel button does not survive the
+   skin, so this is ours: a 26px × inside the field, right next to the submit
+   button, shown only while there is text. */
+/* Two IDs on the toolbar form on purpose: `#toolbar .searchbox button` sizes
+   EVERY button in the bar (48px, bordered) and a single-class rule cannot beat
+   it, so the × came out as a fat square. */
+#toolbar #search-form .search-clear,
+#brief-form .search-clear,
+#cmd-search-form .search-clear,
+#cmd-ask-form .search-clear {
+  position: absolute; top: 50%; right: 68px; transform: translateY(-50%);
+  width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; margin: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; border: 0; border-radius: 0;
+  color: var(--field-muted); cursor: pointer; opacity: .75;
+  transition: opacity var(--motion), color var(--motion);
+}
+#brief-form .search-clear { right: 62px; }
+#cmd-search-form .search-clear, #cmd-ask-form .search-clear { right: 62px; width: 24px; height: 24px; }
+#toolbar #search-form .search-clear:hover,
+#brief-form .search-clear:hover,
+#cmd-search-form .search-clear:hover,
+#cmd-ask-form .search-clear:hover {
+  opacity: 1; color: var(--text); background: transparent; border: 0;
+}
+#toolbar #search-form .search-clear.hidden,
+#brief-form .search-clear.hidden,
+#cmd-search-form .search-clear.hidden,
+#cmd-ask-form .search-clear.hidden { display: none !important; }
+#toolbar #search-form .search-clear svg,
+#brief-form .search-clear svg,
+#cmd-search-form .search-clear svg,
+#cmd-ask-form .search-clear svg {
+  width: 13px; height: 13px; stroke: currentColor; stroke-width: 2.2; fill: none;
+}
+.searchbox input[type="search"], .cmd-searchbox input[type="search"] { padding-right: 44px; }
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 .searchbox button[type="submit"]:hover { background: var(--surface2); border-color: var(--accent-dim); color: var(--accent-strong); }
 .searchbox button.inspire-btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); width: 56px; min-width: 56px; }
 .searchbox button.inspire-btn:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
