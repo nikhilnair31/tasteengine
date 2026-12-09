@@ -8,7 +8,7 @@ const SERVER_KEY = "tv-server";
 
 let state = {
   creds: null,
-  filter: { kind: "", hue: "", source: "", tag: "" },
+  filter: { kind: "", hue: "", source: "", tag: "", palette: "" },
   sort: "random",
   offset: 0,
   query: "",
@@ -1840,6 +1840,8 @@ $("cleanup-delete").addEventListener("click", async (e) => {
     const result = await api("/api/cleanup/delete", { method: "POST", body: { ids: delIds } });
     status.className = "import-status success";
     status.textContent = `deleted ${Number(result.deleted || 0).toLocaleString()} · ${Number(result.missing || 0).toLocaleString()} missing`;
+    const trashedIds = delIds.filter((id) => !(result.missing || []).includes(id));
+    if (trashedIds.length) pushUndo(`trashed ${trashedIds.length} cards`, () => restoreItems(trashedIds));
     // Rebuild selection state and rescan.
     cleanupSel = {};
     cleanupGroups = [];
@@ -1929,6 +1931,8 @@ $("cleanup-type-delete").addEventListener("click", async (e) => {
     const result = await api("/api/cleanup/delete", { method: "POST", body: { ids } });
     status.className = "import-status success";
     status.textContent = `deleted ${Number(result.deleted || 0).toLocaleString()} · ${Number(result.missing || 0).toLocaleString()} missing`;
+    const trashedIds = ids.filter((id) => !(result.missing || []).includes(id));
+    if (trashedIds.length) pushUndo(`trashed ${trashedIds.length} cards`, () => restoreItems(trashedIds));
     cleanupSel = {};
     cleanupGroups = [];
     btn.classList.add("hidden");
@@ -2862,6 +2866,91 @@ function initHuePopup() {
   initHuePicker();
 }
 
+/* ---------- multi-colour palette search ----------
+   Picks colours from a native colour input and requires EVERY one of them to
+   show up in the cover palette. The vault stores ~10 quantised swatches per
+   image, so a click on a saved swatch matches exactly; hand-typed hexes are
+   widened by ~3 buckets server-side. Empty string = filter off. */
+function paletteList() {
+  return (state.filter.palette || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+function updatePaletteTrigger() {
+  const trigger = $("palette-trigger");
+  if (!trigger) return;
+  const list = paletteList();
+  trigger.textContent = list.length ? `${list.length} colour${list.length > 1 ? "s" : ""}` : "all";
+  trigger.classList.toggle("is-set", list.length > 0);
+}
+
+function repaintPalettePicker() {
+  updatePaletteTrigger();
+  const picked = $("palette-picked");
+  if (!picked) return;
+  const list = paletteList();
+  picked.innerHTML = list.length
+    ? list
+        .map(
+          (hex) =>
+            `<button type="button" class="palette-chip" data-hex="${esc(hex)}" title="remove this colour">` +
+            `<span class="palette-dot" style="background:${esc(hex)}"></span>${esc(hex)}` +
+            `<span class="palette-x">×</span></button>`
+        )
+        .join("")
+    : '<span class="palette-hint">no colours yet</span>';
+  for (const chip of picked.querySelectorAll(".palette-chip")) {
+    chip.addEventListener("click", () => {
+      state.filter.palette = paletteList().filter((h) => h !== chip.dataset.hex).join(",");
+      applyPaletteFilter();
+    });
+  }
+}
+
+function applyPaletteFilter() {
+  state.offset = 0;
+  repaintPalettePicker();
+  refresh({ replace: true });
+}
+
+function initPalettePicker() {
+  const trigger = $("palette-trigger");
+  const popup = $("palette-popup");
+  const input = $("palette-input");
+  const addBtn = $("palette-add");
+  const clearBtn = $("palette-clear");
+  if (!trigger || !popup || !input || !addBtn) return;
+
+  trigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    popup.classList.toggle("hidden");
+    if (!popup.classList.contains("hidden")) repaintPalettePicker();
+  });
+  document.addEventListener("click", (e) => {
+    if (!popup.classList.contains("hidden") && !popup.contains(e.target) && e.target !== trigger) {
+      popup.classList.add("hidden");
+    }
+  });
+
+  const addCurrent = () => {
+    const hex = (input.value || "").toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(hex)) return;
+    const list = paletteList();
+    if (list.includes(hex)) return;
+    state.filter.palette = [...list, hex].join(",");
+    applyPaletteFilter();
+  };
+  addBtn.addEventListener("click", addCurrent);
+  input.addEventListener("change", addCurrent);
+
+  clearBtn.addEventListener("click", () => {
+    state.filter.palette = "";
+    applyPaletteFilter();
+    popup.classList.add("hidden");
+  });
+
+  repaintPalettePicker();
+}
+
 /* ---------- free hue picker (SV pad + spectrum + hex) ---------- */
 let huePickerHsv = { h: 0, s: 1, v: 1 };
 let hueSnapTimer = null;
@@ -3075,7 +3164,8 @@ function wedgeClip(startDeg, endDeg) {
 }
 
 $("f-clear").addEventListener("click", () => {
-  state.filter = { kind: "", hue: "", source: "", tag: "" };
+  state.filter = { kind: "", hue: "", source: "", tag: "", palette: "" };
+  repaintPalettePicker();
   $("f-clear").classList.add("hidden");
   state.offset = 0;
   refresh({ replace: true });
@@ -3171,6 +3261,7 @@ async function refresh({ replace = false } = {}) {
   if (f.hue) params.set("hue", f.hue);
   if (f.source) params.set("source", f.source);
   if (f.tag) params.set("tag", f.tag);
+  if (f.palette) params.set("palette", f.palette);
   params.set("sort", state.sort);
   if (!state.query) {
     params.set("seed", state.seed);
@@ -3894,6 +3985,86 @@ function recordInteraction(card) {
   api("/api/items/" + encodeURIComponent(id) + "/interact", { method: "POST" }).catch(() => {});
 }
 
+/* ---------- undo stack ----------
+   Every action the API can reverse pushes its inverse here. The newest entry
+   runs from the toast button or ⌘Z / Ctrl+Z. Capped so a long session cannot
+   pin stale closures. Nothing here decides what is undoable — the callers do,
+   because only they know the inverse call. */
+const UNDO_LIMIT = 20;
+const undoStack = [];
+let undoTimer = 0;
+
+function undoToastEl() {
+  let el = document.getElementById("undo-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "undo-toast";
+    el.className = "undo-toast hidden";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.innerHTML =
+      '<span class="undo-toast-label"></span>' +
+      '<button type="button" class="undo-toast-btn">undo</button>' +
+      '<button type="button" class="undo-toast-dismiss" aria-label="dismiss">×</button>';
+    document.body.appendChild(el);
+    el.querySelector(".undo-toast-btn").addEventListener("click", () => runUndo());
+    el.querySelector(".undo-toast-dismiss").addEventListener("click", hideUndoToast);
+  }
+  return el;
+}
+
+function showUndoToast(label) {
+  const el = undoToastEl();
+  el.querySelector(".undo-toast-label").textContent = label;
+  el.classList.remove("hidden");
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndoToast, 8000);
+}
+
+function hideUndoToast() {
+  const el = document.getElementById("undo-toast");
+  if (el) el.classList.add("hidden");
+}
+
+function pushUndo(label, undoFn) {
+  undoStack.push({ label, undo: undoFn });
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  showUndoToast(label);
+}
+
+async function runUndo() {
+  const entry = undoStack.pop();
+  if (!entry) return;
+  hideUndoToast();
+  try {
+    await entry.undo();
+  } catch (err) {
+    pushUndo("undo failed — " + entry.label, entry.undo);
+  }
+}
+
+function undoKeyIsTyping(e) {
+  const t = e.target;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!(e.key === "z" || e.key === "Z")) return;
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return;
+  if (undoKeyIsTyping(e) || !undoStack.length) return;
+  if (!$("detail")?.classList.contains("hidden") && document.activeElement?.closest?.("#detail")) return;
+  e.preventDefault();
+  runUndo();
+});
+
+async function restoreItems(ids) {
+  for (const id of ids) {
+    await api(`/api/trash/${encodeURIComponent(id)}/restore`, { method: "POST", body: {} });
+  }
+  hideUndoToast();
+  await refresh({ replace: true });
+}
+
 async function deleteItem(id) {
   if (!window.confirm("move this card to trash? you can restore it later.")) return false;
   try {
@@ -3915,6 +4086,7 @@ async function deleteItem(id) {
       if (match) count.textContent = Math.max(0, parseInt(match[0].replace(/,/g, ""), 10) - 1).toLocaleString();
     }
     masonry();
+    pushUndo("card trashed", () => restoreItems([id]));
     return true;
   } catch (err) {
     if (err.message !== "auth required") window.alert("delete failed: " + err.message);
@@ -4105,6 +4277,8 @@ async function bulkDeleteSelected() {
   const removed = ids.slice(0, 100);
   try {
     const result = await api("/api/cleanup/delete", { method: "POST", body: { ids: removed } });
+    const trashedIds = removed.filter((id) => !(result.missing || []).includes(id));
+    if (trashedIds.length) pushUndo(`trashed ${trashedIds.length} cards`, () => restoreItems(trashedIds));
     const gone = new Set(removed);
     document.querySelectorAll("#grid .card[data-id]").forEach((el) => {
       if (gone.has(el.dataset.id)) el.remove();
@@ -4700,6 +4874,11 @@ function detailMediaHtml(it) {
     }
     if (m.kind === "file") {
       return `<div class="detail-media detail-file"><span class="detail-file-kind">file</span><span class="detail-file-name">${esc(m.original_name || "file attachment")}</span><a class="detail-file-download" data-src="${esc(src)}" download="${esc(m.original_name || "attachment")}">download</a></div>`;
+    }
+    if (m.kind === "video" && (m.file || m.thumb)) {
+      // inline playback — the old panel only ever showed the poster image, so
+      // every reel/gif meant closing the card and opening the source site.
+      return `<div class="detail-video-wrap"><video class="detail-media detail-video" controls playsinline preload="metadata" loop data-src="${esc(m.file || m.thumb)}"></video></div>`;
     }
     return src ? `<img class="detail-media" data-src="${esc(src)}">` : "";
   }).join("");
@@ -6599,6 +6778,7 @@ function openExternalUrl(url) {
   // The whole file has evaluated by now, so ICONS/HUE_COLORS exist.
   syncGridSizeButton();
   initHuePopup();
+  initPalettePicker();
   initFab();
   initRailHover();
   initInspirePreview();

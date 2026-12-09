@@ -168,6 +168,70 @@ fn row_palette(palette_json: &str) -> Vec<(String, f64)> {
     out
 }
 
+fn hex_rgb(hex: &str) -> Option<(i32, i32, i32)> {
+    let h = hex.trim().trim_start_matches('#');
+    if h.len() != 6 {
+        return None;
+    }
+    let b = |i: usize| i32::from_str_radix(&h[i..i + 2], 16).ok();
+    Some((b(0)?, b(2)?, b(4)?))
+}
+
+/// Item ids whose cover palette holds EVERY colour in `spec`.
+///
+/// `spec` is a comma separated hex list (`ff00cc,111111`). Palettes are
+/// quantised to multiples of 8 per channel by the extractor, so an exact match
+/// on a picked swatch works; TOL widens it to ~3 buckets for hand-typed hexes.
+/// Entries under MIN_PCT are the 0.0% tail and are ignored — they would match
+/// everything. Returns None when the spec carries no usable colour (caller then
+/// skips filtering entirely).
+pub fn palette_match_ids(conn: &Connection, spec: &str) -> Option<std::collections::HashSet<String>> {
+    const TOL: i32 = 24;
+    const MIN_PCT: f64 = 1.0;
+    let want: Vec<(i32, i32, i32)> = spec
+        .split(',')
+        .filter_map(hex_rgb)
+        .collect();
+    if want.is_empty() {
+        return None;
+    }
+    let mut out: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut seen: std::collections::HashMap<String, Vec<(i32, i32, i32)>> =
+        std::collections::HashMap::new();
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT item_id, palette FROM media WHERE palette IS NOT NULL AND palette NOT IN ('', '[]')",
+    ) else {
+        return Some(out);
+    };
+    let Ok(rows) = stmt.query_map([], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+    }) else {
+        return Some(out);
+    };
+    for (item_id, palette) in rows.flatten() {
+        let entry = seen.entry(item_id).or_default();
+        for (hexv, pct) in row_palette(&palette) {
+            if pct < MIN_PCT {
+                continue;
+            }
+            if let Some(rgb) = hex_rgb(&hexv) {
+                entry.push(rgb);
+            }
+        }
+    }
+    for (item_id, colors) in seen.iter() {
+        let hit = want.iter().all(|w| {
+            colors.iter().any(|c| {
+                (c.0 - w.0).abs() <= TOL && (c.1 - w.1).abs() <= TOL && (c.2 - w.2).abs() <= TOL
+            })
+        });
+        if hit {
+            out.insert(item_id.clone());
+        }
+    }
+    Some(out)
+}
+
 fn aggregate_palettes(rows: &[Map<String, Value>]) -> Vec<Value> {
     let mut merged: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
     let mut order: Vec<String> = Vec::new(); // first-seen order (python dict semantics)
@@ -395,6 +459,7 @@ pub struct ListParams {
     pub platform: String,
     pub hue: String,
     pub tag: String,
+    pub palette: String,
     pub limit: i64,
     pub offset: i64,
     pub sort: String,
@@ -453,6 +518,24 @@ pub fn list_items(vault: &Vault, username: &str, p: &ListParams) -> Value {
     if !p.tag.is_empty() {
         clauses.push("id IN (SELECT item_id FROM tags WHERE tag=?)".into());
         params.push(json!(p.tag.to_lowercase()));
+    }
+    let palette_ids = if p.palette.is_empty() {
+        None
+    } else {
+        let guard = vault.conn.lock_ok();
+        palette_match_ids(&guard, &p.palette)
+    };
+    if let Some(ids) = palette_ids {
+        if ids.is_empty() {
+            // no cover carries that combination — match nothing rather than all
+            clauses.push("0=1".into());
+        } else {
+            let ph = vec!["?"; ids.len()].join(",");
+            clauses.push(format!("id IN ({ph})"));
+            for id in ids {
+                params.push(json!(id));
+            }
+        }
     }
     let live = "(deleted_at IS NULL OR deleted_at='')";
     let where_sql = if clauses.is_empty() {
@@ -1421,6 +1504,7 @@ pub struct SearchParams {
     pub source: String,
     pub hue: String,
     pub tag: String,
+    pub palette: String,
     pub offset: i64,
 }
 
@@ -1566,7 +1650,7 @@ pub fn vault_search(conn: &Connection, p: &SearchParams) -> Value {
         }
     }
 
-    let results: Vec<(String, f64)> = if p.mode == "auto" {
+    let mut results: Vec<(String, f64)> = if p.mode == "auto" {
         let mut out: Vec<(String, f64)> = Vec::new();
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
         for (id, score) in text_results.into_iter().chain(semantic_results.into_iter()) {
@@ -1582,6 +1666,13 @@ pub fn vault_search(conn: &Connection, p: &SearchParams) -> Value {
     } else {
         semantic_results
     };
+
+    // palette filter runs on ranked ids, before paging, so has_more stays honest
+    if !p.palette.is_empty() {
+        if let Some(ids) = palette_match_ids(conn, &p.palette) {
+            results.retain(|(id, _)| ids.contains(id));
+        }
+    }
 
     let offset = p.offset.max(0) as usize;
     let page: Vec<(String, f64)> = results
@@ -1601,7 +1692,8 @@ pub fn vault_search(conn: &Connection, p: &SearchParams) -> Value {
 pub fn vault_search_pub(conn: &Connection, q: &str, mode: &str, limit: i64, kind: &str, source: &str, hue: &str, tag: &str, offset: i64) -> Value {
     vault_search(conn, &SearchParams {
         q: q.to_string(), mode: mode.to_string(), limit, kind: kind.to_string(),
-        source: source.to_string(), hue: hue.to_string(), tag: tag.to_string(), offset,
+        source: source.to_string(), hue: hue.to_string(), tag: tag.to_string(),
+        palette: String::new(), offset,
     })
 }
 

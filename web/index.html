@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261207-cards6">
+<link rel="stylesheet" href="/style.css?v=20261209-undo-palette-video">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -109,6 +109,21 @@
               <div class="hue-snap" id="hue-snap"></div>
             </div>
             <button class="hue-popup-clear" id="hue-popup-clear">clear</button>
+          </div>
+        </div>
+        <div class="fgroup" data-group="palette">
+          <span class="flabel">colors</span>
+          <div class="chips" id="chips-palette">
+            <button class="chip palette-trigger" id="palette-trigger" title="match cover colours">all</button>
+          </div>
+          <div class="hue-popup palette-popup hidden" id="palette-popup">
+            <div class="palette-picked" id="palette-picked"></div>
+            <div class="palette-add-row">
+              <input type="color" id="palette-input" class="palette-color" value="#c80044" aria-label="pick a colour">
+              <button class="hue-apply" id="palette-add">add</button>
+            </div>
+            <div class="palette-hint">every colour must appear in the cover</div>
+            <button class="hue-popup-clear" id="palette-clear">clear</button>
           </div>
         </div>
         <div class="fgroup" data-group="source">
@@ -429,6 +444,6 @@
   </section>
 </div>
 
-<script src="/app.js?v=20261207-cards6"></script>
+<script src="/app.js?v=20261209-undo-palette-video"></script>
 </body>
 </html>

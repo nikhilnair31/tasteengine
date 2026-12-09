@@ -223,6 +223,8 @@ struct ListQuery {
     #[serde(default)]
     tag: Option<String>,
     #[serde(default)]
+    palette: Option<String>,
+    #[serde(default)]
     limit: Option<String>,
     #[serde(default)]
     offset: Option<String>,
@@ -268,6 +270,7 @@ async fn vault_list(
         platform: q.platform.unwrap_or_default(),
         hue: q.hue.unwrap_or_default(),
         tag: q.tag.unwrap_or_default(),
+        palette: q.palette.unwrap_or_default(),
         limit,
         offset,
         sort: q.sort.unwrap_or_else(|| "random".to_string()),
@@ -864,6 +867,7 @@ async fn search_handler(
         source: q.get("source").cloned().unwrap_or_default(),
         hue: q.get("hue").cloned().unwrap_or_default(),
         tag: q.get("tag").cloned().unwrap_or_default(),
+        palette: q.get("palette").cloned().unwrap_or_default(),
         offset: int_of(&q.get("offset").cloned(), 0).max(0),
     };
     with_conn(&app, |conn| Json(vault::vault_search(conn, &params)).into_response())
