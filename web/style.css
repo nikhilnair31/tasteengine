@@ -3474,9 +3474,81 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
     border-left: 0; border-right: 0; border-bottom: 0;
     padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
     gap: 10px;
+    /* a drilled-in filter panel can be taller than the phone: scroll the sheet,
+       never the page behind it */
+    max-height: 86vh; overflow-y: auto; overscroll-behavior: contain;
   }
-  /* two chip rows, left aligned: filters / sort / density, then cleanup / trash / settings */
-  .cmd-chips { justify-content: flex-start; }
+  /* Sheet chrome: no rule along the top, and no X — tapping the veil dismisses
+     it, so the button was only something else to look at. */
+  .cmd-bar { border: 0; }
+  #cmd-close { display: none; }
+  /* Two chip rows that FILL the width: three equal cells per row. */
+  .cmd-chips {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px; justify-content: stretch;
+  }
+  .cmd-chips.hidden { display: none; }
+  .cmd-chip { justify-content: center; }
+  /* Drill-in: filters or sort takes over the sheet, back returns to the list. */
+  .cmd-drill .cmd-searchbox,
+  .cmd-drill .cmd-chips { display: none; }
+  /* drilled in, the panel owns the sheet: use its full width and let the chip
+     rows wrap. The "one sideways line, never wrap" rule stays for every other
+     surface — a 304px strip inside a sheet was clipping chip labels. */
+  .cmd-panel-slot #filters,
+  .cmd-panel-slot #sort-menu { width: 100%; padding-left: 0; padding-right: 0; }
+  /* min-width:0 is the actual fix: as a flex item the chip strip sized to its
+     content, so it overflowed the sheet no matter where it wrapped */
+  .cmd-drill #filters .chips {
+    flex-wrap: wrap; overflow: visible; row-gap: 6px;
+    flex: 1 1 auto; min-width: 0;
+  }
+  .cmd-drill .cmd-panel-slot { width: 100%; }
+  .cmd-back {
+    align-self: flex-start;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 40px; padding: 0 14px;
+    background: var(--surface2); border: 1px solid var(--line-strong);
+    color: var(--text); font: inherit; font-size: .72rem; letter-spacing: .08em;
+    text-transform: uppercase; cursor: pointer;
+  }
+  .cmd-back.hidden { display: none; }
+
+  /* Follow-ups get the SAME gutters as the wall — 12px read as a squished column. */
+  .followups-list, .trash-list, .cleanup-groups { padding-left: 10px; padding-right: 10px; }
+
+  /* ---------- Inspire tab: no top bar, pictures only ---------- */
+  /* The ask field docks at the bottom above the nav (same grammar as the posts
+     search bar) instead of hanging a header over the gallery. Kind / sort /
+     columns are desktop tools and go away here. */
+  #main.inspire-open .brief-bar {
+    position: fixed; left: 0; right: 0;
+    /* top must be released: a desktop rule pins it to 0 and, with a bottom set
+       too, a fixed box stretches the full screen height */
+    top: auto;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    margin: 0; padding: 8px 10px; gap: 8px;
+    background: var(--bar); border-top: 1px solid var(--line); border-bottom: 0;
+    z-index: 41;
+  }
+  #main.inspire-open .brief-bar .tool-actions { display: none; }
+  #main.inspire-open .brief-bar .searchbox { flex: 1; min-width: 0; gap: 8px; }
+  #main.inspire-open .brief-bar .searchbox input { height: 44px; min-height: 44px; font-size: 16px; }
+  #main.inspire-open .brief-bar .searchbox button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  #main.inspire-open #fab-wrap { display: none; }
+  #main.inspire-open .inspire-view { top: 0; }
+  #main.inspire-open .inspire-tools { padding: 0 10px; }
+  #main.inspire-open .inspire-gallery {
+    padding: 10px 10px calc(124px + env(safe-area-inset-bottom, 0px));
+  }
+  /* picture-only cards, two columns, the wall's gutter — the desktop column
+     count (synced from a desktop setting) is what squeezed titles to 3 letters */
+  #main.inspire-open .inspire-gallery-grid {
+    column-count: 2 !important; column-width: auto !important; column-gap: 10px;
+  }
+  #main.inspire-open .inspire-gallery-card { margin: 0 0 10px; }
+  #main.inspire-open .inspire-gallery-card .gc-body { display: none; }
+  #main.inspire-open .inspire-gallery-card .card-hover-actions { display: none; }
 
   /* No per-card action icon on the wall. A phone has no hover, so the bolt was
      pinned to every card; the wall reads as media, not a control panel. The

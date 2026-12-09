@@ -940,6 +940,18 @@ function scheduleFuMasonry() {
     fuMasonry();
   });
 }
+/* Column count for every masonry host (wall, follow-ups, trash, cleanup).
+   On a phone the density preset picks the count outright: clamping the target
+   width to 150px — the old rule — collapsed all three presets to the same two
+   columns, so the density button did nothing on a phone. */
+function masonryCols(width, gap) {
+  if (width <= 600) {
+    const preset = gridSizePreset(settings.gridSize);
+    return preset === "dense" ? 3 : preset === "exploded" ? 1 : 2;
+  }
+  return Math.max(1, Math.min(6, Math.floor((width + gap) / (settings.gridSize + gap))));
+}
+
 function fuMasonry() {
   const list = $("followups-list");
   if (!list) return;
@@ -953,9 +965,7 @@ function fuMasonry() {
   const padT = parseFloat(getComputedStyle(list).paddingTop) || 0;
   const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--grid-gap")) || 12;
   const width = list.clientWidth - padL - padR;
-  const target = width <= 600 ? Math.min(settings.gridSize, 150) : settings.gridSize;
-  const maxCols = width <= 600 ? 2 : 6;
-  const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
+  const cols = masonryCols(width, gap);
   const colW = (width - gap * (cols - 1)) / cols;
   const tops = new Array(cols).fill(0);
   for (const card of cards) {
@@ -1169,9 +1179,7 @@ function trashMasonryAppend(skipCount, newCount, grid) {
   const padL = parseFloat(getComputedStyle(grid).paddingLeft) || 0;
   const padT = parseFloat(getComputedStyle(grid).paddingTop) || 0;
   const width = grid.clientWidth - padL - (parseFloat(getComputedStyle(grid).paddingRight) || 0);
-  const target = width <= 600 ? Math.min(settings.gridSize, 150) : settings.gridSize;
-  const maxCols = width <= 600 ? 2 : 6;
-  const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
+  const cols = masonryCols(width, gap);
   const colW = (width - gap * (cols - 1)) / cols;
   const tops = (_trashTops && _trashTops.length === cols) ? [..._trashTops] : new Array(cols).fill(0);
   for (const card of firstNew) {
@@ -2146,9 +2154,7 @@ function groupsMasonry() {
   const padR = parseFloat(getComputedStyle(grid).paddingRight) || 0;
   const padT = parseFloat(getComputedStyle(grid).paddingTop) || 0;
   const width = grid.clientWidth - padL - padR;
-  const target = width <= 600 ? Math.min(settings.gridSize, 150) : settings.gridSize;
-  const maxCols = width <= 600 ? 2 : 6;
-  const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
+  const cols = masonryCols(width, gap);
   const colW = (width - gap * (cols - 1)) / cols;
   for (let i = 0; i < cards.length; i++) cards[i].style.width = colW + "px";
   for (let i = 0; i < cards.length; i++) heights[i] = cards[i].offsetHeight;
@@ -3819,9 +3825,7 @@ function masonry() {
   const padR = parseFloat(getComputedStyle(grid).paddingRight) || 0;
   const padT = parseFloat(getComputedStyle(grid).paddingTop) || 0;
   const width = grid.clientWidth - padL - padR;
-  const target = width <= 600 ? Math.min(settings.gridSize, 150) : settings.gridSize;
-  const maxCols = width <= 600 ? 2 : 6;
-  const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
+  const cols = masonryCols(width, gap);
   const colW = (width - gap * (cols - 1)) / cols;
   // Three passes, not one loop. The old loop wrote style.width and then read
   // offsetHeight on the SAME card, so the browser flushed layout once per card:
@@ -3872,9 +3876,7 @@ function trashMasonry() {
   const padR = parseFloat(getComputedStyle(grid).paddingRight) || 0;
   const padT = parseFloat(getComputedStyle(grid).paddingTop) || 0;
   const width = grid.clientWidth - padL - padR;
-  const target = width <= 600 ? Math.min(settings.gridSize, 150) : settings.gridSize;
-  const maxCols = width <= 600 ? 2 : 6;
-  const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
+  const cols = masonryCols(width, gap);
   const colW = (width - gap * (cols - 1)) / cols;
   const heights = new Array(cards.length);
   // Batched like masonry(): write widths, read heights once, write positions.
@@ -6863,6 +6865,7 @@ function openExternalUrl(url) {
     function closeOverlay() {
       overlay.classList.add("hidden");
       clearSlot();
+      setDrill(false);
     }
     function clearSlot() {
       while (slot && slot.firstChild) park.appendChild(slot.firstChild);
@@ -6870,6 +6873,18 @@ function openExternalUrl(url) {
     function parkEl(el) {
       if (el && el.parentElement) park.appendChild(el);
     }
+    /* Drill-in: filters or sort replaces the whole sheet (search field and both
+       chip rows step aside) and one back control returns to the list. On a phone
+       the old inline panel opened in a cramped strip under the chips, which read
+       as "a weird region" rather than a screen. */
+    function setDrill(on) {
+      const bar = overlay.querySelector(".cmd-bar");
+      if (bar) bar.classList.toggle("cmd-drill", !!on);
+      const back = $("cmd-back");
+      if (back) back.classList.toggle("hidden", !on);
+    }
+    const backBtn = $("cmd-back");
+    if (backBtn) backBtn.addEventListener("click", (e) => { e.stopPropagation(); clearSlot(); setDrill(false); });
 
     fab.addEventListener("click", openOverlay);
     // Quick-action fan: hover the FAB, click a mini button → open overlay
@@ -6919,10 +6934,12 @@ function openExternalUrl(url) {
       if (inSlot) {
         filters.classList.add("collapsed");
         parkEl(filters);
+        setDrill(false);
       } else {
         filters.classList.remove("collapsed");
         clearSlot();
         slot.appendChild(filters);
+        setDrill(true);
       }
     });
 
@@ -6934,11 +6951,13 @@ function openExternalUrl(url) {
       if (inSlot) {
         menu.classList.add("hidden");
         parkEl(menu);
+        setDrill(false);
       } else {
         clearSlot();
         slot.appendChild(menu);
         menu.classList.remove("hidden");
         syncSortUI();
+        setDrill(true);
       }
     });
 
@@ -6956,7 +6975,13 @@ function openExternalUrl(url) {
         const icWrap = chip.querySelector(".ic");
         if (icWrap) icWrap.innerHTML = ICONS["grid-" + next] || ICONS["grid-regular"];
       }
-      masonry();
+      // Re-lay whichever host is on screen. Density used to call masonry() only,
+      // so on follow-ups / trash / cleanup the tap changed the setting and the
+      // layout never moved.
+      if (isTrashOpen()) trashMasonry();
+      else if (!$("cleanup").classList.contains("hidden")) cleanupMasonry();
+      else if (isFollowupsOpen()) fuMasonry();
+      else masonry();
     });
 
     // Posts: close overlay, back to the vault grid (mobile has no sidebar —

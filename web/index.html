@@ -7,7 +7,7 @@
 <title>Taste Engine</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png?v=20260822-crimson">
-<link rel="stylesheet" href="/style.css?v=20261209-mobile-simple">
+<link rel="stylesheet" href="/style.css?v=20261209-mobile-sheet">
 <script>
 /* First-paint guard. #main and #toolbar are visible by default, but boot()
    decides the real view only after login and a full data refresh — so a reload
@@ -241,6 +241,8 @@
     <!-- COMMAND BAR (FAB experiment — replaces topbar) -->
     <div id="cmd-overlay" class="cmd-overlay hidden">
       <div class="cmd-bar">
+        <!-- drill-in only: shown while filters/sort own the sheet -->
+        <button id="cmd-back" class="cmd-back hidden" type="button" title="back to search and filters">‹ back</button>
         <form id="cmd-search-form" class="cmd-searchbox">
           <input id="cmd-search-q" type="search" placeholder="search the vault…" autocomplete="off">
           <button type="submit" title="search"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></button>
@@ -447,6 +449,6 @@
   </section>
 </div>
 
-<script src="/app.js?v=20261209-mobile-simple"></script>
+<script src="/app.js?v=20261209-mobile-sheet"></script>
 </body>
 </html>
