@@ -333,15 +333,17 @@ async function submitQuickNote() {
 
 /* ---------- follow-ups ---------- */
 let fuOpen = false;
-let fuItems = [];        // last fetched open follow-ups
-let fuFiltered = [];     // after query + kind filter, the render order
-let fuShown = 0;         // how many of fuFiltered are mounted
+let fuItems = [];        // every row fetched so far (server pages, in order)
+let fuOffset = 0;        // rows already fetched == the next page's offset
+let fuTotal = 0;         // rows matching the current filter, server-side
+let fuLoading = false;
+let fuFlashTimer = 0;
 const FU_PAGE = 60;      // cards per chunk: 300 mounted at once cost ~55ms per
                          // sidebar toggle and stutter on every repaint
 let fuQuery = "";        // server-side search term for the follow-ups
 let fuTargetItem = "";   // follow-ups scoped to one post (detail chip)
 let fuTargetTitle = "";
-let fuFilterKind = "";   // client-side kind filter inside the follow-ups
+let fuFilterKind = "";   // kind filter, resolved server-side with the page request
 let fuStatus = "open";   // server-side status filter
 const FU_KIND_FILTERS = ["listen", "watch", "app", "build", "games", "wishlist", "buy", "recipe", "visit"];
 
@@ -378,8 +380,9 @@ function closeFollowupsView() {
   fuQuery = "";
   fuTargetItem = "";
   fuTargetTitle = "";
-  renderFuScope();
   fuFilterKind = "";
+  fuOffset = 0;
+  fuTotal = 0;
   $("filters").classList.remove("fu-mode");
   $("filters").classList.remove("trash-mode");
   $("search-q").placeholder = "search the vault…";
@@ -416,7 +419,9 @@ function openFollowupsView() {
     $("followups").dataset.scrollHook = "1";
     $("followups").addEventListener("scroll", () => {
       const el = $("followups");
-      if (el.scrollTop + el.clientHeight > el.scrollHeight - 700) fuAppendChunk();
+      if (el.scrollTop + el.clientHeight < el.scrollHeight - 700) return;
+      if (fuLoading || fuOffset >= fuTotal) return;
+      loadFollowups(false);
     }, { passive: true });
   }
   loadFollowups();
@@ -620,22 +625,32 @@ function renderFuKindChips() {
   const all = document.createElement("button");
   all.className = "chip" + (fuFilterKind === "" ? " active" : "");
   all.textContent = "all";
-  all.addEventListener("click", () => { fuFilterKind = ""; renderFuKindChips(); renderFollowups(); });
+  all.addEventListener("click", () => {
+    if (fuFilterKind === "") return;
+    fuFilterKind = "";
+    renderFuKindChips();
+    loadFollowups(true);
+  });
   wrap.innerHTML = "";
   wrap.appendChild(all);
   for (const kind of FU_KIND_FILTERS) {
-    const n = fuItems.filter((f) => f.kind === kind).length;
     const btn = document.createElement("button");
     btn.className = "chip" + (fuFilterKind === kind ? " active" : "");
     btn.appendChild(document.createTextNode(kind));
-    const cnt = document.createElement("span");
-    cnt.className = "cnt";
-    cnt.textContent = n;
-    btn.appendChild(cnt);
+    // Counts come from the rows already loaded, so they are only shown once the
+    // whole filtered set is in — a number that creeps up as you scroll is worse
+    // than no number.
+    const complete = fuTotal > 0 && fuOffset >= fuTotal;
+    if (complete) {
+      const cnt = document.createElement("span");
+      cnt.className = "cnt";
+      cnt.textContent = fuItems.filter((f) => f.kind === kind).length;
+      btn.appendChild(cnt);
+    }
     btn.addEventListener("click", () => {
       fuFilterKind = fuFilterKind === kind ? "" : kind;
       renderFuKindChips();
-      renderFollowups();
+      loadFollowups(true);
     });
     wrap.appendChild(btn);
   }
@@ -645,30 +660,6 @@ $("btn-followups").addEventListener("click", (e) => {
   if (!isFollowupsOpen()) openFollowupsView();
 });
 
-/* Follow-ups scoped to one post: the detail's "N follow-ups" chip lands here
-   instead of dumping you into the whole 1700-row list with nothing marked. */
-function renderFuScope() {
-  const bar = $("fu-scope");
-  if (!bar) return;
-  const on = !!fuTargetItem;
-  bar.classList.toggle("hidden", !on);
-  const label = $("fu-scope-label");
-  if (label) {
-    label.textContent = on
-      ? "follow-ups from “" + (fuTargetTitle || "this post") + "”"
-      : "";
-  }
-}
-$("fu-scope-clear")?.addEventListener("click", (e) => {
-  e.stopPropagation();
-  fuTargetItem = "";
-  fuTargetTitle = "";
-  fuQuery = "";
-  const q = $("search-q");
-  if (q) q.value = "";
-  renderFuScope();
-  loadFollowups();
-});
 /* Returning to the wall must land where it was left: opening inspire used to
    scroll you to the top of the grid on the way back. */
 let postsScrollY = 0;
@@ -711,73 +702,133 @@ document.getElementById("btn-search-side")?.addEventListener("click", (e) => {
 
 const FU_KINDS = ["listen", "games", "app", "buy", "watch", "read", "recipe", "build", "visit", "todo"];
 
-async function loadFollowups() {
+/* Follow-ups page like the wall: 60 rows per request, more when the tail comes
+   into reach. It used to pull 300 rows and then mount them 60 at a time — a
+   300-row payload and ~1500 listeners for a list nobody scrolls to the bottom. */
+async function loadFollowups(reset = true) {
   const list = $("followups-list");
-  list.innerHTML = "";
-  // Filtered by the server: the endpoint caps at 300 rows, so a browser-side
-  // search only ever saw the newest 300 of ~1700 and an older match looked
-  // missing ("blood vial" returned nothing while the follow-up existed).
-  const params = new URLSearchParams({ status: fuStatus });
+  if (fuLoading) return;
+  if (reset) {
+    fuItems = [];
+    fuOffset = 0;
+    fuTotal = 0;
+    list.innerHTML = "";
+  }
+  if (fuOffset >= fuTotal && fuOffset > 0) return;   // nothing left to fetch
+  fuLoading = true;
+  // Filter, search, sort and page window all resolve server-side: a browser
+  // filter only ever saw the rows it had already fetched.
+  const params = new URLSearchParams({
+    status: fuStatus,
+    limit: String(FU_PAGE),
+    offset: String(fuOffset),
+    sort: followupSortParam(),
+  });
   if (fuQuery.trim()) params.set("q", fuQuery.trim());
-  if (fuTargetItem) params.set("item_id", fuTargetItem);
+  if (fuFilterKind) params.set("kind", fuFilterKind);
   try {
     const data = await api("/api/followups?" + params.toString());
     if (data.error) throw new Error(data.error);
-    fuItems = data.items || [];
-    renderFollowups();
+    const rows = data.items || [];
+    fuTotal = Number.isFinite(Number(data.total)) ? Number(data.total) : fuOffset + rows.length;
+    fuOffset += rows.length;
+    fuItems = fuItems.concat(rows);
+    fuRenderRows(rows);
     revealView($("followups"));
   } catch (err) {
-    if (err.message === "auth required") return;
-    list.innerHTML = `<div class="fu-empty">follow-ups failed: ${err.message}</div>`;
-    revealView($("followups"));
+    if (err.message !== "auth required") {
+      list.innerHTML = `<div class="fu-empty">follow-ups failed: ${err.message}</div>`;
+      revealView($("followups"));
+      fuTotal = fuOffset;   // do not keep retrying on scroll
+    }
+  } finally {
+    fuLoading = false;
+  }
+  if (reset && fuTargetItem) fuRevealTarget();
+}
+
+/* The wall sorts on the server, so the follow-ups must too: a page window cannot
+   be re-sorted in the browser without scrambling the order across pages. */
+function followupSortParam() {
+  switch (state.sort) {
+    case "oldest": return "oldest";
+    case "alpha_asc": return "alpha_asc";
+    case "alpha_desc": return "alpha_desc";
+    default: return "newest";   // "random" included on purpose, see followups_query
   }
 }
 
-function renderFollowups() {
+function fuRenderRows(rows) {
   const list = $("followups-list");
-  let items = fuItems;
-  // No text filter here: fuQuery goes to the server with the request, which is
-  // the only side that can see past the 300-row cap.
-  if (fuFilterKind) items = items.filter((f) => f.kind === fuFilterKind);
-  if (!fuItems.length) {
-    list.innerHTML = `<div class="fu-empty">nothing waiting — songs, shows, books, recipes, or games found in saved posts land here</div>`;
+  if (!rows.length) {
+    if (!fuItems.length) {
+      const filtered = fuQuery.trim() || fuFilterKind || (fuStatus && fuStatus !== "open");
+      list.innerHTML = filtered
+        ? `<div class="fu-empty">no follow-ups match this filter.</div>`
+        : `<div class="fu-empty">nothing waiting — songs, shows, books, recipes, or games found in saved posts land here</div>`;
+    }
+    if (isFollowupsOpen()) renderFuKindChips();
     return;
   }
-  if (!items.length) {
-    list.innerHTML = `<div class="fu-empty">no follow-ups match this filter.</div>`;
-    return;
-  }
-  items = sortFollowups(items);
-  fuFiltered = items;
-  fuShown = 0;
-  list.innerHTML = "";
-  fuAppendChunk();
-  renderFuScope();
-  // Landed here from a post's follow-up chip: mark the thing you asked for.
-  if (fuTargetItem) {
-    requestAnimationFrame(() => {
-      const first = list.querySelector(".fu-card");
-      if (!first) return;
-      first.classList.add("fu-flash");
-      first.scrollIntoView({ block: "center", behavior: "smooth" });
-      setTimeout(() => first.classList.remove("fu-flash"), 2200);
-    });
-  }
+  const empty = list.querySelector(".fu-empty");
+  if (empty) empty.remove();
+  list.insertAdjacentHTML("beforeend", rows.map(fuCardHtml).join(""));
+  bindFuActions(list);
+  fuMasonry();
   if (isFollowupsOpen()) renderFuKindChips();
 }
 
-/* Mount the next chunk. 300 cards in one innerHTML is 300 cards of layout,
-   paint and ~1500 button listeners on the frame that opens the view — and every
-   later repaint (sidebar hover, filter chip) pays for the whole set. Mounting
-   60 at a time keeps the DOM small until you actually scroll for more. */
-function fuAppendChunk() {
+/* Repaint the rows already loaded — after a dismiss/done or a local mutation. */
+function renderFollowups() {
   const list = $("followups-list");
-  if (!list || fuShown >= fuFiltered.length) return;
-  const slice = fuFiltered.slice(fuShown, fuShown + FU_PAGE);
-  fuShown += slice.length;
-  list.insertAdjacentHTML("beforeend", slice.map(fuCardHtml).join(""));
-  bindFuActions(list);
-  fuMasonry();
+  list.innerHTML = "";
+  if (!fuItems.length) { fuRenderRows([]); return; }
+  fuRenderRows(fuItems);
+}
+
+/* Landed from a post's follow-up chip. The view stays the WHOLE list — the
+   promise is only "here it is", so the card pulses. Look in the rows already
+   loaded first, walk a couple of pages if needed, and past that search the
+   follow-up's own title instead of paging through twenty screens of cards. The
+   search box then says what happened and clearing it brings the list back. */
+let fuRevealBusy = false;
+async function fuRevealTarget() {
+  const want = fuTargetItem;
+  if (!want || fuRevealBusy) return;
+  fuRevealBusy = true;
+  try {
+    if (fuPulseCard(want)) return;
+    for (let guard = 0; guard < 2; guard++) {
+      if (want !== fuTargetItem || fuOffset >= fuTotal || fuLoading) break;
+      await loadFollowups(false);
+      if (fuPulseCard(want)) return;
+    }
+    if (want !== fuTargetItem) return;
+    const data = await api(`/api/followups?status=${encodeURIComponent(fuStatus)}&item_id=${encodeURIComponent(want)}&limit=1`);
+    const row = (data.items || [])[0];
+    const term = row ? String(row.title || "").trim() : "";
+    if (!term || want !== fuTargetItem) return;
+    fuQuery = term;
+    const q = $("search-q");
+    if (q) q.value = term;
+    await loadFollowups(true);
+    fuPulseCard(want);
+  } catch (err) {
+    /* leave the list as it is — the follow-ups are still all there */
+  } finally {
+    fuRevealBusy = false;
+  }
+}
+
+function fuPulseCard(itemId) {
+  const list = $("followups-list");
+  const card = Array.from(list.querySelectorAll(".fu-card")).find((c) => c.dataset.item === itemId);
+  if (!card) return false;
+  card.scrollIntoView({ block: "center", behavior: "auto" });
+  card.classList.add("fu-flash");
+  clearTimeout(fuFlashTimer);
+  fuFlashTimer = setTimeout(() => card.classList.remove("fu-flash"), 2600);
+  return true;
 }
 
 function sortFollowups(items) {
@@ -836,7 +887,7 @@ function fuCardHtml(f) {
   const wikiBtn = f.kind === "recipe" && f.body
     ? `<button type="button" class="ghost fu-wiki" data-fid="${escAttr(f.id)}" title="save this recipe to the wiki" aria-label="add recipe to the wiki"><svg viewBox="0 0 24 24" class="fu-btn-ic"><rect x="2" y="2" width="20" height="20"/><line x1="12" y1="6" x2="12" y2="18"/><line x1="6" y1="12" x2="18" y2="12"/></svg><span>add</span></button>`
     : "";
-  return `<article class="fu-card" data-id="${escAttr(f.id)}" data-kind="${kind}"${isRecipe ? ` data-open="${escAttr(f.id)}"` : ""}>
+  return `<article class="fu-card" data-id="${escAttr(f.id)}" data-item="${escAttr(f.item_id || "")}" data-kind="${kind}"${isRecipe ? ` data-open="${escAttr(f.id)}"` : ""}>
     <div class="fu-head">
       <span class="fu-chip fu-kind-${kind}" title="${kind}">${icon}<span class="fu-kind-label">${esc(f.kind)}</span></span>
     </div>
@@ -3256,8 +3307,8 @@ function doSearch() {
   const q = $("search-q").value.trim();
   if (isFollowupsOpen()) {
     fuQuery = q;
-    renderFuScope();
-    loadFollowups();
+    fuTargetItem = "";
+    loadFollowups(true);
     return;
   }
   // In the cleanup view the search box filters the loaded duplicate groups

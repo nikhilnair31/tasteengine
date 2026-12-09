@@ -328,11 +328,25 @@ async fn followups_handler(
     let kind = q.get("kind").cloned().unwrap_or_default();
     let q_text = q.get("q").cloned().unwrap_or_default();
     let item_id = q.get("item_id").cloned().unwrap_or_default();
+    let sort = q.get("sort").cloned().unwrap_or_default();
+    // Paged like the wall: the phone asks for 60 at a time. No limit means the
+    // old fixed 300 (MCP and any other caller that predates paging).
+    let limit = q
+        .get("limit")
+        .and_then(|v| v.parse::<i64>().ok())
+        .map(|v| v.clamp(1, 500))
+        .unwrap_or(300);
+    let offset = q
+        .get("offset")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0)
+        .max(0);
     with_conn(&app, |conn| {
-        Json(serde_json::json!({
-            "items": vault::followups_query(conn, &status, &kind, &q_text, &item_id)
-        }))
-        .into_response()
+        let (items, total) = vault::followups_query(
+            conn, &status, &kind, &q_text, &item_id, &sort, limit, offset,
+        );
+        Json(serde_json::json!({ "items": items, "total": total, "offset": offset, "limit": limit }))
+            .into_response()
     })
 }
 

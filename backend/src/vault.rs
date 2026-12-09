@@ -1325,16 +1325,21 @@ pub fn meta(conn: &Connection) -> Value {
     })
 }
 
-/* `q` and `item_id` filter in SQL, not in the browser: the result is capped at
-   300 rows, so a client-side search only ever saw the newest 300 follow-ups and
-   a match older than that looked like it did not exist. */
+/* `q`, `item_id`, `kind`, the sort order and the page window all resolve in SQL.
+   Filtering in the browser only ever saw one capped page, so a match older than
+   that looked like it did not exist, and a phone had to pull 300 rows to show
+   60. Returns the page plus the total number of matching rows so the client can
+   page like the wall does. */
 pub fn followups_query(
     conn: &Connection,
     status: &str,
     kind: &str,
     q: &str,
     item_id: &str,
-) -> Vec<Value> {
+    sort: &str,
+    limit: i64,
+    offset: i64,
+) -> (Vec<Value>, i64) {
     let status = if status.is_empty() { "open" } else { status };
     let mut clauses = vec!["f.status=?".to_string()];
     let mut params: Vec<Value> = vec![json!(status)];
@@ -1354,7 +1359,23 @@ pub fn followups_query(
         );
         params.push(json!(format!("%{needle}%")));
     }
-    fetch_rows(
+    let where_sql = format!(
+        "{} AND (i.deleted_at IS NULL OR i.deleted_at='')",
+        clauses.join(" AND ")
+    );
+    let order = match sort {
+        "oldest" => "f.created_at ASC, f.rowid ASC",
+        "alpha_asc" => "f.title COLLATE NOCASE ASC, f.rowid ASC",
+        "alpha_desc" => "f.title COLLATE NOCASE DESC, f.rowid ASC",
+        // "random" lands here on purpose: a paged list cannot be shuffled in the
+        // browser, and a server-side RANDOM() repeats or drops rows between
+        // pages. Newest-first is the only honest order once there are pages.
+        _ => "f.created_at DESC, f.rowid DESC",
+    };
+    let mut page_params = params.clone();
+    page_params.push(json!(limit));
+    page_params.push(json!(offset));
+    let items = fetch_rows(
         conn,
         &format!(
             "SELECT f.*, i.title AS item_title, i.url AS item_url, i.kind AS item_kind, \
@@ -1368,15 +1389,26 @@ pub fn followups_query(
               AND m.placeholder=0 AND m.kind IN ('image','video') AND m.thumb<>'' \
               ORDER BY m.rowid LIMIT 1),0) AS item_h \
              FROM followups f JOIN items i ON i.id=f.item_id \
-             WHERE {} AND (i.deleted_at IS NULL OR i.deleted_at='') \
-             ORDER BY f.created_at DESC, f.rowid DESC LIMIT 300",
-            clauses.join(" AND ")
+             WHERE {where_sql} ORDER BY {order} LIMIT ? OFFSET ?"
+        ),
+        &page_params,
+    )
+    .into_iter()
+    .map(Value::Object)
+    .collect();
+    let total = fetch_rows(
+        conn,
+        &format!(
+            "SELECT COUNT(*) AS n FROM followups f JOIN items i ON i.id=f.item_id \
+             WHERE {where_sql}"
         ),
         &params,
     )
     .into_iter()
-    .map(Value::Object)
-    .collect()
+    .next()
+    .and_then(|r| r.get("n").and_then(|v| v.as_i64()))
+    .unwrap_or(0);
+    (items, total)
 }
 
 pub fn get_settings(conn: &Connection, username: &str) -> Value {

@@ -1228,8 +1228,11 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
   cursor: pointer;
   transition: box-shadow var(--motion);
 }
-.swatch:hover { box-shadow: 0 0 0 1px var(--accent-strong); z-index: 2; }
-.swatch.copied { box-shadow: 0 0 0 2px var(--accent-strong); }
+/* The row scrolls horizontally and clips y, so an OUTER ring only ever showed
+   as two bars on the sides. Inset rings read all the way round and cannot be
+   clipped. */
+.swatch:hover { box-shadow: inset 0 0 0 1px var(--accent-strong); z-index: 2; }
+.swatch.copied { box-shadow: inset 0 0 0 2px var(--accent-strong); }
 /* Clicking a colour copies it. A 2px ring alone read as nothing, so the swatch
    now carries a tick for 1.5s, and colours that are in the palette filter keep
    a ring so a shift-click multi-colour search is visible. */
@@ -1240,7 +1243,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
   text-shadow: 0 1px 3px rgba(0, 0, 0, .9); pointer-events: none;
 }
 .swatch.copied .swatch-check { display: flex; }
-.swatch.in-filter { box-shadow: 0 0 0 2px var(--accent-strong), 0 0 0 3px rgba(0, 0, 0, .55); }
+.swatch.in-filter { box-shadow: inset 0 0 0 3px var(--accent-strong), inset 0 0 0 5px rgba(0, 0, 0, .45); }
 .swatch-code {
   position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
   display: none; white-space: nowrap;
@@ -1727,20 +1730,13 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
 }
 .followups-tool-actions .ghost .ic svg { width: 17px; height: 17px; }
 .followups-list { position: relative; padding: 16px 24px 32px; }
-/* Scoped follow-ups: arrived from a post's "N follow-ups" chip. Says what you
-   are looking at and offers the way back to the whole list. */
-.fu-scope {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 12px 24px 0;
-}
-.fu-scope-label { font-size: .74rem; color: var(--accent-strong); }
-.fu-scope-clear {
-  font: inherit; font-size: .66rem; letter-spacing: .08em; text-transform: uppercase;
-  background: transparent; border: 1px solid var(--line-strong); color: var(--text);
-  padding: 4px 9px; cursor: pointer;
-}
-.fu-scope-clear:hover { border-color: var(--accent-strong); color: var(--accent-strong); }
+/* Arrived from a post's chip: the card you asked for pulses so you can see it. */
 .fu-card.fu-flash { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.fu-card.fu-flash { animation: fu-pulse 1.2s ease-in-out 2; }
+@keyframes fu-pulse {
+  0%, 100% { outline-color: var(--accent-strong); }
+  50% { outline-color: transparent; }
+}
 .fu-card {
   position: absolute; box-sizing: border-box;
   background: var(--surface); border: 1px solid transparent;
@@ -2521,7 +2517,7 @@ a.fu-title:hover { color: var(--accent-strong); }
 .inspire-swatches .swatch .swatch-role,
 .inspire-swatches .swatch .swatch-hex { text-shadow: 0 0 2px rgba(0,0,0,.35); }
 .inspire-swatches .swatch:hover { border-color: transparent; }
-.inspire-swatches .swatch.copied { outline: 1px solid var(--accent-strong); }
+.inspire-swatches .swatch.copied { box-shadow: inset 0 0 0 2px var(--accent-strong); }
 .swatch-name { display: block; font-size: .72rem; font-weight: 600; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swatch-role { display: block; font-size: .68rem; opacity: .75; margin-top: 2px; }
 .swatch-hex { display: block; font-size: .64rem; font-variant-numeric: tabular-nums; opacity: .9; margin-top: 2px; }
@@ -3552,7 +3548,6 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
 
   /* Follow-ups get the SAME gutters as the wall — 12px read as a squished column. */
   .followups-list, .trash-list, .cleanup-groups { padding-left: 10px; padding-right: 10px; }
-  .fu-scope { padding: 8px 10px 0; }
 
   /* ---------- Inspire tab: no top bar, pictures only ---------- */
   /* No header at all: the ask lives behind the FAB, exactly like search on the

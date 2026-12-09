@@ -36,11 +36,19 @@ follow semantic versioning.
   swatch copies the hex and now says so (a tick for 1.5s; the 2px ring was
   invisible). Shift/cmd-click collects colours into the palette filter, so
   several swatches make a multi-colour search and each selected one keeps a ring.
-- **Follow-ups open scoped to the post you came from.** The detail's
-  `N follow-ups` chip lands in the follow-ups view filtered to that item — a
-  scope line names the post, its card is scrolled to and outlined, and
-  `show all follow-ups` clears the scope. Before, it opened all ~1700 rows with
-  nothing marking the post.
+- **Follow-ups load a page at a time, filtered and sorted by the server.** The
+  view used to pull 300 rows and mount them 60 at a time — a 300-row payload and
+  ~1500 listeners for a list nobody scrolls to the bottom of. `/api/followups`
+  now takes `limit`/`offset`/`sort` and returns `total`, so the view asks for 60
+  and fetches the next page when the tail comes into reach, like the wall. Kind
+  chips and the search box go through the server too: a browser-side filter only
+  ever saw the rows it had already fetched, which is also why the kind counts now
+  appear only once the whole filtered set is loaded.
+- **A post's follow-up chip highlights instead of scoping.** It opens the whole
+  follow-ups view, pulses the card and scrolls to it. If the follow-up is far down
+  the list it does not page through twenty screens: it puts that follow-up's title
+  in the search box (visible, clearable) and pulses the result. The scope bar
+  with "follow-ups from …" and "show all follow-ups" is gone.
 - **Explainer prose no longer repeats hex codes.** The palette row already shows
   them, so `(almost #000000)` and `(#8B0000 to #DC143C)` are stripped from
   summary, visuals, mood, style dna and why-it-fits.
@@ -48,10 +56,10 @@ follow semantic versioning.
 ### Fixed
 
 - **A follow-up older than the newest 300 could not be found.** `/api/followups`
-  caps at 300 rows and the browser searched that page, so typing a real
+  was capped at 300 rows and the browser searched that page, so typing a real
   follow-up's name (`blood vial`) returned "no follow-ups match this filter"
-  while the row existed. The endpoint now takes `q` and `item_id` and filters in
-  SQL; the client sends the term instead of filtering a truncated list.
+  while the row existed. `q` and `item_id` are now SQL clauses over the whole
+  table, so search covers all ~1630 open follow-ups, not one page of them.
 
 - **The URL rewound under a view opened straight after closing a post.**
   `closeDetail()` pops a history entry and the pop is async, so the follow-ups
