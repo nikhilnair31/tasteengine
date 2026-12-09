@@ -3464,6 +3464,26 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   .cmd-overlay::before { display: none; }
   .cmd-overlay { background: rgba(8, 6, 7, .82); }
 
+  /* The drawer is a BOTTOM sheet: the search field lands under the thumb at the
+     bottom of the screen instead of a centred modal padding it halfway up.
+     flex-direction is column, so the main axis is vertical -> justify-content
+     moves it down; align-items would only push it right. */
+  .cmd-overlay { justify-content: flex-end; align-items: stretch; }
+  .cmd-bar {
+    width: 100%; max-width: 100%;
+    border-left: 0; border-right: 0; border-bottom: 0;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+  /* two chip rows, left aligned: filters / sort / density, then cleanup / trash / settings */
+  .cmd-chips { justify-content: flex-start; }
+
+  /* No per-card action icon on the wall. A phone has no hover, so the bolt was
+     pinned to every card; the wall reads as media, not a control panel. The
+     long-press row still opens for selection. */
+  #grid .card .card-hover-actions { opacity: 0; pointer-events: none; }
+  #grid .card.touch-actions .card-hover-actions { opacity: 1; pointer-events: auto; }
+
   /* safe areas: nothing hides under the status bar or the home bar */
   #grid {
     padding-top: calc(10px + env(safe-area-inset-top, 0px));

@@ -2244,7 +2244,13 @@ document.querySelectorAll("#toolbar, #filters, #sort-menu").forEach((el) => {
 });
 
 document.addEventListener("click", (e) => {
-  const toolbarHit = window.__toolbarHit && Date.now() - window.__toolbarHit < 700;
+  // Mobile chrome is a view SWITCHER, not a click outside the view. The bottom
+  // bar and the command drawer replay a chip; without this the view opened by
+  // that chip was closed again by this same handler, so follow-ups / inspire /
+  // cleanup looked dead on a phone (settings survived only because it is not in
+  // the close list below).
+  const chromeHit = !!(e.target.closest && e.target.closest("#mobnav, #cmd-overlay"));
+  const toolbarHit = chromeHit || (window.__toolbarHit && Date.now() - window.__toolbarHit < 700);
   // A click that re-renders its own list detaches the clicked node mid-dispatch;
   // closest() then fails on the orphaned target and the view would wrongly close.
   const gone = e.target instanceof Element && !e.target.isConnected;
@@ -2272,7 +2278,7 @@ document.addEventListener("click", (e) => {
   if (!gone && !e.target.closest("#trash") && !e.target.closest("#btn-trash") && !e.target.closest("#detail") && !e.target.closest(".topbar") && !toolbarHit) {
     closeTrashView();
   }
-  if (!gone && !e.target.closest("#inspire") && !e.target.closest("#btn-inspire") && !e.target.closest("#search-form") && !e.target.closest("#detail") && !e.target.closest("#bulk-bar") && !e.target.closest(".topbar")) closeInspireView();
+  if (!gone && !toolbarHit && !e.target.closest("#inspire") && !e.target.closest("#btn-inspire") && !e.target.closest("#btn-inspire-nav") && !e.target.closest("#search-form") && !e.target.closest("#detail") && !e.target.closest("#bulk-bar") && !e.target.closest(".topbar")) closeInspireView();
 });
 function logout() {
   localStorage.removeItem(AUTH_KEY);
