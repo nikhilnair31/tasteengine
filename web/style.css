@@ -1230,6 +1230,17 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
 }
 .swatch:hover { box-shadow: 0 0 0 1px var(--accent-strong); z-index: 2; }
 .swatch.copied { box-shadow: 0 0 0 2px var(--accent-strong); }
+/* Clicking a colour copies it. A 2px ring alone read as nothing, so the swatch
+   now carries a tick for 1.5s, and colours that are in the palette filter keep
+   a ring so a shift-click multi-colour search is visible. */
+.swatch-check {
+  position: absolute; inset: 0; display: none;
+  align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 700; color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .9); pointer-events: none;
+}
+.swatch.copied .swatch-check { display: flex; }
+.swatch.in-filter { box-shadow: 0 0 0 2px var(--accent-strong), 0 0 0 3px rgba(0, 0, 0, .55); }
 .swatch-code {
   position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
   display: none; white-space: nowrap;
@@ -1716,6 +1727,20 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
 }
 .followups-tool-actions .ghost .ic svg { width: 17px; height: 17px; }
 .followups-list { position: relative; padding: 16px 24px 32px; }
+/* Scoped follow-ups: arrived from a post's "N follow-ups" chip. Says what you
+   are looking at and offers the way back to the whole list. */
+.fu-scope {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 24px 0;
+}
+.fu-scope-label { font-size: .74rem; color: var(--accent-strong); }
+.fu-scope-clear {
+  font: inherit; font-size: .66rem; letter-spacing: .08em; text-transform: uppercase;
+  background: transparent; border: 1px solid var(--line-strong); color: var(--text);
+  padding: 4px 9px; cursor: pointer;
+}
+.fu-scope-clear:hover { border-color: var(--accent-strong); color: var(--accent-strong); }
+.fu-card.fu-flash { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 .fu-card {
   position: absolute; box-sizing: border-box;
   background: var(--surface); border: 1px solid transparent;
@@ -3527,6 +3552,7 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
 
   /* Follow-ups get the SAME gutters as the wall — 12px read as a squished column. */
   .followups-list, .trash-list, .cleanup-groups { padding-left: 10px; padding-right: 10px; }
+  .fu-scope { padding: 8px 10px 0; }
 
   /* ---------- Inspire tab: no top bar, pictures only ---------- */
   /* No header at all: the ask lives behind the FAB, exactly like search on the

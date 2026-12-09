@@ -1325,13 +1325,34 @@ pub fn meta(conn: &Connection) -> Value {
     })
 }
 
-pub fn followups_query(conn: &Connection, status: &str, kind: &str) -> Vec<Value> {
+/* `q` and `item_id` filter in SQL, not in the browser: the result is capped at
+   300 rows, so a client-side search only ever saw the newest 300 follow-ups and
+   a match older than that looked like it did not exist. */
+pub fn followups_query(
+    conn: &Connection,
+    status: &str,
+    kind: &str,
+    q: &str,
+    item_id: &str,
+) -> Vec<Value> {
     let status = if status.is_empty() { "open" } else { status };
     let mut clauses = vec!["f.status=?".to_string()];
     let mut params: Vec<Value> = vec![json!(status)];
     if !kind.is_empty() {
         clauses.push("f.kind=?".to_string());
         params.push(json!(kind));
+    }
+    if !item_id.is_empty() {
+        clauses.push("f.item_id=?".to_string());
+        params.push(json!(item_id));
+    }
+    let needle = q.trim().to_lowercase();
+    if !needle.is_empty() {
+        clauses.push(
+            "lower(f.title || ' ' || f.why || ' ' || f.body || ' ' || i.title || ' ' || i.text) LIKE ?"
+                .to_string(),
+        );
+        params.push(json!(format!("%{needle}%")));
     }
     fetch_rows(
         conn,

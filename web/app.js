@@ -338,7 +338,9 @@ let fuFiltered = [];     // after query + kind filter, the render order
 let fuShown = 0;         // how many of fuFiltered are mounted
 const FU_PAGE = 60;      // cards per chunk: 300 mounted at once cost ~55ms per
                          // sidebar toggle and stutter on every repaint
-let fuQuery = "";        // client-side search inside the follow-ups
+let fuQuery = "";        // server-side search term for the follow-ups
+let fuTargetItem = "";   // follow-ups scoped to one post (detail chip)
+let fuTargetTitle = "";
 let fuFilterKind = "";   // client-side kind filter inside the follow-ups
 let fuStatus = "open";   // server-side status filter
 const FU_KIND_FILTERS = ["listen", "watch", "app", "build", "games", "wishlist", "buy", "recipe", "visit"];
@@ -374,6 +376,9 @@ function closeFollowupsView() {
     if (!fuOpen && $("followups").classList.contains("hidden")) $("followups-list").innerHTML = "";
   });
   fuQuery = "";
+  fuTargetItem = "";
+  fuTargetTitle = "";
+  renderFuScope();
   fuFilterKind = "";
   $("filters").classList.remove("fu-mode");
   $("filters").classList.remove("trash-mode");
@@ -639,6 +644,31 @@ $("btn-followups").addEventListener("click", (e) => {
   e.stopPropagation();
   if (!isFollowupsOpen()) openFollowupsView();
 });
+
+/* Follow-ups scoped to one post: the detail's "N follow-ups" chip lands here
+   instead of dumping you into the whole 1700-row list with nothing marked. */
+function renderFuScope() {
+  const bar = $("fu-scope");
+  if (!bar) return;
+  const on = !!fuTargetItem;
+  bar.classList.toggle("hidden", !on);
+  const label = $("fu-scope-label");
+  if (label) {
+    label.textContent = on
+      ? "follow-ups from “" + (fuTargetTitle || "this post") + "”"
+      : "";
+  }
+}
+$("fu-scope-clear")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  fuTargetItem = "";
+  fuTargetTitle = "";
+  fuQuery = "";
+  const q = $("search-q");
+  if (q) q.value = "";
+  renderFuScope();
+  loadFollowups();
+});
 /* Returning to the wall must land where it was left: opening inspire used to
    scroll you to the top of the grid on the way back. */
 let postsScrollY = 0;
@@ -684,8 +714,14 @@ const FU_KINDS = ["listen", "games", "app", "buy", "watch", "read", "recipe", "b
 async function loadFollowups() {
   const list = $("followups-list");
   list.innerHTML = "";
+  // Filtered by the server: the endpoint caps at 300 rows, so a browser-side
+  // search only ever saw the newest 300 of ~1700 and an older match looked
+  // missing ("blood vial" returned nothing while the follow-up existed).
+  const params = new URLSearchParams({ status: fuStatus });
+  if (fuQuery.trim()) params.set("q", fuQuery.trim());
+  if (fuTargetItem) params.set("item_id", fuTargetItem);
   try {
-    const data = await api("/api/followups?status=" + encodeURIComponent(fuStatus));
+    const data = await api("/api/followups?" + params.toString());
     if (data.error) throw new Error(data.error);
     fuItems = data.items || [];
     renderFollowups();
@@ -700,11 +736,8 @@ async function loadFollowups() {
 function renderFollowups() {
   const list = $("followups-list");
   let items = fuItems;
-  const q = fuQuery.trim().toLowerCase();
-  if (q) {
-    items = items.filter((f) =>
-      [f.title, f.why, f.kind, f.item_title].some((v) => String(v || "").toLowerCase().includes(q)));
-  }
+  // No text filter here: fuQuery goes to the server with the request, which is
+  // the only side that can see past the 300-row cap.
   if (fuFilterKind) items = items.filter((f) => f.kind === fuFilterKind);
   if (!fuItems.length) {
     list.innerHTML = `<div class="fu-empty">nothing waiting — songs, shows, books, recipes, or games found in saved posts land here</div>`;
@@ -719,6 +752,17 @@ function renderFollowups() {
   fuShown = 0;
   list.innerHTML = "";
   fuAppendChunk();
+  renderFuScope();
+  // Landed here from a post's follow-up chip: mark the thing you asked for.
+  if (fuTargetItem) {
+    requestAnimationFrame(() => {
+      const first = list.querySelector(".fu-card");
+      if (!first) return;
+      first.classList.add("fu-flash");
+      first.scrollIntoView({ block: "center", behavior: "smooth" });
+      setTimeout(() => first.classList.remove("fu-flash"), 2200);
+    });
+  }
   if (isFollowupsOpen()) renderFuKindChips();
 }
 
@@ -3212,7 +3256,8 @@ function doSearch() {
   const q = $("search-q").value.trim();
   if (isFollowupsOpen()) {
     fuQuery = q;
-    renderFollowups();
+    renderFuScope();
+    loadFollowups();
     return;
   }
   // In the cleanup view the search box filters the loaded duplicate groups
@@ -4661,6 +4706,22 @@ function settleBackEntry(kind) {
   if (!history.state || history.state.teBack !== kind) return;
   try { history.replaceState({ teView: currentViewPath() }, "", location.pathname); } catch (e) {}
 }
+/* Resolves once our own history.back() has landed (or after a short beat if the
+   browser fires nothing, e.g. sandboxed history). Callers that push a view right
+   after closing an overlay await this so the two history writes stay ordered. */
+function afterHistoryPop() {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("popstate", finish);
+      resolve();
+    };
+    window.addEventListener("popstate", finish, { once: true });
+    setTimeout(finish, 140);
+  });
+}
 function releaseBackEntry(kind) {
   if (!history.state || history.state.teBack !== kind) return;
   backIntent = 1;
@@ -4838,7 +4899,7 @@ function renderDetail(it, options = {}) {
   const detailTitle = /reddit\.com\/gallery\//i.test(it.url || "") ? "Reddit post" : displayTitle(it);
   const fuCount = Number(it.open_followups || 0);
   const fuChip = fuCount
-    ? `<button type="button" class="detail-fu-chip" title="open follow-ups|aria-label="open follow-ups"><span class="fu-dot"></span>${fuCount} follow-up${fuCount === 1 ? "" : "s"}</button>`
+    ? `<button type="button" class="detail-fu-chip" title="show this post's follow-ups" aria-label="show this post's follow-ups"><span class="fu-dot"></span>${fuCount} follow-up${fuCount === 1 ? "" : "s"}</button>`
     : "";
   const { media, mediaFallback, multiMedia, viewableCount } = detailMediaHtml(it);
   const transcriptText = (it.transcripts || []).map((t) => t.text).filter(Boolean).join("\n\n");
@@ -4928,7 +4989,8 @@ function paletteSwatchesHtml(it) {
     const rgb = hexToRgb(hex);
     const hsv = rgbToHsvArr(rgb);
     const numeric = rgb ? `rgb(${rgb.join(", ")}) · hsv(${hsv.join(", ")})` : "";
-    return `<button type="button" class="swatch" style="background:${esc(hex)}" data-hex="${esc(hex)}" data-copy="${esc(hex)}" title="" aria-label="color ${esc(hex)}"><span class="swatch-code">#${esc(hex.replace(/^#/, ""))}<span class="swatch-num">${esc(numeric)}</span></span></button>`;
+    const inFilter = paletteList().includes(hex);
+    return `<button type="button" class="swatch${inFilter ? " in-filter" : ""}" style="background:${esc(hex)}" data-hex="${esc(hex)}" data-copy="${esc(hex)}" title="click copies the hex · shift-click filters the wall by this colour" aria-label="color ${esc(hex)}"><span class="swatch-check" aria-hidden="true">✓</span><span class="swatch-code">#${esc(hex.replace(/^#/, ""))}<span class="swatch-num">${esc(numeric)}</span></span></button>`;
   }).join("")}</div></div>`;
 }
 
@@ -4945,20 +5007,50 @@ function bindPaletteSwatches(container) {
     });
     sw.addEventListener("click", async (e) => {
       e.stopPropagation();
+      const hex = String(sw.dataset.hex || "").toLowerCase();
+      // Shift / cmd / alt: collect colours into the palette filter and search.
+      // Repeat with another swatch to make it a multi-colour search.
+      if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) {
+        const list = paletteList();
+        const next = list.includes(hex) ? list.filter((h) => h !== hex) : [...list, hex];
+        state.filter.palette = next.join(",");
+        applyPaletteFilter();
+        for (const el of container.querySelectorAll(".swatch")) {
+          el.classList.toggle("in-filter", next.includes(String(el.dataset.hex || "").toLowerCase()));
+        }
+        return;
+      }
       try {
         await copyText(sw.dataset.copy);
         const prev = sw.getAttribute("aria-label");
+        // A 2px ring was the only feedback and it was invisible at a glance:
+        // the swatch now carries a tick for a beat and says so while hovering.
         sw.classList.add("copied");
-        sw.setAttribute("aria-label", "copied");
-        setTimeout(() => {
+        sw.setAttribute("aria-label", "copied " + hex);
+        clearTimeout(sw.__copiedTimer);
+        sw.__copiedTimer = setTimeout(() => {
           sw.classList.remove("copied");
           sw.setAttribute("aria-label", prev);
-        }, 900);
+        }, 1500);
       } catch (err) {
         /* copy unavailable — do nothing except keep the swatch usable */
       }
     });
   }
+}
+
+/* The palette row already shows every hex, so repeating them inside the prose
+   ("near-black (almost #000000) … blood red (#8B0000 to #DC143C)") is noise —
+   the owner wants to look at the colours, not read their codes. Drop any
+   parenthetical that only carries colour values, then bare hexes. */
+function stripHexCodes(text) {
+  return String(text == null ? "" : text)
+    .replace(/\s*[(\[]\s*[^)\]]*#[0-9a-f]{3,8}[^)\]]*[)\]]/gi, "")
+    .replace(/#[0-9a-f]{6}\b/gi, "")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/[(\[]\s*[)\]]/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function detailExplainerHtml(it, primaryText, isMyMindItem) {
@@ -4972,11 +5064,11 @@ function detailExplainerHtml(it, primaryText, isMyMindItem) {
     ? section(isMyMindItem ? "saved text" : "text", esc(primaryText))
     : "";
   const explSections = expl ? [
-    expl.summary && section("summary", esc(expl.summary)),
-    expl.visuals && section("visuals", esc(Array.isArray(expl.visuals) ? expl.visuals.join(", ") : expl.visuals)),
-    expl.mood && section("mood", esc(expl.mood)),
-    expl.style_dna && section("style dna", esc(Array.isArray(expl.style_dna) ? expl.style_dna.join(" · ") : expl.style_dna)),
-    expl.why_it_fits && section("why it fits you", esc(expl.why_it_fits)),
+    expl.summary && section("summary", esc(stripHexCodes(expl.summary))),
+    expl.visuals && section("visuals", esc(stripHexCodes(Array.isArray(expl.visuals) ? expl.visuals.join(", ") : expl.visuals))),
+    expl.mood && section("mood", esc(stripHexCodes(expl.mood))),
+    expl.style_dna && section("style dna", esc(stripHexCodes(Array.isArray(expl.style_dna) ? expl.style_dna.join(" · ") : expl.style_dna))),
+    expl.why_it_fits && section("why it fits you", esc(stripHexCodes(expl.why_it_fits))),
     expl.color_words && section("color words", esc(expl.color_words)),
     expl.video_note && section("video note", esc(expl.video_note)),
   ].filter(Boolean) : (it.text ? [] : [`<p class="detail-text">explainer not generated.</p>`]);
@@ -5156,9 +5248,18 @@ function bindDetailEvents(it, opts) {
   if (del) del.addEventListener("click", () => deleteItem(it.id));
   const fuChipEl = body.querySelector(".detail-fu-chip");
   if (fuChipEl) {
-    fuChipEl.addEventListener("click", (e) => {
+    fuChipEl.addEventListener("click", async (e) => {
       e.stopPropagation();
+      // Scope the follow-ups to THIS post and come back scrolled to the card,
+      // instead of opening the whole list with nothing marking the post.
+      fuTargetItem = it.id;
+      fuTargetTitle = displayTitle(it);
+      fuQuery = "";
       closeDetail();
+      // closeDetail pops the detail's history entry, and that pop is async: the
+      // view push has to wait for it or the URL rewinds to /posts a frame later
+      // while the follow-ups view is on screen.
+      await afterHistoryPop();
       openFollowupsView();
     });
   }

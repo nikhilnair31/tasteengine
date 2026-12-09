@@ -357,7 +357,7 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
         }
         "vault_meta" => tool_text(&vault::meta(&conn)),
         "list_followups" => {
-            let items = vault::followups_query(&conn, &astr("status"), &astr("kind"));
+            let items = vault::followups_query(&conn, &astr("status"), &astr("kind"), &astr("q"), "");
             if items.is_empty() {
                 let status = if astr("status").is_empty() { "open".to_string() } else { astr("status") };
                 return tool_text_plain(&format!("no {status} followups"));

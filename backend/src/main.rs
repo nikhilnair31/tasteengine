@@ -326,8 +326,13 @@ async fn followups_handler(
 ) -> Response {
     let status = q.get("status").cloned().unwrap_or_else(|| "open".into());
     let kind = q.get("kind").cloned().unwrap_or_default();
+    let q_text = q.get("q").cloned().unwrap_or_default();
+    let item_id = q.get("item_id").cloned().unwrap_or_default();
     with_conn(&app, |conn| {
-        Json(serde_json::json!({"items": vault::followups_query(conn, &status, &kind)})).into_response()
+        Json(serde_json::json!({
+            "items": vault::followups_query(conn, &status, &kind, &q_text, &item_id)
+        }))
+        .into_response()
     })
 }
 
