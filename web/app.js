@@ -578,6 +578,9 @@ function restoreView() {
   return v;
 }
 window.addEventListener("popstate", () => {
+  // Our own history.back() from closing an overlay: the URL rewound, the view
+  // did not change. Reacting here wiped a tab the user had just switched to.
+  if (isSelfPop()) { backIntent = 0; return; }
   const v = currentViewPath();
   if (v === "posts") {
     if (isFollowupsOpen()) closeFollowupsView();
@@ -2255,7 +2258,13 @@ document.addEventListener("click", (e) => {
   // that chip was closed again by this same handler, so follow-ups / inspire /
   // cleanup looked dead on a phone (settings survived only because it is not in
   // the close list below).
-  const chromeHit = !!(e.target.closest && e.target.closest("#mobnav, #cmd-overlay"));
+  // #fab-wrap too: the FAB is the per-tab verb button, so tapping it must not
+  // read as "clicked outside the view" and close follow-ups / inspire before
+  // its own sheet opens.
+  // #cmd-park holds panels that were parked out of the drawer; a dismiss can
+  // reparent the clicked chip there before this handler runs, so it has to count
+  // as chrome too or the view it belongs to closes behind it.
+  const chromeHit = !!(e.target.closest && e.target.closest("#mobnav, #cmd-overlay, #fab-wrap, #cmd-park"));
   const toolbarHit = chromeHit || (window.__toolbarHit && Date.now() - window.__toolbarHit < 700);
   // A click that re-renders its own list detaches the clicked node mid-dispatch;
   // closest() then fails on the orphaned target and the view would wrongly close.
@@ -3911,12 +3920,7 @@ function cleanupMasonry() {
   const padR = parseFloat(getComputedStyle(grid).paddingRight) || 0;
   const padT = parseFloat(getComputedStyle(grid).paddingTop) || 0;
   const width = grid.clientWidth - padL - padR;
-  const target = width <= 600 ? Math.min(settings.gridSize, 150) : settings.gridSize;
-  // Cap at 6 (same as the posts grid): dense -> 6 cols, regular -> 4,
-  // exploded -> 2. A tighter cap makes dense and regular land on the same
-  // column count, so clicking the button through the cycle shows no change.
-  const maxCols = width <= 600 ? 2 : 6;
-  const cols = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (target + gap))));
+  const cols = masonryCols(width, gap);
   const colW = (width - gap * (cols - 1)) / cols;
   const heights = new Array(cards.length);
   const tops = new Array(cols).fill(0);
@@ -4636,12 +4640,32 @@ let explainerWatchToken = 0;
    closes by any route — otherwise one back press gets eaten per view change. */
 let backIntent = 0;   // 1 = the popstate we just caused ourselves
 function pushBackEntry(kind) {
+  // One armed entry per layer is enough: the sheet is opened and closed many
+  // times per session and each open used to stack another entry to walk back
+  // through.
+  if (history.state && history.state.teBack === kind) return;
   try { history.pushState({ teBack: kind }, ""); } catch (e) {}
+}
+
+/* A pop WE caused (closing an overlay pops its own entry). Three separate
+   popstate listeners react to back, and only two of them used to check
+   backIntent — so a self-pop that landed a frame late could reset the view the
+   user had just opened. A timestamp is shared by all of them. */
+let selfPopAt = 0;
+function isSelfPop() {
+  return backIntent === 1 || (selfPopAt > 0 && Date.now() - selfPopAt < 900);
+}
+/* Turn an armed overlay entry into a plain view entry: no navigation, no URL
+   rewind, nothing left behind for a later back press to trip over. */
+function settleBackEntry(kind) {
+  if (!history.state || history.state.teBack !== kind) return;
+  try { history.replaceState({ teView: currentViewPath() }, "", location.pathname); } catch (e) {}
 }
 function releaseBackEntry(kind) {
   if (!history.state || history.state.teBack !== kind) return;
   backIntent = 1;
-  try { history.back(); } catch (e) { backIntent = 0; }
+  selfPopAt = Date.now();
+  try { history.back(); } catch (e) { backIntent = 0; selfPopAt = 0; }
 }
 
 function closeDetail() {
@@ -5304,6 +5328,7 @@ $("btn-inspire-nav").addEventListener("click", inspireTab);
 // Back inside Inspire closes the open brief and stays here; only a second back
 // (with no brief on screen) leaves the tab.
 window.addEventListener("popstate", () => {
+  if (isSelfPop()) { backIntent = 0; return; }
   const main = $("main");
   if (!main || !main.classList.contains("inspire-open")) return;
   // A post opened from a ref wall owns this back press: closing it must land
@@ -5561,6 +5586,13 @@ let inspireKind = "";
 // drives every tab instead of inspire keeping a private column count.
 const GRID_COLS = { exploded: 2, regular: 3, dense: 6 };
 function inspireColsNow() {
+  // A phone gets the same collapsed scale as every other masonry host
+  // (dense 3 / regular 2 / exploded 1); the 6/3/2 desktop counts put six
+  // thumbnails across a 390px screen.
+  if (window.matchMedia && window.matchMedia("(max-width: 560px)").matches) {
+    const p = gridSizePreset(settings.gridSize);
+    return p === "dense" ? 3 : p === "exploded" ? 1 : 2;
+  }
   return GRID_COLS[gridSizePreset(settings.gridSize)] || GRID_COLS.regular;
 }
 
@@ -5702,8 +5734,10 @@ function bindInspireControls() {
   if (fbtn && fpanel) {
     fbtn.onclick = () => {
       const kinds = [...new Set(galleryJobs.map((j) => String(j.kind || "").toLowerCase()).filter(Boolean))].sort();
+      // escAttr("") returns the fallback slug "link", which turned the "all"
+      // chip into a filter for kind=link and emptied the gallery on tap.
       const chips = ["", ...kinds].map((k) =>
-        `<button type="button" class="chip${k === inspireKind ? " active" : ""}" data-kind="${escAttr(k)}">${esc(k || "all")}</button>`
+        `<button type="button" class="chip${k === inspireKind ? " active" : ""}" data-kind="${k ? escAttr(k) : ""}">${esc(k || "all")}</button>`
       ).join("");
       const host = $("brief-kind-chips");
       if (host) host.innerHTML = chips;
@@ -6857,15 +6891,78 @@ function openExternalUrl(url) {
     park.style.display = "none";
     document.body.appendChild(park);
 
+    /* The sheet is one surface with a per-tab verb: vault search on posts, a
+       scoped search inside follow-ups / trash / cleanup, and the ask-a-brief
+       field on inspire. Same chips below it in every case. */
+    let askMode = "brief";
+    function cmdCtx() {
+      const main = $("main");
+      if (main && main.classList.contains("inspire-open")) return "inspire";
+      if (isFollowupsOpen()) return "followups";
+      if (isTrashOpen()) return "trash";
+      if (!$("cleanup").classList.contains("hidden")) return "cleanup";
+      if (typeof isGroupsOpen === "function" && isGroupsOpen()) return "groups";
+      return "posts";
+    }
+    const SEARCH_PLACEHOLDER = {
+      posts: "search the vault…",
+      followups: "search follow-ups…",
+      trash: "search trash…",
+      cleanup: "search these groups…",
+      groups: "search the vault…",
+    };
+    function syncCmdContext() {
+      const ctx = cmdCtx();
+      const ask = ctx === "inspire";
+      const askForm = $("cmd-ask-form");
+      const askModes = $("cmd-ask-modes");
+      const searchForm = $("cmd-search-form");
+      if (askForm) askForm.classList.toggle("hidden", !ask);
+      if (askModes) askModes.classList.toggle("hidden", !ask);
+      if (searchForm) searchForm.classList.toggle("hidden", ask);
+      const q = $("cmd-search-q");
+      if (q) q.placeholder = SEARCH_PLACEHOLDER[ctx] || SEARCH_PLACEHOLDER.posts;
+      if (overlay) overlay.dataset.ctx = ctx;
+      return ctx;
+    }
     function openOverlay() {
       overlay.classList.remove("hidden");
-      const input = $("cmd-search-q");
+      setDrill(false);
+      const ctx = syncCmdContext();
+      const input = ctx === "inspire" ? $("cmd-ask-q") : $("cmd-search-q");
       if (input) setTimeout(() => input.focus(), 50);
     }
-    function closeOverlay() {
+    const askModeRow = $("cmd-ask-modes");
+    if (askModeRow) {
+      askModeRow.addEventListener("click", (e) => {
+        const b = e.target.closest(".cmd-mode");
+        if (!b) return;
+        e.stopPropagation();
+        askMode = b.dataset.mode === "sparks" ? "sparks" : "brief";
+        askModeRow.querySelectorAll(".cmd-mode").forEach((x) => x.classList.toggle("is-on", x === b));
+      });
+    }
+    const askFormEl = $("cmd-ask-form");
+    if (askFormEl) {
+      askFormEl.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const about = ($("cmd-ask-q") ? $("cmd-ask-q").value : "").trim();
+        closeOverlay(true);
+        if (typeof runInspire === "function") runInspire(about, "", [], askMode);
+      });
+    }
+    /* pop=true when the sheet is dismissed on the view it opened on (veil, Esc,
+       X, submit): the entry it pushed is popped so back stays clean. pop=false
+       when the close is part of a VIEW SWITCH — popping there rewinds the URL
+       after the new view pushed its own entry, which left the URL describing a
+       different view than the one on screen. In that case the entry is settled
+       into a plain view state instead. */
+    function closeOverlay(pop) {
       overlay.classList.add("hidden");
       clearSlot();
       setDrill(false);
+      if (pop) releaseBackEntry("cmd");
+      else settleBackEntry("cmd");
     }
     function clearSlot() {
       while (slot && slot.firstChild) park.appendChild(slot.firstChild);
@@ -6899,13 +6996,13 @@ function openExternalUrl(url) {
         target.click();
       });
     });
-    close.addEventListener("click", closeOverlay);
+    close.addEventListener("click", () => closeOverlay(true));
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) closeOverlay();
+      if (e.target === overlay) closeOverlay(true);
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !overlay.classList.contains("hidden")) {
-        closeOverlay();
+        closeOverlay(true);
       }
     });
 
@@ -6913,11 +7010,13 @@ function openExternalUrl(url) {
     $("cmd-search-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const q = $("cmd-search-q").value.trim();
+      // Hand the term to the real toolbar field and let doSearch() route it:
+      // follow-ups filter their own list, trash and cleanup filter theirs, and
+      // posts run the vault search. Writing state.query directly here is what
+      // dumped a follow-ups search into the posts tab.
       $("search-q").value = q;
-      state.query = q;
-      state.offset = 0;
-      refresh({ replace: true });
-      closeOverlay();
+      closeOverlay(true);
+      doSearch();
     });
 
     // Inspire: close overlay, open the tab (asking is a separate act)
@@ -6929,6 +7028,20 @@ function openExternalUrl(url) {
     // Filters: toggle inline in the panel slot (don't close overlay)
     $("cmd-filters").addEventListener("click", (e) => {
       e.stopPropagation();
+      // On the inspire tab "filters" means brief kinds, which live in their own
+      // panel; the vault filter is meaningless for a gallery of briefs.
+      if (cmdCtx() === "inspire") {
+        const fbtn = $("brief-kind-filter");
+        const panel = $("brief-filter-panel");
+        if (fbtn && panel) {
+          fbtn.click();                  // populates the kind chips
+          clearSlot();
+          slot.appendChild(panel);
+          panel.classList.remove("hidden");
+          setDrill(true);
+        }
+        return;
+      }
       const filters = $("filters");
       const inSlot = slot && slot.contains(filters);
       if (inSlot) {
@@ -6946,6 +7059,18 @@ function openExternalUrl(url) {
     // Sort: toggle inline in the panel slot
     $("cmd-sort").addEventListener("click", (e) => {
       e.stopPropagation();
+      if (cmdCtx() === "inspire") {
+        const sbtn = $("brief-sort");
+        const panel = $("brief-sort-panel");
+        if (sbtn && panel) {
+          sbtn.click();                  // populates the sort options
+          clearSlot();
+          slot.appendChild(panel);
+          panel.classList.remove("hidden");
+          setDrill(true);
+        }
+        return;
+      }
       const menu = $("sort-menu");
       const inSlot = slot && slot.contains(menu);
       if (inSlot) {
@@ -6964,6 +7089,17 @@ function openExternalUrl(url) {
     // Grid size: cycle in place, don't close overlay
     $("cmd-gridsize").addEventListener("click", (e) => {
       e.stopPropagation();
+      // The brief gallery owns its own column count; the wall and list hosts
+      // re-lay below through their masonry.
+      if (cmdCtx() === "inspire") {
+        const p0 = gridSizePreset(settings.gridSize);
+        const nx = GRID_ORDER[(GRID_ORDER.indexOf(p0) + 1) % GRID_ORDER.length];
+        settings.gridSize = GRID_SIZE_PRESETS[nx] || GRID_SIZE.default;
+        saveSettings();
+        syncGridSizeButton();
+        if (typeof renderInspireGallery === "function") renderInspireGallery(galleryJobs);
+        return;
+      }
       const preset = gridSizePreset(settings.gridSize);
       const next = GRID_ORDER[(GRID_ORDER.indexOf(preset) + 1) % GRID_ORDER.length];
       settings.gridSize = GRID_SIZE_PRESETS[next] || GRID_SIZE.default;
@@ -6982,6 +7118,13 @@ function openExternalUrl(url) {
       else if (!$("cleanup").classList.contains("hidden")) cleanupMasonry();
       else if (isFollowupsOpen()) fuMasonry();
       else masonry();
+    });
+
+    // A brief kind / sort pick hides its own panel, which would leave the sheet
+    // empty: dismiss it instead and let the re-rendered gallery show through.
+    if (slot) slot.addEventListener("click", (e) => {
+      if (cmdCtx() !== "inspire") return;
+      if (e.target.closest(".chip, .sort-option")) closeOverlay();
     });
 
     // Posts: close overlay, back to the vault grid (mobile has no sidebar —
@@ -7149,7 +7292,7 @@ document.addEventListener("click", (e) => {
 
   /* back: post → drawer → leave */
   window.addEventListener("popstate", () => {
-    if (backIntent) { backIntent = 0; return; }
+    if (isSelfPop()) { backIntent = 0; return; }
     const detail = $("detail");
     if (detail && !detail.classList.contains("hidden")) { closeDetail(); return; }
     if (cmd && !cmd.classList.contains("hidden")) {

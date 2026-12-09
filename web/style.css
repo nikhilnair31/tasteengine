@@ -3489,8 +3489,19 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   }
   .cmd-chips.hidden { display: none; }
   .cmd-chip { justify-content: center; }
+  /* brief / sparks picker under the ask field (inspire tab only) */
+  .cmd-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cmd-modes.hidden { display: none; }
+  .cmd-mode {
+    min-height: 40px; display: flex; align-items: center; justify-content: center;
+    background: transparent; border: 1px solid var(--line-strong); color: var(--muted);
+    font: inherit; font-size: .74rem; letter-spacing: .07em; text-transform: uppercase;
+    cursor: pointer;
+  }
+  .cmd-mode.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   /* Drill-in: filters or sort takes over the sheet, back returns to the list. */
   .cmd-drill .cmd-searchbox,
+  .cmd-drill .cmd-modes,
   .cmd-drill .cmd-chips { display: none; }
   /* drilled in, the panel owns the sheet: use its full width and let the chip
      rows wrap. The "one sideways line, never wrap" rule stays for every other
@@ -3518,34 +3529,25 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   .followups-list, .trash-list, .cleanup-groups { padding-left: 10px; padding-right: 10px; }
 
   /* ---------- Inspire tab: no top bar, pictures only ---------- */
-  /* The ask field docks at the bottom above the nav (same grammar as the posts
-     search bar) instead of hanging a header over the gallery. Kind / sort /
-     columns are desktop tools and go away here. */
-  #main.inspire-open .brief-bar {
-    position: fixed; left: 0; right: 0;
-    /* top must be released: a desktop rule pins it to 0 and, with a bottom set
-       too, a fixed box stretches the full screen height */
-    top: auto;
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-    margin: 0; padding: 8px 10px; gap: 8px;
-    background: var(--bar); border-top: 1px solid var(--line); border-bottom: 0;
-    z-index: 41;
-  }
-  #main.inspire-open .brief-bar .tool-actions { display: none; }
-  #main.inspire-open .brief-bar .searchbox { flex: 1; min-width: 0; gap: 8px; }
-  #main.inspire-open .brief-bar .searchbox input { height: 44px; min-height: 44px; font-size: 16px; }
-  #main.inspire-open .brief-bar .searchbox button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
-  #main.inspire-open #fab-wrap { display: none; }
+  /* No header at all: the ask lives behind the FAB, exactly like search on the
+     posts wall (one floating button per tab, same sheet behind it). */
+  #main.inspire-open .brief-bar { display: none; }
   #main.inspire-open .inspire-view { top: 0; }
   #main.inspire-open .inspire-tools { padding: 0 10px; }
   #main.inspire-open .inspire-gallery {
-    padding: 10px 10px calc(124px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 10px calc(84px + env(safe-area-inset-bottom, 0px));
   }
+  /* an open brief keeps the wall's gutters instead of nesting 24px + 24px */
+  #main.inspire-open .inspire-results { padding-left: 10px; padding-right: 10px; }
+  #main.inspire-open .inspire-output,
+  #main.inspire-open .inspire-preview { padding-left: 0; padding-right: 0; }
+  /* the FAB carries the bolt on this tab: same button, the verb for the tab */
+  #fab .fab-ic-ask { display: none; }
+  #main.inspire-open #fab .fab-ic-search { display: none; }
+  #main.inspire-open #fab .fab-ic-ask { display: inline-flex; }
   /* picture-only cards, two columns, the wall's gutter — the desktop column
      count (synced from a desktop setting) is what squeezed titles to 3 letters */
-  #main.inspire-open .inspire-gallery-grid {
-    column-count: 2 !important; column-width: auto !important; column-gap: 10px;
-  }
+  #main.inspire-open .inspire-gallery-grid { column-width: auto; column-gap: 10px; }
   #main.inspire-open .inspire-gallery-card { margin: 0 0 10px; }
   #main.inspire-open .inspire-gallery-card .gc-body { display: none; }
   #main.inspire-open .inspire-gallery-card .card-hover-actions { display: none; }
