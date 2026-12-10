@@ -109,6 +109,31 @@ opens first. Ctrl/shift-click collects cards into a tray with the same verbs, an
 one selection module drives the posts grid, the briefs gallery and follow-ups, so
 all three behave the same way.
 
+### Follow-ups
+
+The follow-ups view pages like the wall: sixty rows per request, and the next
+page arrives when the tail of the list comes into reach. Search, kind, status
+and sort are resolved by the server, so a filter covers every open follow-up
+rather than the rows already loaded. Kind counts appear only once the whole
+filtered set is in, because a count that creeps up while you scroll reads as a
+bug.
+
+A post's `N follow-ups` chip opens this view scoped to that post, with the post's
+title in the search box. A post with four follow-ups shows four cards, and
+clearing the box returns the full list.
+
+Every search bar and ask bar carries a small clear (×) at its right end while it
+holds text. Clearing re-runs the search on the vault surfaces; on the inspire
+ask bar it only empties the field.
+
+### Colours in a post
+
+A palette swatch copies its hex on click and confirms it with a tick for a
+moment. Shift-click, cmd-click, ctrl-click or alt-click adds that colour to the
+palette filter instead, so several swatches make a multi-colour search and each
+chosen colour keeps a ring. The explainer prose does not repeat colour values:
+the swatch row above it is the colour reference.
+
 ### On a phone
 
 Below 561px the site becomes a three-tab app: posts, follow-ups, inspire. The bar

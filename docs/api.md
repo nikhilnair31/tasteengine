@@ -39,7 +39,7 @@ the route reads it.
 |---|---|---|
 | GET | `/api/search?q=&limit=&kind=&source=&hue=&tag=` | keyword (exact + stemmed + explainer FTS), then CLIP visual |
 | GET | `/api/meta` | counts by source, platform, hue, tag, kind |
-| GET | `/api/followups?status=&kind=` | extracted follow-up actions |
+| GET | `/api/followups?status=&kind=&q=&item_id=&sort=&limit=&offset=` | extracted follow-up actions; returns `{items, total, offset, limit}`. `q` matches title, why, body, and the source post's title and text; `sort` is `newest` (default) / `oldest` / `alpha_asc` / `alpha_desc`; `limit` defaults to 300 and is capped at 500, `offset` is the page start |
 | POST | `/api/followups/{fid}` | update status |
 | POST | `/api/followups/{fid}/wiki` | resolve a follow-up to a wiki page |
 | GET | `/api/settings` / PUT | per-user settings |
