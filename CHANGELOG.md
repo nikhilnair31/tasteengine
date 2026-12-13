@@ -50,6 +50,10 @@ follow semantic versioning.
 
 ### Changed
 
+- **Media badge lost its outline and its accent colour.** Both states are a flat
+  dark pill now — play mark on a brighter label for video, stacked frames on a
+  muted label for a gallery — so it never reads as the crimson follow-up count
+  in the bottom-right corner. The card-view chip lost its border too.
 - **No close button in a card, and no title on the collapsed bar.** Clicking
   outside the card and ESC (which now actually closes the detail — it never did,
   the handler only cleared a bulk selection) are the ways out, so the X is gone

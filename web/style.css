@@ -1171,7 +1171,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
 .detail-media-chip {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 7px;
-  background: transparent; border: 1px solid var(--line-soft); color: var(--muted);
+  background: var(--surface); border: 0; color: var(--muted);
   font-size: .68rem; font-weight: 700; letter-spacing: .04em;
   vertical-align: middle; cursor: default;
 }
@@ -1974,12 +1974,14 @@ a.fu-title:hover { color: var(--accent-strong); }
   min-height: 18px; padding: 2px 5px; gap: 3px;
   display: inline-flex; align-items: center;
   border-radius: 9px; font-size: .64rem; font-weight: 700; line-height: 1;
-  color: var(--field-muted); background: rgba(20, 12, 15, .62);
-  border: 1px solid rgba(255, 255, 255, .14);
+  color: var(--field-muted); background: rgba(20, 12, 15, .72);
+  border: 0;
   pointer-events: none;
 }
 .card-media .ic svg { width: 11px; height: 11px; stroke-width: 2.4; }
-.card-media.is-video { color: var(--on-accent); background: var(--accent); border-color: rgba(0, 0, 0, .25); }
+/* video reads by its play mark and a brighter label — never the accent, which
+   belongs to the follow-up count */
+.card-media.is-video { color: var(--text); background: rgba(20, 12, 15, .84); }
 
 /* card subreddit chip (reddit posts): small r/<sub> label, bottom-left */
 .card-sub {
