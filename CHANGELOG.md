@@ -7,6 +7,13 @@ follow semantic versioning.
 
 ### Added
 
+- **A card says whether its media actually moves.** The list payload now carries
+  `has_video` (aggregated over the media rows it already fetches, so no extra
+  query), and the corner badge uses it: a gallery of pictures gets the
+  stacked-frames mark and count, a post with any video in it gets the accent play
+  mark. Before
+  this the badge only knew the *cover*, so a reel whose first frame was a still
+  read as pictures. Detail view already used the real media kinds.
 - **Refresh is on the card hover row.** It sits right after the bolt — zap,
   refresh, open, copy, delete — and fires the same
   `POST /api/items/{id}/refresh` the card head uses. The icon spins while the

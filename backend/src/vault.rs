@@ -638,6 +638,7 @@ pub fn items_to_list(conn: &Connection, rows: &[Map<String, Value>]) -> Vec<Valu
         d.insert("is_mymind".into(), json!(mymind));
         d.insert("dedupe_key".into(), dedupe_key);
         d.insert("media_count".into(), json!(0));
+        d.insert("has_video".into(), json!(false));
         d.insert("cover".into(), Value::Null);
         d.insert("tags".into(), json!([]));
         d.insert("job".into(), Value::Null);
@@ -693,7 +694,14 @@ pub fn items_to_list(conn: &Connection, rows: &[Map<String, Value>]) -> Vec<Valu
         let mrows = by_media.get(&iid).cloned().unwrap_or_default();
         let media_count = mrows.len();
         let cover = cover_from_media(&mrows);
+        // Cards need to say "this post contains a video" without shipping the
+        // whole media array: one aggregate over rows we already fetched.
+        let has_video = mrows.iter().any(|m| {
+            m.get("kind").and_then(|v| v.as_str()) == Some("video")
+                && m.get("placeholder").and_then(|v| v.as_i64()).unwrap_or(0) == 0
+        });
         obj.insert("media_count".into(), json!(media_count));
+        obj.insert("has_video".into(), json!(has_video));
         obj.insert("cover".into(), cover);
         let job = jobs.get(&iid).map(|j| {
             json!({

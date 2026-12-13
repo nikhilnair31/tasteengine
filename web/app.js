@@ -3737,13 +3737,16 @@ function embedHtml(it, compact) {
 function cardHtml(it) {
   const ar = coverAR(it);
   const postText = displayText(it);
-  // How many pictures/videos, and is the cover a video? `media_count` is the
-  // whole row count (audio/file included) and `cover.kind` is the first real
-  // picture, so this is the cheap list-payload version of the detail chip.
+  // How much media, and does any of it move? `has_video` comes from the list
+  // payload (server aggregates media rows); `cover.kind` is the fallback for
+  // older responses. Stack = pictures only, play = contains a video.
   const mediaCount = Number(it.media_count || 0);
-  const coverVideo = (it.cover && it.cover.kind === "video") || it.kind === "video";
-  const mediaBadge = (coverVideo || mediaCount > 1)
-    ? `<span class="card-media${coverVideo ? " is-video" : ""}" title="${escHtmlAttr(coverVideo ? (mediaCount > 1 ? `${mediaCount} items, includes video` : "video") : `${mediaCount} pictures`)}">${ic(coverVideo ? "play" : "stack", "sm")}${mediaCount > 1 ? `<span>${mediaCount}</span>` : ""}</span>`
+  const hasVideo = it.has_video === true || it.has_video === 1 || (it.cover && it.cover.kind === "video") || it.kind === "video";
+  const mediaLabel = hasVideo
+    ? (mediaCount > 1 ? `${mediaCount} items, includes video` : "video")
+    : `${mediaCount} pictures`;
+  const mediaBadge = (hasVideo || mediaCount > 1)
+    ? `<span class="card-media${hasVideo ? " is-video" : ""}" title="${escHtmlAttr(mediaLabel)}">${ic(hasVideo ? "play" : "stack", "sm")}${mediaCount > 1 ? `<span>${mediaCount}</span>` : ""}</span>`
     : "";
   const noCover = !it.cover || !it.cover.thumb;
   // No usable cover -> prefer the text embed over a dead card, whatever the kind.
