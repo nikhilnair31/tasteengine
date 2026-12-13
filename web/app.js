@@ -2630,6 +2630,8 @@ const ICONS = {
   plus: '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
   check: '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
   image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></svg>',
+  stack: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="1"/><path d="M8 7V4h13v13h-3"/></svg>',
   minus: '<svg viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12"/></svg>',
   "grid-dense": '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg>',
   "grid-regular": '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 11V3h8v8zm0 10v-8h8v8zm10-10V3h8v8zm0 10v-8h8v8z"/></svg>',
@@ -3731,6 +3733,14 @@ function embedHtml(it, compact) {
 function cardHtml(it) {
   const ar = coverAR(it);
   const postText = displayText(it);
+  // How many pictures/videos, and is the cover a video? `media_count` is the
+  // whole row count (audio/file included) and `cover.kind` is the first real
+  // picture, so this is the cheap list-payload version of the detail chip.
+  const mediaCount = Number(it.media_count || 0);
+  const coverVideo = (it.cover && it.cover.kind === "video") || it.kind === "video";
+  const mediaBadge = (coverVideo || mediaCount > 1)
+    ? `<span class="card-media${coverVideo ? " is-video" : ""}" title="${escHtmlAttr(coverVideo ? (mediaCount > 1 ? `${mediaCount} items, includes video` : "video") : `${mediaCount} pictures`)}">${ic(coverVideo ? "play" : "stack", "sm")}${mediaCount > 1 ? `<span>${mediaCount}</span>` : ""}</span>`
+    : "";
   const noCover = !it.cover || !it.cover.thumb;
   // No usable cover -> prefer the text embed over a dead card, whatever the kind.
   const embed = (noCover && (postText || displayTitle(it) || it.url)) ? embedHtml({ ...it, text: postText }, false) : "";
@@ -3742,6 +3752,7 @@ function cardHtml(it) {
   return `
     <div class="card${unavailable ? " card-unavailable" : ""}${privateItem ? " card-private" : ""}" data-id="${it.id}" data-ar="${ar}" title="${esc(displayTitle(it) || it.url || "")}"${unavailable ? " aria-label=\"video unavailable\"" : ""}>
       ${it.open_followups ? `<span class="card-fu" title="${it.open_followups === 1 ? "1 open follow-up" : it.open_followups + " open follow-ups"}">${it.open_followups}</span>` : ""}
+      ${mediaBadge}
       ${it.cover && it.cover.thumb && (isRedditItem(it) || isXItem(it)) ? `<span class="card-sub">${esc(sourceHandle(it))}</span>` : ""}
       ${it.cover && it.cover.thumb
         ? `<div class="card-img placeholder media-loading" data-media="${esc(it.cover.thumb)}" style="aspect-ratio:${ar}"><span class="thumb-skeleton" aria-hidden="true"></span></div>`
@@ -4981,7 +4992,10 @@ function renderDetail(it, options = {}) {
   const fuChip = fuCount
     ? `<button type="button" class="detail-fu-chip" title="show this post's follow-ups" aria-label="show this post's follow-ups"><span class="fu-dot"></span>${fuCount} follow-up${fuCount === 1 ? "" : "s"}</button>`
     : "";
-  const { media, mediaFallback, multiMedia, viewableCount } = detailMediaHtml(it);
+  const { media, mediaFallback, multiMedia, viewableCount, hasVideo } = detailMediaHtml(it);
+  // Same shape as the follow-up chip, but muted: a picture/video count tells the
+  // reader what they are about to open without opening the panel first.
+  const mediaChip = mediaChipHtml(viewableCount, hasVideo);
   const transcriptText = (it.transcripts || []).map((t) => t.text).filter(Boolean).join("\n\n");
   const primaryText = displayText(it) || transcriptText;
   const isMyMindItem = it.is_mymind === true || !!it.mymind_id || it.source === "mymind";
@@ -5004,6 +5018,7 @@ function renderDetail(it, options = {}) {
           : (media || mediaFallback)}
       </div>
       <div class="detail-minibar">
+        ${mediaChip}
         <div class="detail-actions">
           ${trashMode ? "" : `<button class="icbtn" id="btn-inspire-seed-mini" title="use this post as an inspire seed" aria-label="use this post as an inspire seed">${ic("zap", "sm")}</button>`}
           ${trashMode ? "" : `<button class="icbtn js-re-expl" id="btn-re-expl-mini" title="refresh post — re-pull media, colors, OCR, explainer, follow-ups">${ic("refresh", "sm")}</button>`}
@@ -5014,7 +5029,7 @@ function renderDetail(it, options = {}) {
       </div>
       <div class="detail-panel">
         <div class="panel-head">
-          <h2 class="detail-title">${esc(detailTitle || "untitled")}${fuChip}</h2>
+          <h2 class="detail-title">${esc(detailTitle || "untitled")}${fuChip}${mediaChip}</h2>
           <div class="detail-actions">
             ${trashMode ? "" : `<button class="icbtn" id="btn-inspire-seed" title="use this post as an inspire seed" aria-label="use this post as an inspire seed">${ic("zap", "sm")}</button>`}
             ${trashMode ? "" : `<button class="icbtn js-re-expl" id="btn-re-expl" title="refresh post — re-pull media, colors, OCR, explainer, follow-ups">${ic("refresh", "sm")}</button>`}
@@ -5058,7 +5073,21 @@ function detailMediaHtml(it) {
   const mediaFallback = (it.kind === "text" || it.kind === "link")
     ? `<div class="detail-media placeholder detail-link-card">${isRedditItem(it) && /^reddit-gallery-/i.test(it.title || "") ? embedHtml({ ...it, title: "Reddit post", text: displayText(it) }, false) : embedHtml(it, false)}</div>`
     : `<div class="detail-media placeholder detail-unavailable">${previewStatusHtml(it)}</div>`;
-  return { media, mediaFallback, multiMedia, viewableCount };
+  const hasVideo = mediaList.some((m) => m.kind === "video" && (m.file || m.thumb));
+  return { media, mediaFallback, multiMedia, viewableCount, hasVideo };
+}
+
+/* A post's media shape, in one chip: play mark for a video, stacked-frames mark
+   and a count when there is more than one picture. Silent (no click) — the
+   carousel and the player are the controls. */
+function mediaChipHtml(count, hasVideo) {
+  if (!count && !hasVideo) return "";
+  if (!hasVideo && count < 2) return "";
+  const label = hasVideo
+    ? (count > 1 ? `${count} items, includes video` : "video")
+    : `${count} pictures`;
+  const icon = hasVideo ? ic("play", "sm") : ic("stack", "sm");
+  return `<span class="detail-media-chip" title="${esc(label)}" aria-label="${esc(label)}">${icon}${count > 1 ? `<span class="media-chip-count">${count}</span>` : ""}</span>`;
 }
 
 function paletteSwatchesHtml(it) {

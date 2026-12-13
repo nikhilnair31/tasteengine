@@ -7,6 +7,12 @@ follow semantic versioning.
 
 ### Added
 
+- **A post now says up front how much media it holds.** Grid cards carry a badge
+  in the top-left corner — stacked frames plus the count for a gallery, a play
+  mark for a video — and the card view repeats it as a muted chip beside the
+  follow-up chip and in the collapsed bar. It reads `media_count` and
+  `cover.kind` straight off the list payload, so no extra request; a post whose
+  first picture is a video gets the accent-coloured play badge.
 - **Deleting briefs is a real verb on every write surface.** The website's
   selection tray gained a `delete` button scoped to the briefs gallery
   (ctrl/shift-click cards, confirm once, `POST /api/inspire/delete`), MCP gained
