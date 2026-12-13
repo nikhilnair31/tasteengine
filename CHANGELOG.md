@@ -32,12 +32,17 @@ follow semantic versioning.
 
 ### Changed
 
+- **No close button in a card, and no title on the collapsed bar.** Clicking
+  outside the card and ESC (which now actually closes the detail — it never did,
+  the handler only cleared a bulk selection) are the ways out, so the X is gone
+  from both the panel head and the floating minibar. The collapsed bar is
+  icon-only again: seed, refresh, delete, open original, expand.
 - **The collapsed card bar carries every action.** The floating minibar used to
   show only seed, expand and close, so a reader with the info panel collapsed had
   to open the panel to refresh, delete or open the source. The bar now carries
-  the same six buttons as the panel head; both copies bind by class
+  the same buttons as the panel head; both copies bind by class
   (`.js-re-expl`, `.js-delete`, `.js-open-url`), and on narrow screens the buttons
-  drop to 36px so the title still gets room.
+  drop to 36px so the bar still fits.
 - **Colours in a post act like a filter, not just a clipboard.** Clicking a
   swatch copies the hex and now says so (a tick for 1.5s; the 2px ring was
   invisible). Shift/cmd-click collects colours into the palette filter, so

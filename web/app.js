@@ -4524,7 +4524,18 @@ async function bulkFollowupStatus(status) {
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && bulkSelected.size) clearBulkSelection();
+  if (e.key !== "Escape") return;
+  if (bulkSelected.size) { clearBulkSelection(); return; }
+  // The detail has no close button any more: outside-click and ESC are the ways
+  // out, so ESC has to actually close it. Skip while a text field or another
+  // sheet is on top, or editing a note would slam the card shut.
+  const detail = $("detail");
+  if (!detail || detail.classList.contains("hidden")) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  if (!$("steer-sheet")?.classList.contains("hidden")) return;
+  if (!$("cmd-overlay")?.classList.contains("hidden")) return;
+  closeDetail();
 });
 
 $("bulk-clear")?.addEventListener("click", clearBulkSelection);
@@ -4993,14 +5004,12 @@ function renderDetail(it, options = {}) {
           : (media || mediaFallback)}
       </div>
       <div class="detail-minibar">
-        <span class="mini-title">${esc(detailTitle || "untitled")}</span>
         <div class="detail-actions">
           ${trashMode ? "" : `<button class="icbtn" id="btn-inspire-seed-mini" title="use this post as an inspire seed" aria-label="use this post as an inspire seed">${ic("zap", "sm")}</button>`}
           ${trashMode ? "" : `<button class="icbtn js-re-expl" id="btn-re-expl-mini" title="refresh post — re-pull media, colors, OCR, explainer, follow-ups">${ic("refresh", "sm")}</button>`}
           <button class="icbtn danger js-delete" id="btn-delete-mini" title="delete">${ic("trash", "sm")}</button>
           <button class="icbtn js-open-url" id="btn-open-url-mini" title="open original" ${it.url ? "" : "disabled"}>${ic("external", "sm")}</button>
           <button class="icbtn" id="btn-panel-open" title="expand panel">${ic("panel-open", "sm")}</button>
-          <button class="icbtn js-close" title="close">${ic("x", "sm")}</button>
         </div>
       </div>
       <div class="detail-panel">
@@ -5012,7 +5021,6 @@ function renderDetail(it, options = {}) {
             <button class="icbtn danger js-delete" id="btn-delete" title="delete">${ic("trash", "sm")}</button>
             <button class="icbtn js-open-url" id="btn-open-url" title="open original" ${it.url ? "" : "disabled"}>${ic("external", "sm")}</button>
             <button class="icbtn" id="btn-panel-close" title="collapse panel">${ic("panel-close", "sm")}</button>
-            <button class="icbtn js-close" title="close">${ic("x", "sm")}</button>
           </div>
         </div>
         <div class="panel-rows">
@@ -5266,8 +5274,8 @@ function bindDetailEvents(it, opts) {
   if (po) po.addEventListener("click", () => setPanel(true));
   const pc = body.querySelector("#btn-panel-close");
   if (pc) pc.addEventListener("click", () => setPanel(false));
-  const mc = body.querySelectorAll(".js-close");
-  mc.forEach((b) => b.addEventListener("click", closeDetail));
+  // No close button inside the detail: outside-click, ESC and browser-back all
+  // call closeDetail (see the outside-click listener and the keydown handler).
   body.querySelectorAll(".row-toggle").forEach((rw) => rw.addEventListener("click", () => {
     const open = rw.classList.toggle("open");
     rw.setAttribute("aria-expanded", String(open));
