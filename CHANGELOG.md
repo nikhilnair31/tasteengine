@@ -7,6 +7,11 @@ follow semantic versioning.
 
 ### Added
 
+- **Refresh is on the card hover row.** It sits right after the bolt — zap,
+  refresh, open, copy, delete — and fires the same
+  `POST /api/items/{id}/refresh` the card head uses. The icon spins while the
+  worker runs and only that card is rebuilt when it settles, so the grid never
+  re-renders under the reader; wired in both the posts grid and a group.
 - **A post now says up front how much media it holds.** Grid cards carry a badge
   in the top-left corner — stacked frames plus the count for a gallery, a play
   mark for a video — and the card view repeats it as a muted chip beside the

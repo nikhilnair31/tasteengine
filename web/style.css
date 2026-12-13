@@ -812,6 +812,8 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appe
 .card-hover-btn.card-hover-delete:hover { color: var(--danger); border-color: var(--danger); }
 .card-hover-btn.flash-ok { color: var(--ok); border-color: var(--ok); }
 .card-hover-btn.flash-fail { color: var(--danger); border-color: var(--danger); }
+.card-hover-btn.is-pending { color: var(--text); border-color: var(--line-strong); }
+.card-hover-btn.is-pending .ic svg { animation: spin 900ms linear infinite; }
 .card-hover-btn.tooltip-visible::after {
   content: attr(data-flash);
   position: absolute; top: 34px; right: 0;

@@ -2274,6 +2274,10 @@ if ($("groups-items")) $("groups-items").addEventListener("click", async (e) => 
       runInspire("", id);
       return;
     }
+    if (hoverBtn.classList.contains("card-hover-refresh")) {
+      refreshCardFromHover(hoverBtn, id, groupsMasonry);
+      return;
+    }
     if (hoverBtn.classList.contains("card-hover-delete")) {
       const ok = await deleteItem(id);
       if (ok) {
@@ -3762,6 +3766,7 @@ function cardHtml(it) {
       ${it.cover && !it.cover.thumb && it.cover.hue ? `<div class="card-hue-stripe" style="background:${coverColor(it)}"></div>` : ""}
       <div class="card-hover-actions">
         <button type="button" class="card-hover-btn card-hover-inspire" data-card-id="${escAttr(it.id)}" title="inspire from this post (hold to steer)" aria-label="inspire from this post">${ic("zap", "sm")}</button>
+        <button type="button" class="card-hover-btn card-hover-refresh" data-card-id="${escAttr(it.id)}" title="refresh post — re-pull media, colors, OCR, explainer" aria-label="refresh post">${ic("refresh", "sm")}</button>
         ${it.url ? `<button type="button" class="card-hover-btn card-hover-open" data-card-id="${escAttr(it.id)}" data-url="${escHtmlAttr(it.url)}" title="open link" aria-label="open link">${ic("external", "sm")}</button>` : ""}
         <button type="button" class="card-hover-btn card-hover-copy" data-card-id="${escAttr(it.id)}" title="copy" aria-label="copy">${ic("copy", "sm")}</button>
         <button type="button" class="card-hover-btn card-hover-delete" data-card-id="${escAttr(it.id)}" title="delete card" aria-label="delete card">${ic("trash", "sm")}</button>
@@ -4569,6 +4574,37 @@ if ($("bulk-dismiss")) {
   $("bulk-dismiss").classList.add("danger");
 }
 
+/* Card-hover refresh: same POST the detail head uses, then swap only this card
+   when the worker settles — the grid never re-renders under the reader. */
+async function refreshCardFromHover(hoverBtn, id, relayout) {
+  if (!hoverBtn || hoverBtn.dataset.pending === "true") return;
+  hoverBtn.dataset.pending = "true";
+  hoverBtn.classList.add("is-pending");
+  hoverBtn.disabled = true;
+  try {
+    await api("/api/items/" + encodeURIComponent(id) + "/refresh", { method: "POST" });
+    flashHoverButton(hoverBtn, true, "pulling");
+    // The refresh handler returns as soon as it spawns its thread, so give the
+    // worker a beat before reading the item back.
+    await new Promise((r) => setTimeout(r, 2500));
+    const it = await api("/api/items/" + encodeURIComponent(id));
+    const card = document.querySelector(`.card[data-id="${id}"]`);
+    if (card && it && it.id) {
+      card.outerHTML = cardHtml(it);
+      const fresh = document.querySelector(`.card[data-id="${id}"]`);
+      const ph = fresh && fresh.querySelector(".card-img.placeholder[data-media]");
+      if (ph) observeCardLoad(ph);
+      if (typeof relayout === "function") relayout();
+    }
+  } catch (err) {
+    flashHoverButton(hoverBtn, false, err.message);
+  } finally {
+    hoverBtn.dataset.pending = "false";
+    hoverBtn.classList.remove("is-pending");
+    hoverBtn.disabled = false;
+  }
+}
+
 function flashHoverButton(button, ok, message) {
   if (!button) return;
   button.classList.add(ok ? "flash-ok" : "flash-fail");
@@ -4742,6 +4778,10 @@ $("grid").addEventListener("click", (e) => {
       // a hold on the bolt opened the steer sheet already (steerHoldFired);
       // a plain click still fires immediately with this post as the seed.
       runInspire("", id);
+      return;
+    }
+    if (hoverBtn.classList.contains("card-hover-refresh")) {
+      refreshCardFromHover(hoverBtn, id, masonry);
       return;
     }
     if (hoverBtn.classList.contains("card-hover-delete")) {
