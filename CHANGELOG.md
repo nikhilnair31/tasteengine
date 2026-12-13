@@ -32,6 +32,12 @@ follow semantic versioning.
 
 ### Changed
 
+- **The collapsed card bar carries every action.** The floating minibar used to
+  show only seed, expand and close, so a reader with the info panel collapsed had
+  to open the panel to refresh, delete or open the source. The bar now carries
+  the same six buttons as the panel head; both copies bind by class
+  (`.js-re-expl`, `.js-delete`, `.js-open-url`), and on narrow screens the buttons
+  drop to 36px so the title still gets room.
 - **Colours in a post act like a filter, not just a clipboard.** Clicking a
   swatch copies the hex and now says so (a tick for 1.5s; the 2px ring was
   invisible). Shift/cmd-click collects colours into the palette filter, so

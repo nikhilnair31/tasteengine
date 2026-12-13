@@ -1164,16 +1164,19 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
 }
 .detail-fu-chip:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 .detail-fu-chip .fu-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-/* floating control bar (panel collapsed state) */
+/* floating control bar (panel collapsed state) — carries the same buttons as the
+   expanded panel head: seed, refresh, delete, open original, expand, close. */
 .detail-minibar {
   position: absolute; top: 16px; right: 16px; z-index: 7;
   display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px);
   background: var(--bar); border: 1px solid var(--line); border-radius: 0;
   padding: 6px 10px 6px 12px;
 }
+.detail-minibar .detail-actions { flex: 0 0 auto; }
 .mini-title {
   font-size: .86rem; font-weight: 500; letter-spacing: -.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px;
+  min-width: 0; flex: 1 1 auto;
 }
 
 /* right info panel: collapsed by default */
@@ -3653,7 +3656,11 @@ body:has(.inspire-view:not(.hidden)) #loadmore-wrap { opacity: 0; }
   .panel-head .detail-title { flex: 1 1 100%; padding-right: 0; }
   .panel-head .detail-actions { width: 100%; margin-top: 10px; }
   .detail-actions button { min-width: 44px; min-height: 44px; }
-  .mini-title { max-width: 46vw; }
+  /* the minibar now carries six buttons; keep them tappable but compact so the
+     title still has room on a phone */
+  .detail-minibar .detail-actions button { min-width: 36px; min-height: 36px; }
+  .detail-minibar { gap: 6px; padding: 4px 8px 4px 10px; }
+  .mini-title { max-width: 30vw; }
 
   .mobnav { display: flex; }
 

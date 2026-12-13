@@ -4996,6 +4996,9 @@ function renderDetail(it, options = {}) {
         <span class="mini-title">${esc(detailTitle || "untitled")}</span>
         <div class="detail-actions">
           ${trashMode ? "" : `<button class="icbtn" id="btn-inspire-seed-mini" title="use this post as an inspire seed" aria-label="use this post as an inspire seed">${ic("zap", "sm")}</button>`}
+          ${trashMode ? "" : `<button class="icbtn js-re-expl" id="btn-re-expl-mini" title="refresh post — re-pull media, colors, OCR, explainer, follow-ups">${ic("refresh", "sm")}</button>`}
+          <button class="icbtn danger js-delete" id="btn-delete-mini" title="delete">${ic("trash", "sm")}</button>
+          <button class="icbtn js-open-url" id="btn-open-url-mini" title="open original" ${it.url ? "" : "disabled"}>${ic("external", "sm")}</button>
           <button class="icbtn" id="btn-panel-open" title="expand panel">${ic("panel-open", "sm")}</button>
           <button class="icbtn js-close" title="close">${ic("x", "sm")}</button>
         </div>
@@ -5005,9 +5008,9 @@ function renderDetail(it, options = {}) {
           <h2 class="detail-title">${esc(detailTitle || "untitled")}${fuChip}</h2>
           <div class="detail-actions">
             ${trashMode ? "" : `<button class="icbtn" id="btn-inspire-seed" title="use this post as an inspire seed" aria-label="use this post as an inspire seed">${ic("zap", "sm")}</button>`}
-            ${trashMode ? "" : `<button class="icbtn" id="btn-re-expl" title="refresh post — re-pull media, colors, OCR, explainer, follow-ups">${ic("refresh", "sm")}</button>`}
-            <button class="icbtn danger" id="btn-delete" title="delete">${ic("trash", "sm")}</button>
-            <button class="icbtn" id="btn-open-url" title="open original" ${it.url ? "" : "disabled"}>${ic("external", "sm")}</button>
+            ${trashMode ? "" : `<button class="icbtn js-re-expl" id="btn-re-expl" title="refresh post — re-pull media, colors, OCR, explainer, follow-ups">${ic("refresh", "sm")}</button>`}
+            <button class="icbtn danger js-delete" id="btn-delete" title="delete">${ic("trash", "sm")}</button>
+            <button class="icbtn js-open-url" id="btn-open-url" title="open original" ${it.url ? "" : "disabled"}>${ic("external", "sm")}</button>
             <button class="icbtn" id="btn-panel-close" title="collapse panel">${ic("panel-close", "sm")}</button>
             <button class="icbtn js-close" title="close">${ic("x", "sm")}</button>
           </div>
@@ -5277,8 +5280,10 @@ function bindDetailEvents(it, opts) {
     }
     if (open && rw.dataset.row === "similar") requestAnimationFrame(maybeLoadSimilar);
   }));
-  const re = body.querySelector("#btn-re-expl");
-  if (re) re.addEventListener("click", async () => {
+  // refresh / delete / open-original exist twice: once in the expanded panel
+  // head, once in the floating minibar for the collapsed panel. Bind by class so
+  // both copies work.
+  body.querySelectorAll("#btn-re-expl, .js-re-expl").forEach((re) => re.addEventListener("click", async () => {
     if (re.dataset.pending === "true") return;
     const runToken = ++explainerWatchToken;
     const explainerToggle = body.querySelector('.row-toggle[data-row="explainer"]');
@@ -5299,7 +5304,7 @@ function bindDetailEvents(it, opts) {
       if (runToken !== explainerWatchToken) return;
       showExplainerError(err.message);
     }
-  });
+  }));
   const startSeedInspire = (ev) => {
     // detail bolts: tap fires, hold opens the steer sheet (see steer sheet)
     const btn = ev && ev.currentTarget;
@@ -5313,8 +5318,7 @@ function bindDetailEvents(it, opts) {
   };
   const seedButtons = body.querySelectorAll("#btn-inspire-seed, #btn-inspire-seed-mini");
   seedButtons.forEach((button) => button.addEventListener("click", startSeedInspire));
-  const del = body.querySelector("#btn-delete");
-  if (del) del.addEventListener("click", () => deleteItem(it.id));
+  body.querySelectorAll("#btn-delete, .js-delete").forEach((delBox) => delBox.addEventListener("click", () => deleteItem(it.id)));
   const fuChipEl = body.querySelector(".detail-fu-chip");
   if (fuChipEl) {
     fuChipEl.addEventListener("click", async (e) => {
@@ -5337,12 +5341,14 @@ function bindDetailEvents(it, opts) {
       openFollowupsView();
     });
   }
-  const openUrl = body.querySelector("#btn-open-url");
-  if (openUrl && !isUnavailableGfycat(it)) openUrl.addEventListener("click", () => window.open(it.url, "_blank"));
-  if (openUrl && isUnavailableGfycat(it)) {
-    openUrl.disabled = true;
-    openUrl.title = "source unavailable";
-  }
+  body.querySelectorAll("#btn-open-url, .js-open-url").forEach((openUrl) => {
+    if (isUnavailableGfycat(it)) {
+      openUrl.disabled = true;
+      openUrl.title = "source unavailable";
+      return;
+    }
+    openUrl.addEventListener("click", () => window.open(it.url, "_blank"));
+  });
   if (it.source === "note" && ((it.job && ["queued", "working"].includes(it.job.state)) ||
       ["pending", "working"].includes(it.explanation_status))) {
     setTimeout(() => {
