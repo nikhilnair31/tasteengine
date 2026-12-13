@@ -5130,7 +5130,7 @@ function mediaChipHtml(count, hasVideo) {
     ? (count > 1 ? `${count} items, includes video` : "video")
     : `${count} pictures`;
   const icon = hasVideo ? ic("play", "sm") : ic("stack", "sm");
-  return `<span class="detail-media-chip" title="${esc(label)}" aria-label="${esc(label)}">${icon}${count > 1 ? `<span class="media-chip-count">${count}</span>` : ""}</span>`;
+  return `<span class="detail-media-chip${hasVideo ? " is-video" : ""}" title="${esc(label)}" aria-label="${esc(label)}">${icon}${count > 1 ? `<span class="media-chip-count">${count}</span>` : ""}</span>`;
 }
 
 function paletteSwatchesHtml(it) {

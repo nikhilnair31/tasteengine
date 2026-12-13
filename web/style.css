@@ -1176,6 +1176,7 @@ html:has(#detail:not(.hidden), #settings:not(.hidden)) { overflow: hidden; }
   vertical-align: middle; cursor: default;
 }
 .detail-media-chip .ic svg { width: 13px; height: 13px; stroke-width: 2.2; }
+.detail-media-chip.is-video { color: var(--surface); background: var(--text); }
 .detail-media-chip .media-chip-count { line-height: 1; }
 /* floating control bar (panel collapsed state) — the same buttons as the
    expanded panel head (seed, refresh, delete, open original, expand), no title:
@@ -1974,14 +1975,15 @@ a.fu-title:hover { color: var(--accent-strong); }
   min-height: 18px; padding: 2px 5px; gap: 3px;
   display: inline-flex; align-items: center;
   border-radius: 9px; font-size: .64rem; font-weight: 700; line-height: 1;
-  color: var(--field-muted); background: rgba(20, 12, 15, .72);
+  color: var(--text); background: var(--surface3);
   border: 0;
   pointer-events: none;
 }
 .card-media .ic svg { width: 11px; height: 11px; stroke-width: 2.4; }
-/* video reads by its play mark and a brighter label — never the accent, which
-   belongs to the follow-up count */
-.card-media.is-video { color: var(--text); background: rgba(20, 12, 15, .84); }
+/* a video inverts the pill: solid light on obsidian, solid dark on the light
+   theme. Pictures stay a translucent muted pill, so the two never get confused
+   — and neither borrows the accent, which belongs to the follow-up count. */
+.card-media.is-video { color: var(--surface); background: var(--text); }
 
 /* card subreddit chip (reddit posts): small r/<sub> label, bottom-left */
 .card-sub {

@@ -50,10 +50,14 @@ follow semantic versioning.
 
 ### Changed
 
-- **Media badge lost its outline and its accent colour.** Both states are a flat
-  dark pill now — play mark on a brighter label for video, stacked frames on a
-  muted label for a gallery — so it never reads as the crimson follow-up count
-  in the bottom-right corner. The card-view chip lost its border too.
+- **Pictures and video now read at a glance.** The badge inverts: near-white pill
+  with a play mark when the post holds any video, dark grey pill with stacked
+  frames when it is pictures only. Both carry the count and neither uses the
+  accent, which still belongs to the follow-up count. Outline dropped from the
+  badge and from the card-view chip.
+- **Media badge lost its outline and its accent colour.** No border, and nothing
+  crimson — the accent stays the follow-up count in the bottom-right corner. Same
+  for the card-view chip.
 - **No close button in a card, and no title on the collapsed bar.** Clicking
   outside the card and ESC (which now actually closes the detail — it never did,
   the handler only cleared a bulk selection) are the ways out, so the X is gone
