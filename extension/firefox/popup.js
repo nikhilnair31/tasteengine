@@ -167,6 +167,18 @@ $("btn-test").addEventListener("click", async () => {
 
 // main: settings buttons -> open the full settings page (separate tab/popout).
 async function openSettings() {
+  // Firefox for Android: openOptionsPage() resolves but does nothing, so open
+  // options.html as a normal tab there instead.
+  try {
+    const info = chrome.runtime.getPlatformInfo ? await chrome.runtime.getPlatformInfo() : null;
+    if (info && info.os === "android") {
+      await chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
+      window.close();
+      return;
+    }
+  } catch (e) {
+    /* fall through to the desktop path */
+  }
   try {
     await chrome.runtime.openOptionsPage();
   } catch (e) {

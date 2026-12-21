@@ -336,7 +336,9 @@ if (chrome.contextMenus && chrome.contextMenus.onClicked) chrome.contextMenus.on
       chrome.tabs.create({ url: serverUrl(cfg) + "/" });
       return;
     case "tv-action-settings":
-      chrome.runtime.openOptionsPage();
+      // Options page as a plain tab: works on Firefox for Android too, where
+      // openOptionsPage() resolves but does nothing.
+      chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
       return;
     default:
       return;
