@@ -26,9 +26,6 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath d='M0 0h1v1H0zM2 2h1v1H2z' fill='%23c80044'/%3E%3C/svg%3E");
   }
   body { width: 320px; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, "Segoe UI", sans-serif; padding: 0 0 10px; }
-  /* Firefox for Android opens the action popup as a panel as wide as the
-     screen, so a fixed 320px strip looks broken there. */
-  @media (max-width: 480px) { body { width: 100%; box-sizing: border-box; } }
   button { font: inherit; color: inherit; cursor: pointer; }
   input { display: block; width: 100%; background: var(--bg2); border: 1px solid var(--line); border-radius: 0; padding: 10px 14px; color: var(--text); outline: none; transition: border-color 140ms; }
   input:focus { border-color: var(--accent-dim); }
@@ -83,6 +80,21 @@
   .setup input { margin-top: 10px; }
   .setup input:first-of-type { margin-top: 16px; }
   .setup .btn-primary { margin-top: 10px; }
+
+  /* Mobile: Firefox for Android opens the action popup as a full page, so a
+     fixed 320px strip looks tiny. Full width + touch-sized controls. */
+  @media (max-width: 480px) {
+    body { width: 100%; font-size: 14px; }
+    .btn-primary, .ghost { min-height: 46px; font-size: 14px; }
+    .bar { padding: 12px 14px; }
+    .brand b { font-size: 15px; }
+    .tagline { font-size: 11px; }
+    .status, .imp-status { font-size: 12px; }
+    .hk-hint { font-size: 11px; }
+    .pad { padding: 14px 14px 6px; }
+    .pad button + button { margin-top: 8px; }
+    input { font-size: 14px; }
+  }
 </style>
 </head>
 <body>

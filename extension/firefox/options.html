@@ -87,6 +87,20 @@
   .hk.recording { border-color: var(--accent); color: var(--accent-strong); }
   .icon-x { flex: 0 0 30px; width: 30px; height: 34px; padding: 0; background: transparent; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
   .icon-x:hover { color: var(--danger); border-color: var(--danger); }
+
+  @media (max-width: 480px) {
+    body { font-size: 14px; }
+    .wrap { width: 100%; margin: 12px auto 20px; }
+    .top { padding: 0 14px; }
+    .card { margin: 0 10px 10px; }
+    .card-head { padding: 12px 14px; }
+    .card-body { padding: 2px 14px 14px; }
+    .src { grid-template-columns: 88px minmax(0, 1fr); gap: 8px; }
+    .actions .btn-primary, .actions .ghost { min-height: 44px; }
+    input, select { font-size: 15px; }
+    .hint { font-size: 12px; }
+    .wrap > .actions { margin-left: 10px; margin-right: 10px; }
+  }
 </style>
 </head>
 <body>
