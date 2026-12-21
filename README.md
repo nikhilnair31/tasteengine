@@ -348,8 +348,9 @@ arbitrary markup with the same named rules (0–100, lower is better). Pure
 functions, no model call.
 
 The rules follow the named AI-slop dimensions published with Contra Labs'
-Frontier Design Benchmark. It is an audit gate, not a benchmark: weighted rules,
-each one named, so a generated page can be fixed instead of just judged.
+Frontier Design Benchmark, plus the markup-level entries of pbakaus/impeccable's
+detector catalog (Apache-2.0). It is an audit gate, not a benchmark: weighted
+rules, each one named, so a generated page can be fixed instead of just judged.
 
 ## Surface parity
 

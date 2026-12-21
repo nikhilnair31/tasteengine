@@ -7,6 +7,16 @@ follow semantic versioning.
 
 ### Added
 
+- **The slop scorer gained 19 rules.** `backend/src/slop` now has 34 HTML rules
+  (was 15). New ids: `side-tab`, `accent-border-rounded`, `overused-font`,
+  `cream-palette`, `bounce-easing`, `blinking-cursor`, `marquee`, `pulsing-dot`,
+  `em-dash-overuse`, `negative-tracking`, `repeating-stripes`, `grid-background`,
+  `hairline-wide-shadow`, `tiny-text`, `tight-leading`, `skipped-heading`,
+  `justified-text`, `broken-image`, `kicker-above-heading`; `filler-copy` also
+  takes the wider buzzword list. Rules are markup/CSS only (no browser), follow
+  pbakaus/impeccable's catalog (Apache-2.0), and keep its ids where the check
+  moves over unchanged.
+
 - **A card says whether its media actually moves.** The list payload now carries
   `has_video` (aggregated over the media rows it already fetches, so no extra
   query), and the corner badge uses it: a gallery of pictures gets the

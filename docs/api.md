@@ -109,8 +109,10 @@ in the inspire job payload as `slop` and is rendered as `quality N/100`.
 |---|---|---|
 | POST | `/api/slop` | `{score: 0..100, band, fired: [{id,label,weight}], rules}` |
 
-Fifteen weighted rules from the named AI-slop dimensions published with Contra
-Labs' Frontier Design Benchmark. Bands: 0–10 `human-looking`, 11–30 `mild`,
+Thirty-four weighted rules. The first fifteen come from the named AI-slop
+dimensions published with Contra Labs' Frontier Design Benchmark; the rest
+follow the detector catalog published by pbakaus/impeccable (Apache-2.0) and
+keep the same rule ids where the check is pure markup/CSS. Bands: 0–10 `human-looking`, 11–30 `mild`,
 31–60 `obvious`, 61+ `template`. The benchmark's own detector reads hundreds of
 features in 18 dimensions; this is a local, auditable subset — the value is that
 each fired rule is named, so a generated page can be fixed rather than only

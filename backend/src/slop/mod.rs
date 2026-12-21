@@ -46,10 +46,161 @@ const RULES: &[Rule] = &[
     Rule { id: "trust-logos", label: "row of greyed-out customer logos", weight: 4,
            test: |_raw, low| low.contains("logo") && (low.contains("grayscale") || low.contains("opacity")) },
     Rule { id: "filler-copy", label: "filler copy such as seamless, robust, cutting-edge", weight: 5,
-           test: |_raw, low| count_any(low, &["seamless", "robust", "cutting-edge", "empower", "elevate", "unlock", "supercharge"]) >= 2 },
+           test: |_raw, low| count_any(low, &["seamless", "robust", "cutting-edge", "empower", "elevate", "unlock", "supercharge", "streamline", "world-class", "enterprise-grade", "next-generation", "next-gen", "game-changer", "revolutionary", "state-of-the-art"]) >= 2 },
     Rule { id: "purple-blue", label: "violet-to-blue gradient palette", weight: 6,
            test: |_raw, low| has_ai_palette(low) },
+    // Rules below follow the detector catalog published by pbakaus/impeccable
+    // (Apache-2.0); same names where the check is pure markup/CSS.
+    Rule { id: "side-tab", label: "accent bar down one side of a rounded box", weight: 5,
+           test: |_raw, low| low.contains("border-radius") && matches(rx::SIDE_TAB, low) },
+    Rule { id: "accent-border-rounded", label: "thick accent border on a rounded element", weight: 4,
+           test: |_raw, low| low.contains("border-radius") && matches(rx::THICK_BORDER, low) },
+    Rule { id: "overused-font", label: "overused font such as Inter, Roboto or Geist", weight: 4,
+           test: |_raw, low| matches(rx::OVERUSED_FONT, low) },
+    Rule { id: "cream-palette", label: "warm cream or beige page background", weight: 4,
+           test: |_raw, low| low.contains("background") && matches(rx::CREAM_HEX, low) },
+    Rule { id: "bounce-easing", label: "bounce or elastic easing", weight: 4,
+           test: |_raw, low| matches(rx::BOUNCE, low) },
+    Rule { id: "blinking-cursor", label: "decorative blinking cursor", weight: 4,
+           test: |_raw, low| (low.contains("animation") || low.contains("@keyframes")) && matches(rx::BLINK, low) },
+    Rule { id: "marquee", label: "auto-scrolling marquee", weight: 4,
+           test: |_raw, low| low.contains("marquee") || (low.contains("@keyframes") && low.contains("infinite") && low.contains("translatex")) },
+    Rule { id: "pulsing-dot", label: "pulsing status dot", weight: 3,
+           test: |_raw, low| (low.contains("animation") || low.contains("@keyframes")) && matches(rx::PULSE, low) },
+    Rule { id: "em-dash-overuse", label: "em-dash saturation in body copy", weight: 3,
+           test: |raw, _low| count_occurrences(raw, "\u{2014}") >= 8 },
+    Rule { id: "negative-tracking", label: "crushed letter spacing", weight: 3,
+           test: |_raw, low| matches(rx::NEG_TRACKING, low) },
+    Rule { id: "repeating-stripes", label: "repeating-gradient stripes", weight: 4,
+           test: |_raw, low| low.contains("repeating-linear-gradient") },
+    Rule { id: "grid-background", label: "decorative grid-line background", weight: 4,
+           test: |_raw, low| low.contains("background") && low.contains("1px") && count_occurrences(low, "linear-gradient(") >= 2 },
+    Rule { id: "hairline-wide-shadow", label: "hairline border with a wide shadow", weight: 4,
+           test: |_raw, low| matches(rx::HAIRLINE_BORDER, low) && matches(rx::WIDE_SHADOW, low) },
+    Rule { id: "tiny-text", label: "body text below 12px", weight: 4,
+           test: |_raw, low| matches(rx::TINY_FONT, low) },
+    Rule { id: "tight-leading", label: "line height below 1.3", weight: 4,
+           test: |_raw, low| matches(rx::TIGHT_LEADING, low) },
+    Rule { id: "skipped-heading", label: "heading level skipped", weight: 3,
+           test: |raw, _low| heading_skips(raw) },
+    Rule { id: "justified-text", label: "justified body text", weight: 3,
+           test: |_raw, low| matches(rx::JUSTIFY, low) },
+    Rule { id: "broken-image", label: "broken or placeholder image", weight: 4,
+           test: |_raw, low| low.contains("src=\"\"") || low.contains("src=''") || low.contains("src=\"#\"") || low.contains("src=\"placeholder") || low.contains("src='/placeholder") },
+    Rule { id: "kicker-above-heading", label: "kicker label above the headline", weight: 4,
+           test: |raw, _low| has_kicker_above_h1(raw) },
 ];
+
+/// Compiled detector patterns. Regex literals here must stay look-around free
+/// (the `regex` crate has no lookahead) and are compiled once per process.
+mod rx {
+    #![allow(non_snake_case)]
+    use regex::Regex;
+    use std::sync::OnceLock;
+
+    macro_rules! pattern {
+        ($name:ident, $re:expr) => {
+            pub fn $name() -> &'static Regex {
+                static R: OnceLock<Regex> = OnceLock::new();
+                R.get_or_init(|| Regex::new($re).expect("slop rule regex"))
+            }
+        };
+    }
+
+    pattern!(SIDE_TAB, r"border-(left|right)\s*:\s*[3-9]px");
+    pattern!(THICK_BORDER, r"border\s*:\s*[2-9]px");
+    pattern!(OVERUSED_FONT, r"font-family\s*:[^;{}]*\b(inter|roboto|fraunces|geist|plus jakarta|space grotesk)\b");
+    pattern!(CREAM_HEX, r"#(faf7f2|fdf6ec|f7f3ea|faf6f0|f5efe6|efe9dd|f9f5f0|fff8f0|faf9f5|fbf7f0|f6f1e7)");
+    pattern!(BOUNCE, r"cubic-bezier\(\s*[0-9.]+\s*,\s*-[0-9.]+|animation(-name)?\s*:[^;{}]*\b(bounce|elastic)\b|ease-in-elastic");
+    pattern!(BLINK, r"@keyframes\s+blink|animation(-name)?\s*:[^;{}]*\bblink\b");
+    pattern!(PULSE, r"\bpulse\b|@keyframes\s+pulse");
+    pattern!(NEG_TRACKING, r"letter-spacing\s*:\s*(-0?\.0[3-9]|-0?\.[1-9]|-[0-9]+(\.[0-9]+)?em)");
+    pattern!(HAIRLINE_BORDER, r"border\s*:\s*1px\s+solid");
+    pattern!(WIDE_SHADOW, r"box-shadow\s*:[^;{}]*[0-9]{2}px");
+    pattern!(TINY_FONT, r"font-size\s*:\s*([0-9]|1[01])(\.[0-9]+)?px");
+    pattern!(TIGHT_LEADING, r"line-height\s*:\s*(1\.[0-2][0-9]*|0\.[0-9]+)");
+    pattern!(JUSTIFY, r"text-align\s*:\s*justify");
+}
+
+fn matches(re: fn() -> &'static regex::Regex, low: &str) -> bool {
+    re().is_match(low)
+}
+
+/// Heading levels should not skip: h1 then h3 with no h2 breaks screen-reader
+/// navigation. Scans opening h1..h6 tags in document order.
+fn heading_skips(raw: &str) -> bool {
+    let low = raw.to_lowercase();
+    let bytes = low.as_bytes();
+    let mut prev = 0u8;
+    let mut i = 0usize;
+    while i + 2 < bytes.len() {
+        if bytes[i] == b'<' && bytes[i + 1] == b'h' && (b'1'..=b'6').contains(&bytes[i + 2]) {
+            // an opening tag ends in '>'; a closing tag </hN> has '/' before 'h'
+            let is_close = i > 0 && bytes[i - 1] == b'/';
+            if !is_close {
+                let lvl = bytes[i + 2] - b'0';
+                if prev != 0 && lvl > prev + 1 {
+                    return true;
+                }
+                prev = lvl;
+            }
+            i += 3;
+        } else {
+            i += 1;
+        }
+    }
+    false
+}
+
+/// A tiny all-caps label sitting directly above the first h1.
+fn has_kicker_above_h1(raw: &str) -> bool {
+    // find the first <h1 in the original text (case-insensitive on the tag only)
+    // so the label's own letter case survives: lowercase the tail would make
+    // every label look lowercase.
+    let b = raw.as_bytes();
+    let mut pos = None;
+    let mut i = 0usize;
+    while i + 3 < b.len() {
+        if b[i] == b'<' && (b[i + 1] == b'h' || b[i + 1] == b'H') && b[i + 2] == b'1' {
+            pos = Some(i);
+            break;
+        }
+        i += 1;
+    }
+    let Some(i) = pos else { return false };
+    let before = &raw[..i];
+    let tail = if before.len() > 240 {
+        let mut start = before.len() - 240;
+        // don't split a UTF-8 code point
+        while start < before.len() && !before.is_char_boundary(start) {
+            start += 1;
+        }
+        &before[start..]
+    } else {
+        before
+    };
+    let text = strip_tags(tail);
+    let t = text.trim();
+    if t.is_empty() || t.chars().count() > 48 {
+        return false;
+    }
+    let letters = t.chars().filter(|c| c.is_alphabetic()).count();
+    letters >= 3 && t.to_uppercase() == t
+}
+
+fn strip_tags(s: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for c in s.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
 
 fn band_for(pct: i64) -> &'static str {
     match pct {
@@ -401,15 +552,65 @@ mod tests {
     fn slop_page_scores_high() {
         let v = score(r#"<html><body>
           <div class="eyebrow">PRODUCT</div><div class="eyebrow">FEATURES</div>
+          <div>THE SYSTEM</div>
           <h1>Build <em>faster</em> ships</h1>
-          <style>.hero{background:radial-gradient(#7c3aed,#3b82f6);filter:blur(60px)}
+          <h3>Step one</h3>
+          <style>body{background:#faf7f2;font-family:Inter,sans-serif;font-size:11px;line-height:1.1}
+          .hero{background:radial-gradient(#7c3aed,#3b82f6);filter:blur(60px)}
           .b{border-radius:999px}.c{border-radius:999px}.d{border-radius:999px}
           .g{backdrop-filter:blur(8px)}.u{text-transform:uppercase}
-          .v{text-transform:uppercase}.w{text-transform:uppercase}</style>
+          .v{text-transform:uppercase}.w{text-transform:uppercase}
+          .k{border-left:4px solid #7c3aed;border-radius:12px;letter-spacing:-0.05em}
+          .m{border:1px solid #ddd;box-shadow:0 0 40px rgba(0,0,0,.2);text-align:justify}
+          .n{animation: blink 1s infinite;transition: all .3s cubic-bezier(0.68, -0.55, 0.27, 1.55)}
+          .p{background-image:linear-gradient(#eee 1px,transparent 1px),linear-gradient(90deg,#eee 1px,transparent 1px)}
+          .q{background:repeating-linear-gradient(#eee 0 1px,#fff 1px 8px);animation:pulse 2s infinite}</style>
           <a>&rarr;</a><a>&rarr;</a><a>&rarr;</a>
-          <p>Seamless and robust. Elevate your unlock.</p></body></html>"#);
+          <img src="">
+          <p>Seamless and robust — streamlines the workflow — world-class craft — enterprise-grade — next-generation — game-changer — revolutionary — state-of-the-art.</p></body></html>"#);
         assert!(v["score"].as_i64().unwrap() > 40, "got {}", v["score"]);
         assert!(!v["fired"].as_array().unwrap().is_empty());
+    }
+
+    fn ids(v: &Value) -> Vec<String> {
+        v["fired"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x["id"].as_str().unwrap_or("").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn impeccable_derived_rules_fire_on_their_own_tells() {
+        let cases: &[(&str, &str)] = &[
+            ("side-tab", r#"<style>.a{border-left:4px solid red;border-radius:8px}</style>"#),
+            ("overused-font", r#"<style>.a{font-family:Inter,system-ui}</style>"#),
+            ("cream-palette", r#"<style>body{background:#faf7f2}</style>"#),
+            ("bounce-easing", r#"<style>.a{transition:all .3s cubic-bezier(0.68, -0.55, 0.27, 1.55)}</style>"#),
+            ("blinking-cursor", r#"<style>.a{animation: blink 1s step-end infinite}</style>"#),
+            ("marquee", r#"<style>.m{animation: slide 2s linear infinite}@keyframes slide{to{transform:translateX(-100%)}}</style>"#),
+            ("em-dash-overuse", "a — b — c — d — e — f — g — h — i"),
+            ("negative-tracking", r#"<style>.a{letter-spacing:-0.05em}</style>"#),
+            ("repeating-stripes", r#"<style>.a{background:repeating-linear-gradient(#eee 0 1px,#fff 1px 8px)}</style>"#),
+            ("grid-background", r#"<style>.a{background-image:linear-gradient(#eee 1px,transparent 1px),linear-gradient(90deg,#eee 1px,transparent 1px)}</style>"#),
+            ("tiny-text", r#"<style>p{font-size:11px}</style>"#),
+            ("tight-leading", r#"<style>p{line-height:1.15}</style>"#),
+            ("skipped-heading", "<h1>One</h1><h3>Three</h3>"),
+            ("justified-text", r#"<style>p{text-align:justify}</style>"#),
+            ("broken-image", r#"<img src="">"#),
+            ("kicker-above-heading", r#"<div class="k">THE SYSTEM</div><h1>Hello</h1>"#),
+        ];
+        for (id, html) in cases {
+            let got = ids(&score(html));
+            assert!(got.contains(&id.to_string()), "expected {} in {:?}", id, got);
+        }
+    }
+
+    #[test]
+    fn plain_markup_does_not_fire_rule_parsing_noise() {
+        let got = ids(&score("<section><div>Intro text</div><h1>Dive log</h1><h2>Day one</h2><p>Six dives — one tank.</p><img src=\"/a.jpg\"></section>"));
+        assert!(got.is_empty(), "unexpected {:?}", got);
     }
 
     /// A brief whose lines only name a mood, and whose themes cite no ref, must
