@@ -203,15 +203,10 @@ async function saveTabPage(tab, tags) {
   return r;
 }
 
-// The toolbar button opens the settings page (options popout). Saving happens
-// from the right-click menu, hotkeys, or the popup's save button.
-chrome.action.onClicked.addListener(async () => {
-  try {
-    await chrome.runtime.openOptionsPage();
-  } catch (e) {
-    notify("Taste Engine", "Could not open settings");
-  }
-});
+// The toolbar button opens popup.html (manifest action.default_popup): save
+// this page / open engine / open settings. (No onClicked handler — that only
+// runs when there is no default_popup, and on Android it opened options.html
+// instead of the popup.)
 
 // Flat save menu: every item is one click — no hover submenu. "page" matches
 // only when the click is NOT on a link/image/selection, so a right-click on a

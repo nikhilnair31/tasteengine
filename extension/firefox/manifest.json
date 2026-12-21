@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Taste Engine Saver",
-  "version": "1.7.3",
+  "version": "1.7.4",
   "browser_specific_settings": {
     "gecko": {
       "id": "taste-engine-saver@local",
@@ -53,6 +53,7 @@
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
   "action": {
+    "default_popup": "popup.html",
     "default_title": "Taste Engine: save this page",
     "default_icon": {
       "16": "icons/icon-16.png",
