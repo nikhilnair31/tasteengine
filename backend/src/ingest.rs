@@ -1092,22 +1092,47 @@ pub fn ig_video_download(url: &str) -> Vec<u8> {
 /// fxtwitter's public API. yt-dlp on X is login-walled ("No video formats
 /// found"), so the API is the only credential-free path. Returns
 /// (url, is_video) pairs in post order.
-pub fn x_media_urls(url: &str) -> Vec<(String, bool)> {
+/// Each entry is (candidate URLs, is_video). Video entries list the original
+/// first, then the MP4 renditions (largest bitrate first) as fallbacks: a 4K
+/// original can exceed the media byte cap, a 1080p rendition does not. Photo
+/// entries and the link-card picture are single-candidate.
+pub fn x_media_urls(url: &str) -> Vec<(Vec<String>, bool)> {
     let re = regex::Regex::new(r"(?i)status/(\d+)").unwrap();
     let Some(cap) = re.captures(url) else { return Vec::new() };
     let api = format!("https://api.fxtwitter.com/status/{}", cap.get(1).unwrap().as_str());
     let Ok((body, _)) = crate::gate::fetch(&api, 20) else { return Vec::new() };
     let Ok(data) = serde_json::from_slice::<Value>(&body) else { return Vec::new() };
-    let mut out: Vec<(String, bool)> = Vec::new();
+    let mut out: Vec<(Vec<String>, bool)> = Vec::new();
     if let Some(videos) = data.pointer("/tweet/media/videos").and_then(|v| v.as_array()) {
         for v in videos {
+            let mut cands: Vec<String> = Vec::new();
             let u = v.get("url").and_then(|x| x.as_str()).unwrap_or("");
             if !u.is_empty() && !u.contains(".m3u8") {
-                out.push((u.to_string(), true));
+                cands.push(u.to_string());
+            }
+            let mut fmts: Vec<(i64, String)> = Vec::new();
+            if let Some(fs) = v.get("formats").and_then(|x| x.as_array()) {
+                for f in fs {
+                    let container = f.get("container").and_then(|x| x.as_str()).unwrap_or("");
+                    let fu = f.get("url").and_then(|x| x.as_str()).unwrap_or("");
+                    if container == "mp4" && !fu.is_empty() {
+                        let br = f.get("bitrate").and_then(|x| x.as_i64()).unwrap_or(0);
+                        fmts.push((br, fu.to_string()));
+                    }
+                }
+            }
+            fmts.sort_by(|a, b| b.0.cmp(&a.0));
+            for (_, fu) in fmts {
+                if !cands.contains(&fu) {
+                    cands.push(fu);
+                }
+            }
+            if !cands.is_empty() {
+                out.push((cands, true));
             }
             let thumb = v.get("thumbnail_url").and_then(|x| x.as_str()).unwrap_or("");
             if !thumb.is_empty() {
-                out.push((thumb.to_string(), false));
+                out.push((vec![thumb.to_string()], false));
             }
         }
     }
@@ -1118,7 +1143,7 @@ pub fn x_media_urls(url: &str) -> Vec<(String, bool)> {
         for p in photos {
             let u = p.get("url").and_then(|x| x.as_str()).unwrap_or("");
             if !u.is_empty() {
-                out.push((u.to_string(), false));
+                out.push((vec![u.to_string()], false));
             }
         }
     }
@@ -1128,7 +1153,7 @@ pub fn x_media_urls(url: &str) -> Vec<(String, bool)> {
     if out.is_empty() {
         if let Some(card) = data.pointer("/tweet/card/image/url").and_then(|x| x.as_str()) {
             if !card.is_empty() {
-                out.push((card.to_string(), false));
+                out.push((vec![card.to_string()], false));
             }
         }
     }

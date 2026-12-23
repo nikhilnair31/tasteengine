@@ -637,9 +637,10 @@ fn process_inner(conn: &Connection, item_id: &str, force_enrich: bool) -> Result
     if url_lower.contains("instagram.com/") {
         let _ = attach_ig_media(conn, item_id, &url, total_media);
     }
-    // 2c. x/twitter: video posts -> fxtwitter direct MP4s + posters
-    // (only when nothing landed: keeps the API off the path for photo tweets)
-    if total_media == 0 && (url_lower.contains("x.com/") || url_lower.contains("twitter.com/")) {
+    // 2c. x/twitter: video posts -> fxtwitter direct MP4s + posters.
+    // attach_x_media returns immediately when the item already has a video
+    // (one DB check); it fetches the API only for video-less X items.
+    if url_lower.contains("x.com/") || url_lower.contains("twitter.com/") {
         let _ = attach_x_media(conn, item_id, &url, total_media);
     }
 
@@ -841,19 +842,36 @@ fn attach_x_media(conn: &Connection, item_id: &str, url: &str, mut total_media: 
     if has_video {
         return total_media;
     }
-    for (u, is_video) in crate::ingest::x_media_urls(url) {
+    // A poster thumbnail already landed from the OG enrich on some posts:
+    // don't add a second copy of the same image.
+    let has_image = vault::fetch_scalar_val(
+        conn,
+        "SELECT COUNT(*) FROM media WHERE item_id=? AND kind='image' LIMIT 1",
+        &[json!(item_id)],
+    ) > 0;
+    for (cands, is_video) in crate::ingest::x_media_urls(url) {
         if total_media >= max_images() {
             break;
         }
-        match mediaio::download_bytes(&u) {
-            Ok((data, _)) if data.len() > 200 => {
-                let hint = if is_video { "video" } else { "image" };
-                if mediaio::save_media(conn, item_id, &data, &u, "", hint, "").is_ok() {
-                    total_media += 1;
+        if !is_video && has_image {
+            continue;
+        }
+        // Try the candidates in order (original first, then smaller renditions)
+        for u in &cands {
+            match mediaio::download_bytes(u) {
+                Ok((data, _)) if data.len() > 200 => {
+                    let hint = if is_video { "video" } else { "image" };
+                    match mediaio::save_media(conn, item_id, &data, u, "", hint, "") {
+                        Ok(_) => {
+                            total_media += 1;
+                            break;
+                        }
+                        Err(e) => eprintln!("[pipeline-rs] x media save failed: {u} -> {e}"),
+                    }
                 }
+                Ok((data, _)) => eprintln!("[pipeline-rs] x media too small: {u} len={} ", data.len()),
+                Err(e) => eprintln!("[pipeline-rs] x media download failed: {u} -> {e}"),
             }
-            Ok(_) => {}
-            Err(e) => eprintln!("[pipeline-rs] x media download failed: {u} -> {e}"),
         }
     }
     total_media
