@@ -1030,6 +1030,15 @@ pub fn ig_embed_slides(url: &str) -> Vec<String> {
         txt = txt.replace("\\\\", "\\");
     }
     txt = txt.replace("\\/", "/");
+    // The embed page now ships its JSON block escaped one level (\" for every
+    // quote, \u0025 for % in the signed URLs), so the quote-adjacent regex
+    // needs the escapes lifted first or it matches nothing.
+    txt = txt
+        .replace("\\\"", "\"")
+        .replace("\\u0025", "%")
+        .replace("\\u0026", "&")
+        .replace("\\u003d", "=")
+        .replace("\\u003D", "=");
     let re_disp = Regex::new(r#""display_url"\s*:\s*"([^"]+)""#).unwrap();
     let raw = re_disp
         .captures_iter(&txt)
