@@ -850,8 +850,11 @@ fn attach_x_media(conn: &Connection, item_id: &str, url: &str, mut total_media: 
         &[json!(item_id)],
     ) > 0;
     for (cands, is_video) in crate::ingest::x_media_urls(url) {
-        if total_media >= max_images() {
-            break;
+        // The media cap is for the image gallery; videos still attach when
+        // pictures already filled it (long X posts carry both). Use continue:
+        // a break here would stop at the poster thumbnail that follows a video.
+        if !is_video && total_media >= max_images() {
+            continue;
         }
         if !is_video && has_image {
             continue;
