@@ -41,7 +41,28 @@ pub fn http_agent(timeout: Duration) -> ureq::Agent {
 /// Every download goes through the per-source gate: admit before the request,
 /// report after it, so a platform 429 becomes a persisted cooldown.
 pub fn download_bytes(url: &str) -> Result<(Vec<u8>, String), String> {
-    crate::gate::fetch(url, 25)
+    let first = crate::gate::fetch(url, 25);
+    if first.is_ok() {
+        return first;
+    }
+    // pbs.twimg.com 404s `?format=jpg&name=orig` when the media base is a .png.
+    // Retry the alternate query forms (each returns the same picture) before
+    // giving up, so X posts with a .png base do not land with zero media.
+    if url.contains("pbs.twimg.com/") {
+        let base = url.split('?').next().unwrap_or(url);
+        for suffix in ["?format=jpg&name=large", "?name=large", "", "?format=png&name=large"] {
+            let candidate = format!("{base}{suffix}");
+            if candidate == url {
+                continue;
+            }
+            if let Ok(r) = crate::gate::fetch(&candidate, 25) {
+                if r.0.len() > 200 {
+                    return Ok(r);
+                }
+            }
+        }
+    }
+    first
 }
 
 pub fn sniff_image(data: &[u8]) -> bool {

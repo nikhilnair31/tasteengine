@@ -148,6 +148,12 @@ pub fn admit(source: &str) -> Result<(), (String, i64)> {
 /// 429 cools down with exponential backoff, 403 means a challenge, 5xx cools
 /// down briefly, and three failures in a row trip the breaker.
 pub fn report(source: &str, status: u16, retry_after_s: Option<i64>) {
+    // 404 is a missing resource, not a platform block: reporting it tripped the
+    // 5-minute source cooldown and killed every later download from that host
+    // (one dead CDN URL used to take down every X media fetch).
+    if status == 404 {
+        return;
+    }
     let Ok(conn) = open() else { return };
     let t = now_ms();
     let (_, _, _, failures) = row(&conn, source);

@@ -493,9 +493,12 @@ fn process_inner(conn: &Connection, item_id: &str, force_enrich: bool) -> Result
                 );
                 item = fetch_item(conn, item_id).ok_or("not found")?;
             }
-            if let Some(imgs) = meta.get("images").and_then(|v| v.as_array()) {
+            // Only trust a non-empty enrich result: enrich() always returns an
+            // `images: []` field, so a failed metadata fetch used to wipe the
+            // candidate URLs the item already had and leave the post coverless.
+            if let Some(imgs) = meta.get("images").and_then(|v| v.as_array()).filter(|a| !a.is_empty()) {
                 image_urls = imgs.iter().filter_map(|u| u.as_str().map(|s| s.to_string())).collect();
-            } else {
+            } else if image_urls.is_empty() {
                 // extension-less CDN URL: download and sniff the bytes
                 if let Ok((probe, _ctype)) = mediaio::download_bytes(&url) {
                     if probe.len() > 200 {
