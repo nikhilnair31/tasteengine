@@ -984,7 +984,7 @@ pub fn linkthumb_outlinks(url: &str) -> Vec<Value> {
 
 pub fn ig_music_info(url: &str) -> Value {
     static RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| Regex::new(r"instagram\.com/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)").unwrap());
+    let re = RE.get_or_init(|| Regex::new(r"instagram\.com/(?:[A-Za-z0-9_.]+/)?(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)").unwrap());
     let shortcode = match re.captures(url).and_then(|c| c.get(1)) {
         Some(m) => m.as_str(),
         None => return json!({}),
@@ -1016,7 +1016,7 @@ pub fn ig_music_info(url: &str) -> Value {
 
 pub fn ig_embed_slides(url: &str) -> Vec<String> {
     static RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| Regex::new(r"instagram\.com/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)").unwrap());
+    let re = RE.get_or_init(|| Regex::new(r"instagram\.com/(?:[A-Za-z0-9_.]+/)?(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)").unwrap());
     let shortcode = match re.captures(url).and_then(|c| c.get(1)) {
         Some(m) => m.as_str(),
         None => return Vec::new(),
