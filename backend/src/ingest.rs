@@ -1086,6 +1086,55 @@ pub fn ig_video_download(url: &str) -> Vec<u8> {
     data
 }
 
+// ---------- x/twitter video media ----------
+
+/// Direct media URLs (MP4s + poster thumbnails) for an X/Twitter post, from
+/// fxtwitter's public API. yt-dlp on X is login-walled ("No video formats
+/// found"), so the API is the only credential-free path. Returns
+/// (url, is_video) pairs in post order.
+pub fn x_media_urls(url: &str) -> Vec<(String, bool)> {
+    let re = regex::Regex::new(r"(?i)status/(\d+)").unwrap();
+    let Some(cap) = re.captures(url) else { return Vec::new() };
+    let api = format!("https://api.fxtwitter.com/status/{}", cap.get(1).unwrap().as_str());
+    let Ok((body, _)) = crate::gate::fetch(&api, 20) else { return Vec::new() };
+    let Ok(data) = serde_json::from_slice::<Value>(&body) else { return Vec::new() };
+    let mut out: Vec<(String, bool)> = Vec::new();
+    if let Some(videos) = data.pointer("/tweet/media/videos").and_then(|v| v.as_array()) {
+        for v in videos {
+            let u = v.get("url").and_then(|x| x.as_str()).unwrap_or("");
+            if !u.is_empty() && !u.contains(".m3u8") {
+                out.push((u.to_string(), true));
+            }
+            let thumb = v.get("thumbnail_url").and_then(|x| x.as_str()).unwrap_or("");
+            if !thumb.is_empty() {
+                out.push((thumb.to_string(), false));
+            }
+        }
+    }
+    // attached photos: a tweet with pictures and no video had no media at all
+    // (this function only looked at videos, so photo tweets came out as bare
+    // text cards)
+    if let Some(photos) = data.pointer("/tweet/media/photos").and_then(|v| v.as_array()) {
+        for p in photos {
+            let u = p.get("url").and_then(|x| x.as_str()).unwrap_or("");
+            if !u.is_empty() {
+                out.push((u.to_string(), false));
+            }
+        }
+    }
+    // link-card picture: the image twitter itself renders under the tweet
+    // ("Dither — Vector Dither Tool" style link previews). Only when the
+    // post carries no media of its own.
+    if out.is_empty() {
+        if let Some(card) = data.pointer("/tweet/card/image/url").and_then(|x| x.as_str()) {
+            if !card.is_empty() {
+                out.push((card.to_string(), false));
+            }
+        }
+    }
+    out
+}
+
 // ---------- enrich ----------
 
 pub fn enrich(url: &str) -> Value {

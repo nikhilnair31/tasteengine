@@ -637,6 +637,11 @@ fn process_inner(conn: &Connection, item_id: &str, force_enrich: bool) -> Result
     if url_lower.contains("instagram.com/") {
         let _ = attach_ig_media(conn, item_id, &url, total_media);
     }
+    // 2c. x/twitter: video posts -> fxtwitter direct MP4s + posters
+    // (only when nothing landed: keeps the API off the path for photo tweets)
+    if total_media == 0 && (url_lower.contains("x.com/") || url_lower.contains("twitter.com/")) {
+        let _ = attach_x_media(conn, item_id, &url, total_media);
+    }
 
     // 3. embed media
     let pending = vault::fetch_rows(
@@ -820,6 +825,35 @@ fn attach_ig_media(conn: &Connection, item_id: &str, url: &str, mut total_media:
             total_media -= 1;
         } else {
             existing_fps.push((exact, phash));
+        }
+    }
+    total_media
+}
+
+/// X/Twitter video posts: pull the direct MP4s + poster thumbnails from
+/// fxtwitter and save them. Skipped when the item already has a video.
+fn attach_x_media(conn: &Connection, item_id: &str, url: &str, mut total_media: i64) -> i64 {
+    let has_video = vault::fetch_scalar_val(
+        conn,
+        "SELECT COUNT(*) FROM media WHERE item_id=? AND kind='video' LIMIT 1",
+        &[json!(item_id)],
+    ) > 0;
+    if has_video {
+        return total_media;
+    }
+    for (u, is_video) in crate::ingest::x_media_urls(url) {
+        if total_media >= max_images() {
+            break;
+        }
+        match mediaio::download_bytes(&u) {
+            Ok((data, _)) if data.len() > 200 => {
+                let hint = if is_video { "video" } else { "image" };
+                if mediaio::save_media(conn, item_id, &data, &u, "", hint, "").is_ok() {
+                    total_media += 1;
+                }
+            }
+            Ok(_) => {}
+            Err(e) => eprintln!("[pipeline-rs] x media download failed: {u} -> {e}"),
         }
     }
     total_media
