@@ -160,7 +160,9 @@ want_json "save a note"
 NOTE_ID=$(json_field id)
 if [ -n "$NOTE_ID" ]; then ok "note has an id ($NOTE_ID)"; else bad "note has an id" "no id in response"; fi
 
-probe GET "/api/items?limit=20" "${AUTH[@]}"
+# The default (no `sort`) grid is SHUFFLED, so a brand-new note lands on page 1
+# only by luck. Pin the order for the assertion.
+probe GET "/api/items?limit=20&sort=newest" "${AUTH[@]}"
 want_expr "the note is in the grid" "any(i.get('id') == '$NOTE_ID' for i in d.get('items', []))"
 
 # a real picture: a diagonal gradient with blocks, so the blank-frame detector

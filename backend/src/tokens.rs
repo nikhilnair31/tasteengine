@@ -147,13 +147,18 @@ pub fn is_valid(token: &str) -> bool {
         Ok(g) => g,
         Err(_) => return false,
     };
-    let mut hit = 0u8;
+    // Fold each row to its own verdict, then OR the verdicts. ORing the raw
+    // byte diffs (as this used to) means any SECOND token in the table poisons
+    // the first: the accumulated diff is non-zero for every token, so every
+    // bearer request 401s as soon as two tokens exist.
+    let mut matched = 0u8;
     for h in guard.iter() {
         if h.len() == want.len() {
-            hit |= h.bytes().zip(want.bytes()).fold(0u8, |a, (x, y)| a | (x ^ y));
+            let diff = h.bytes().zip(want.bytes()).fold(0u8, |a, (x, y)| a | (x ^ y));
+            matched |= (diff == 0) as u8;
         }
     }
-    hit == 0 && !guard.is_empty()
+    matched > 0
 }
 
 pub fn touch(token: &str) {
@@ -180,6 +185,11 @@ mod tests {
         assert!(is_valid(&tok));
         assert!(!is_valid("te_deadbeef"));
         assert!(!is_valid(""));
+        // A second token must not invalidate the first (the OR-the-diff bug).
+        let (_, tok2) = create("second").unwrap();
+        assert!(is_valid(&tok), "first token broke once a second existed");
+        assert!(is_valid(&tok2));
+        assert!(!is_valid("te_deadbeef"));
     }
 
     #[test]
