@@ -496,7 +496,7 @@ explainer judges each item on its own evidence and states no personal facts.
 
 ### Testing
 
-`make test` runs `scripts/smoke-image.sh`: 50 checks that assert, rather than
+`make test` runs `scripts/smoke-image.sh`: 60 checks that assert, rather than
 print. It covers the SPA being served from the image, every JSON route and its
 content type, auth on both credential types, saving a note and an image,
 similarity, token create/use/revoke, an unknown `/api` path answering 404 JSON
@@ -513,6 +513,37 @@ the contract test, restarts it to prove the data survived, and drives the CLI
 with a bearer token. The release workflow pulls the image it just pushed and runs
 the same contract test against that, so the published artifact is tested rather
 than assumed.
+
+### Verify a change
+
+The recipe is in [`.claude/skills/verify/SKILL.md`](.claude/skills/verify/SKILL.md),
+cheapest step first:
+
+```bash
+docker compose ps                                        # Up (healthy)
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8770/healthz   # 200
+docker exec taste-engine md5sum /app/taste-engine-rs     # == host build
+node --check web/app.js                                  # web/ edits
+hermes mcp test taste-engine                             # Connected + tools
+make test                                                # 60 passed, 0 failed
+```
+
+The md5 step is not optional: `docker compose build` can exit 0 without
+rebuilding and leave the previous binary in the image, which is the usual
+reason a committed fix appears to do nothing. A `000` health code means the
+port publish failed silently (recreate the container). A `405` on a route you
+just gave a method to means the container is still running the old process.
+
+Two traps the contract test now covers:
+
+- **Bearer auth needs per-row verdicts.** `tokens::is_valid` used to OR the raw
+  byte diffs of every hash in `api_tokens`. With two or more tokens stored, the
+  accumulated diff is never zero, so every bearer request answered 401 while
+  Basic auth kept working. It now folds each row to its own verdict and ORs the
+  verdicts. The unit test creates two tokens.
+- **The default grid is shuffled.** `GET /api/items` with no `sort` returns a
+  random page, so an assertion that "the new note is in the grid" is a coin
+  flip. The smoke test pins `&sort=newest`.
 
 | Path | What it is |
 |---|---|
