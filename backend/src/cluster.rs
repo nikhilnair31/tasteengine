@@ -1202,7 +1202,7 @@ mod tests {
                 .fold(f32::MIN, f32::max);
             assert!(
                 (row[best] - old_max).abs() < 1e-4,
-                "row {i}: matmul score {row} disagrees with scalar dot {old_max}"
+                "row {i}: matmul score {best_score:.6} disagrees with scalar dot {old_max:.6}"
             );
         }
     }

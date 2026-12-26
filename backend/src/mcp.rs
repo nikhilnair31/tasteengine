@@ -367,7 +367,7 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
             // MCP keeps its single-shot shape (no paging), but an explicit
             // limit is honored: default 50, hard cap 300 so one call cannot
             // return the old ~88KB blob by accident.
-            let limit = arg("limit").as_i64().unwrap_or(50).clamp(1, 300) as usize;
+            let limit = arg("limit").as_i64().unwrap_or(50).clamp(1, 300);
             let (items, _total) = vault::followups_query(
                 &conn,
                 &astr("status"),
