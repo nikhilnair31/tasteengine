@@ -1,0 +1,43 @@
+{
+  "_comment": "Recurring taste-engine failure cases mined from Hermes session history (~/.hermes/state.db, 93 taste-engine sessions). Edit freely; add a case to add a gate. Kinds: file_size | source_number | mcp_bytes | log_number.",
+  "cases": [
+    {
+      "id": "skill.size",
+      "kind": "file_size",
+      "path": "/home/nikhil/.hermes/skills/software-development/taste-engine/SKILL.md",
+      "max": 100000,
+      "why": "skill_manage refuses any patch above 100,000 chars. 10 recorded failures in session history. Split into references/."
+    },
+    {
+      "id": "explainer.max_tokens",
+      "kind": "source_number",
+      "path": "backend/src/explain.rs",
+      "pattern": "\"max_tokens\": ([0-9]+)",
+      "min": 1600,
+      "why": "EXPLAINER_MODEL=deepseek-v4.1-flash truncates a JSON explainer at 1200 tokens, so the call returns prose and retries 3x. 554 explanations are stuck in status=failed."
+    },
+    {
+      "id": "mcp.list_followups.payload",
+      "kind": "mcp_bytes",
+      "tool": "list_followups",
+      "args": { "status": "open" },
+      "max": 40000,
+      "why": "No limit param: one call returns all 1,739 open followups = 92 KB (~23k tokens) of agent context."
+    },
+    {
+      "id": "mcp.search_vault.payload",
+      "kind": "mcp_bytes",
+      "tool": "search_vault",
+      "args": { "query": "chair", "limit": 36 },
+      "max": 40000,
+      "why": "109 KB at limit 36; 30 KB at limit 12."
+    },
+    {
+      "id": "cluster.fit_ms",
+      "kind": "log_number",
+      "pattern": "kmeans_ms\":([0-9]+)",
+      "max": 3000,
+      "why": "Scalar dot() loop: 14,820 ms for 11 iterations over 6,731x512 with k=512. BLAS on the same data is 0.185 s/iter (7.6x)."
+    }
+  ]
+}
