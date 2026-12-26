@@ -26,12 +26,23 @@ RUN cargo build --release --locked
 COPY backend/src ./src
 # src/vault.rs does include_str!("../schema.sql"), so it must exist to compile.
 COPY backend/schema.sql ./
-# The stub phase compiled a placeholder crate unit; purge its crate artifacts
-# and fingerprints so this build is FORCED to recompile from the real sources
-# (without this, cargo can hand back the stub binary and the image serves
-# nothing). Dependency artifacts stay cached.
+# Prove the real source landed before compiling (the stub phase created a
+# placeholder src/main.rs that this COPY must replace).
+RUN grep -q 'mod cluster' src/main.rs \
+    || { echo "FAIL: src/main.rs is not the real source"; exit 1; }
+# The stub phase compiled a placeholder crate unit; purge its crate artifacts,
+# fingerprints and binaries so this build is FORCED to recompile from the real
+# sources (without this, cargo can hand back the stub binary and the image
+# serves nothing). Dependency artifacts stay cached.
 RUN rm -rf target/release/.fingerprint/taste-engine-rs-* target/release/.fingerprint/te-* \
+       target/release/deps/taste_engine_rs-* target/release/deps/te-* \
+       target/release/taste-engine-rs target/release/te \
     && cargo build --release --locked --bins
+# Fail fast if the stub binary ever slips through: real code embeds routes the
+# stub cannot. The container smoke test would catch it too, but this pins it to
+# the build step.
+RUN strings target/release/taste-engine-rs | grep -qF /api/items \
+    || { echo "FAIL: taste-engine-rs looks like the stub binary"; exit 1; }
 
 # -------------------------------------------------------------- runtime stage
 FROM debian:bookworm-slim
