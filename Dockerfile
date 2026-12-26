@@ -26,24 +26,16 @@ RUN cargo build --release --locked
 COPY backend/src ./src
 # src/vault.rs does include_str!("../schema.sql"), so it must exist to compile.
 COPY backend/schema.sql ./
-# Prove the real source landed before compiling (the stub phase created a
-# placeholder src/main.rs that this COPY must replace). Diagnostics print the
-# source count and main.rs size so the build log shows the state.
-RUN grep -q 'mod cluster' src/main.rs \
-    && echo "real src present: $(find src -name '*.rs' | wc -l) .rs files" \
-    && ls -la src/main.rs src/bin/te.rs \
-    || { echo "FAIL: src/main.rs is not the real source"; exit 1; }
 # The stub phase compiled a placeholder crate unit; purge its crate artifacts,
 # fingerprints and binaries so this build is FORCED to recompile from the real
 # sources (without this, cargo can hand back the stub binary and the image
-# serves nothing). Dependency artifacts stay cached. -v leaves the rustc
-# command line in the build log so the compiled crate root is auditable; touch
-# breaks any mtime-based freshness assumption.
+# serves nothing). Dependency artifacts stay cached. touch breaks any
+# mtime-based freshness assumption.
 RUN rm -rf target/release/.fingerprint/taste-engine-rs-* target/release/.fingerprint/te-* \
        target/release/deps/taste_engine_rs-* target/release/deps/te-* \
        target/release/taste-engine-rs target/release/te \
     && touch src/main.rs src/bin/te.rs \
-    && cargo build -v --release --locked --bins
+    && cargo build --release --locked --bins
 # Fail fast if the stub binary ever slips through: real code embeds routes the
 # stub cannot. The container smoke test would catch it too, but this pins it to
 # the build step.

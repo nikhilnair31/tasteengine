@@ -132,8 +132,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # The Dockerfile compiles the dependency graph in its own layer before
+      # the crate source is copied in. That layer only pays off across runs if
+      # the builder cache survives between jobs, which is what cache-from/to
+      # type=gha below does: a source-only change then rebuilds the crate
+      # alone (~40s) instead of the whole graph (~240s).
       - name: build
-        run: docker build -t taste-engine:ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: taste-engine:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       # Best effort: while the repo is private the release assets need a token,
       # so a failure here is expected and not fatal. When it succeeds the smoke
