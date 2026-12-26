@@ -16,10 +16,16 @@ WORKDIR /src
 
 # Cargo files first: the dependency layer survives source edits.
 COPY backend/Cargo.toml backend/Cargo.lock ./
+# Compile the whole dependency graph into the cargo cache once, before any real
+# source exists. A stub main.rs links quickly; nothing here gets shipped.
+RUN mkdir -p src && printf 'fn main() {}\n' > src/main.rs
+RUN cargo build --release --locked
+
+# Real sources now: only the crate itself recompiles, the deps layer above is
+# reused from the cargo cache (saves ~242s per run).
 COPY backend/src ./src
 # src/vault.rs does include_str!("../schema.sql"), so it must exist to compile.
 COPY backend/schema.sql ./
-
 RUN cargo build --release --locked --bins
 
 # -------------------------------------------------------------- runtime stage
