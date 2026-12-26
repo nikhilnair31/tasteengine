@@ -450,8 +450,8 @@ fn process_inner(conn: &Connection, item_id: &str, force_enrich: bool) -> Result
                     || (plat == "reddit" && !cur_text.chars().take(400).collect::<String>().is_empty()
                         && cur_text.chars().take(400).collect::<String>() == fresh_text.chars().take(400).collect::<String>()));
             let placeholder_title = !cur_title.is_empty()
-                && vault::normalize_text_pub(cur_title).len() > 0
-                && crate::maintain::is_placeholder_title_pub(cur_title);
+                && vault::normalize_text(cur_title).len() > 0
+                && crate::maintain::is_placeholder_title(cur_title);
             if !fresh_title.is_empty() && (cur_title.is_empty() || (plat == "reddit" && placeholder_title)) {
                 updates.push("title=?");
                 params.push(json!(fresh_title.chars().take(400).collect::<String>()));
@@ -669,7 +669,7 @@ fn process_inner(conn: &Connection, item_id: &str, force_enrich: bool) -> Result
                     let good: Vec<Vec<f32>> = vecs.into_iter().flatten().collect();
                     match good.len() {
                         0 => None,
-                        1 => crate::search::normalize_pub(&good[0]),
+                        1 => crate::search::normalize(&good[0]),
                         _ => {
                             let mut sum = good[0].clone();
                             for g in &good[1..] {
@@ -677,14 +677,14 @@ fn process_inner(conn: &Connection, item_id: &str, force_enrich: bool) -> Result
                                     *a += b;
                                 }
                             }
-                            crate::search::normalize_pub(&sum)
+                            crate::search::normalize(&sum)
                         }
                     }
                 }
             }
             "image" => {
                 let bytes = std::fs::read(&path).unwrap_or_default();
-                crate::embed::embed_image_bytes(&bytes).and_then(|v| crate::search::normalize_pub(&v))
+                crate::embed::embed_image_bytes(&bytes).and_then(|v| crate::search::normalize(&v))
             }
             _ => None,
         };

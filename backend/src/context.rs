@@ -81,7 +81,7 @@ fn context_excerpt(value: &Value, max_chars: usize) -> String {
 }
 
 fn context_media_record(row: &Map<String, Value>) -> Value {
-    let parsed = crate::vault::media_to_dict_pub(row);
+    let parsed = crate::vault::media_to_dict(row);
     json!({
         "id": parsed.get("id").cloned().unwrap_or(json!("")),
         "kind": parsed.get("kind").cloned().unwrap_or(json!("")),
@@ -241,7 +241,7 @@ fn context_records(
             "outlinks": outlinks,
             "citations": citations,
             "citation_markdown": citations.iter().filter_map(|c| c.get("markdown").and_then(|m| m.as_str())).collect::<Vec<_>>().join(" "),
-            "similarity": vault::pyround_pub(*score, 4),
+            "similarity": vault::pyround(*score, 4),
             "matched_by": matched_by,
         });
         records.push(info);
@@ -328,7 +328,7 @@ pub fn vault_context(conn: &Connection, query: &str, seed_ids: &[String], limit:
     let similar_limit = limit.clamp(8, 24);
     for item_id in &live_seeds {
         let similar = match maintain::all_similar_ranked(conn, item_id) {
-            Ok(r) => crate::search::filter_ranked_pub(conn, r, "", "", "", "", similar_limit),
+            Ok(r) => crate::search::filter_ranked(conn, r, "", "", "", "", similar_limit),
             Err(_) => Vec::new(),
         };
         for (cid, score) in similar {
@@ -539,7 +539,7 @@ pub fn vault_image_sources(conn: &Connection, item_ids: &[String], limit: i64) -
         }
         seen_media.insert(digest);
         let Some(item) = row.get("item_id").and_then(|v| v.as_str()).and_then(|k| items.get(k)) else { continue };
-        let parsed = crate::vault::media_to_dict_pub(row);
+        let parsed = crate::vault::media_to_dict(row);
         let bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         images.push(json!({
             "item_id": row.get("item_id").cloned().unwrap_or(json!("")),

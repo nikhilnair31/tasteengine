@@ -309,7 +309,7 @@ pub fn palette_from_image(img: &image::DynamicImage) -> Value {
         // Both passes report a share of the frame they were sampled from, so the
         // percentages stay comparable across swatches.
         let denom = if b.pop { vpix_total } else { total };
-        let pct = crate::vault::pyround_pub(100.0 * b.count as f64 / denom as f64, 1);
+        let pct = crate::vault::pyround(100.0 * b.count as f64 / denom as f64, 1);
         palette.push(json!({
             "hex": format!("#{:02x}{:02x}{:02x}", b.rgb.0, b.rgb.1, b.rgb.2),
             "pct": pct,

@@ -786,7 +786,7 @@ pub fn html_unescape(value: &str) -> String {
             if let Some(semi) = value[i..].find(';') {
                 if semi <= 10 {
                     let ent = &value[i + 1..i + semi];
-                    if let Some(d) = crate::vault::decode_entity_pub(ent) {
+                    if let Some(d) = crate::vault::decode_entity(ent) {
                         out.push_str(&d);
                         i += semi + 1;
                         continue;
@@ -821,7 +821,7 @@ pub fn scrape_og(url: &str) -> Value {
     if html.is_empty() {
         return out;
     }
-    if crate::vault::platform_of_pub(url) == "instagram"
+    if crate::write::platform_of(url) == "instagram"
         && (Regex::new(r"(?i)PolarisLoggedOutPrivate(?:Desktop)?PostRoute|This Account is Private|account is private").unwrap().is_match(&html)
             || (html.contains("PolarisLoggedOutCallToAction.react")
                 && !Regex::new(r#"(?i)property=["']og:image"#).unwrap().is_match(&html)))
@@ -1163,7 +1163,7 @@ pub fn x_media_urls(url: &str) -> Vec<(Vec<String>, bool)> {
 // ---------- enrich ----------
 
 pub fn enrich(url: &str) -> Value {
-    let platform = crate::vault::platform_of_pub(url);
+    let platform = crate::write::platform_of(url);
     let mut meta = json!({
         "title": "", "text": "", "author": "", "images": [], "video": "",
         "created_at": "", "platform": platform, "private": false, "outlinks": []
