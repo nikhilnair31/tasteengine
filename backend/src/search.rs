@@ -74,7 +74,7 @@ pub fn dot32(a: &[f32], b: &[f32]) -> f32 {
     ((s0 + s1) + (s2 + s3)) + tail
 }
 
-fn normalize(v: &[f32]) -> Option<Vec<f32>> {
+pub fn normalize(v: &[f32]) -> Option<Vec<f32>> {
     let norm = dot32(v, v).sqrt();
     if norm <= 0.0 {
         return None;
@@ -200,24 +200,6 @@ pub fn item_text_text(title: Option<&str>, text: Option<&str>) -> String {
     joined.chars().take(2000).collect::<String>().trim().to_string()
 }
 
-/// public normalize wrapper for the search handler
-pub fn normalize_pub(v: &[f32]) -> Option<Vec<f32>> {
-    normalize(v)
-}
-
-/// make filter_ranked reachable from the vault module
-pub fn filter_ranked_pub(
-    conn: &Connection,
-    ranked: Vec<(String, f64)>,
-    kind: &str,
-    source: &str,
-    hue: &str,
-    tag: &str,
-    top_k: i64,
-) -> Vec<(String, f64)> {
-    filter_ranked(conn, ranked, kind, source, hue, tag, top_k)
-}
-
 pub fn similar_to_item(
     conn: &Connection,
     item_id: &str,
@@ -291,7 +273,7 @@ pub fn query_vec(
     out
 }
 
-fn filter_ranked(
+pub fn filter_ranked(
     conn: &Connection,
     ranked: Vec<(String, f64)>,
     kind: &str,

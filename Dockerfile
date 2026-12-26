@@ -16,11 +16,31 @@ WORKDIR /src
 
 # Cargo files first: the dependency layer survives source edits.
 COPY backend/Cargo.toml backend/Cargo.lock ./
+# Compile the whole dependency graph into the cargo cache once, before any real
+# source exists. A stub main.rs links quickly; nothing here gets shipped.
+RUN mkdir -p src && printf 'fn main() {}\n' > src/main.rs
+RUN cargo build --release --locked
+
+# Real sources now: only the crate itself recompiles, the deps layer above is
+# reused from the cargo cache (saves ~242s per run).
 COPY backend/src ./src
 # src/vault.rs does include_str!("../schema.sql"), so it must exist to compile.
 COPY backend/schema.sql ./
-
-RUN cargo build --release --locked --bins
+# The stub phase compiled a placeholder crate unit; purge its crate artifacts,
+# fingerprints and binaries so this build is FORCED to recompile from the real
+# sources (without this, cargo can hand back the stub binary and the image
+# serves nothing). Dependency artifacts stay cached. touch breaks any
+# mtime-based freshness assumption.
+RUN rm -rf target/release/.fingerprint/taste-engine-rs-* target/release/.fingerprint/te-* \
+       target/release/deps/taste_engine_rs-* target/release/deps/te-* \
+       target/release/taste-engine-rs target/release/te \
+    && touch src/main.rs src/bin/te.rs \
+    && cargo build --release --locked --bins
+# Fail fast if the stub binary ever slips through: real code embeds routes the
+# stub cannot. The container smoke test would catch it too, but this pins it to
+# the build step.
+RUN strings target/release/taste-engine-rs | grep -qF /api/items \
+    || { echo "FAIL: taste-engine-rs looks like the stub binary"; exit 1; }
 
 # -------------------------------------------------------------- runtime stage
 FROM debian:bookworm-slim
@@ -73,7 +93,7 @@ RUN set -eux; \
 
 WORKDIR /app
 COPY --from=build /src/target/release/taste-engine-rs /app/taste-engine-rs
-# CLI: docker exec taste-engine /app/te gates
+# CLI: docker exec taste-engine /app/te sources
 COPY --from=build /src/target/release/te /app/te
 # The SPA ships inside the image so `docker run` alone serves a UI. Compose still
 # bind-mounts ./web over this for hot editing.

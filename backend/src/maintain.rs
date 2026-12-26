@@ -199,16 +199,12 @@ fn keeper_cmp(a: &[(i64, String)], b: &[(i64, String)]) -> std::cmp::Ordering {
     std::cmp::Ordering::Equal
 }
 
-fn is_placeholder_title(value: &str) -> bool {
+pub fn is_placeholder_title(value: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
         Regex::new(r"(?i)^(?:x post(?:\s+\d+)?|x\.com|twitter\.com|instagram\.com|reddit\.com|reddit - the heart of the internet|reddit link|saved image|shared file|[a-z0-9.-]+\.[a-z]{2,})$").unwrap()
     });
     re.is_match(&norm(value))
-}
-
-pub fn is_placeholder_title_pub(value: &str) -> bool {
-    is_placeholder_title(value)
 }
 
 /// dedupe.duplicate_groups over _load_dedupe_records

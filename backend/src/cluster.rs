@@ -619,6 +619,9 @@ fn load_matrix(conn: &Connection) -> (Vec<String>, Vec<f32>) {
     (ids, mat)
 }
 
+// Scalar dot product: kept for the regression test that proves the blocked
+// matmul picks the same argmax (and for nothing else).
+#[cfg(test)]
 fn dot(a: &[f32], b: &[f32]) -> f32 {
     let mut s = 0.0f32;
     let mut i = 0;
@@ -680,41 +683,47 @@ fn kmeans(mat: &[f32], n: usize, k: usize, seed: u64)
     for it in 0..MAX_ITERS {
         iters = it + 1;
         let it_started = std::time::Instant::now();
-        let chunk = (n + threads - 1) / threads.max(1);
-        let changed = std::thread::scope(|scope| {
-            // chunks_mut hands out disjoint slices, so each worker owns its range
-            let lab_chunks: Vec<&mut [i64]> = labels.chunks_mut(chunk).collect();
-            let sc_chunks: Vec<&mut [f32]> = scores.chunks_mut(chunk).collect();
-            let mut handles = Vec::new();
-            for (t, (lab_slice, sc_slice)) in lab_chunks.into_iter().zip(sc_chunks).enumerate() {
-                let lo = t * chunk;
-                let mat_ref: &[f32] = mat;
-                let cent_ref: &[f32] = &centroids;
-                handles.push(scope.spawn(move || {
-                    let mut local = 0usize;
-                    for (slot, lab) in lab_slice.iter_mut().enumerate() {
-                        let i = lo + slot;
-                        let v = &mat_ref[i * DIM..(i + 1) * DIM];
-                        let mut best = 0usize;
-                        let mut best_score = f32::MIN;
-                        for c in 0..k {
-                            let s = dot(v, &cent_ref[c * DIM..(c + 1) * DIM]);
-                            if s > best_score {
-                                best_score = s;
-                                best = c;
-                            }
-                        }
-                        if *lab != best as i64 {
-                            local += 1;
-                        }
-                        *lab = best as i64;
-                        sc_slice[slot] = best_score;
-                    }
-                    local
-                }));
+        // Assignment: one blocked matmul computes every (point, centroid)
+        // cosine at once — scores[i*k + c] = dot(mat[i], centroids[c]) —
+        // replacing the scalar-dot inner loop (n=6731, dim 512, k=512 was
+        // ~15s/iter). Pure-Rust matrixmultiply: no C, no BLAS, deterministic.
+        // The per-row argmax keeps the old tie-break (strict `>`, first max
+        // wins), so labels — and therefore centroids, convergence and the
+        // whole cluster trajectory — are unchanged.
+        let changed = if n > 0 && k > 0 {
+            let mut all_scores = vec![0.0f32; n * k];
+            unsafe {
+                // C (n x k) = mat (n x DIM, row-major) * centroids^T (DIM x k).
+                // centroids is k x DIM row-major; its transpose is read with
+                // row stride 1, column stride DIM.
+                matrixmultiply::sgemm(
+                    n, DIM, k,
+                    1.0,
+                    mat.as_ptr(), DIM as isize, 1,
+                    centroids.as_ptr(), 1, DIM as isize,
+                    0.0,
+                    all_scores.as_mut_ptr(), k as isize, 1,
+                );
             }
-            handles.into_iter().map(|h| h.join().unwrap_or(0)).sum::<usize>()
-        });
+            let mut changed = 0usize;
+            for i in 0..n {
+                let row = &all_scores[i * k..(i + 1) * k];
+                let mut best = 0usize;
+                let mut best_score = f32::MIN;
+                for (c, &s) in row.iter().enumerate() {
+                    if s > best_score {
+                        best_score = s;
+                        best = c;
+                    }
+                }
+                if labels[i] != best as i64 {
+                    changed += 1;
+                }
+                labels[i] = best as i64;
+                scores[i] = best_score;
+            }
+            changed
+        } else { 0 };
 
         // centroid update: per-thread partial sums, then one reduction
         let parts = std::thread::scope(|scope| {
@@ -1128,6 +1137,74 @@ mod tests {
         assert_eq!(default_k(400), 48);
         assert_eq!(default_k(5301), 407);
         assert_eq!(default_k(20000), 512);
+    }
+
+    #[test]
+    fn matmul_assignment_matches_scalar_dot_argmax() {
+        // The k-means inner loop is now one blocked sgemm. Every point must
+        // land in the same cluster as the old scalar-dot argmax (same tie-break:
+        // strict `>`, first max wins) or the whole cluster trajectory shifts.
+        // Scores may differ in the last ulps — the summation order is not the
+        // same — so labels are compared exactly and scores to round-off.
+        let n = 96usize;
+        let k = 12usize;
+        let mut mat = Vec::new();
+        for i in 0..n {
+            mat.extend(unit(i as i64));
+        }
+        let mut cent = Vec::new();
+        for c in 0..k {
+            cent.extend(unit(5000 + c as i64));
+        }
+
+        // old-style scalar loop
+        let mut old = vec![0usize; n];
+        for i in 0..n {
+            let v = &mat[i * DIM..(i + 1) * DIM];
+            let mut best = 0usize;
+            let mut best_score = f32::MIN;
+            for c in 0..k {
+                let s = dot(v, &cent[c * DIM..(c + 1) * DIM]);
+                if s > best_score {
+                    best_score = s;
+                    best = c;
+                }
+            }
+            old[i] = best;
+        }
+
+        // blocked matmul
+        let mut all = vec![0.0f32; n * k];
+        unsafe {
+            matrixmultiply::sgemm(
+                n, DIM, k,
+                1.0,
+                mat.as_ptr(), DIM as isize, 1,
+                cent.as_ptr(), 1, DIM as isize,
+                0.0,
+                all.as_mut_ptr(), k as isize, 1,
+            );
+        }
+        for i in 0..n {
+            let v = &mat[i * DIM..(i + 1) * DIM];
+            let row = &all[i * k..(i + 1) * k];
+            let mut best = 0usize;
+            let mut best_score = f32::MIN;
+            for (c, &s) in row.iter().enumerate() {
+                if s > best_score {
+                    best_score = s;
+                    best = c;
+                }
+            }
+            assert_eq!(best, old[i], "row {i} assigned to a different centroid");
+            let old_max = (0..k)
+                .map(|c| dot(v, &cent[c * DIM..(c + 1) * DIM]))
+                .fold(f32::MIN, f32::max);
+            assert!(
+                (row[best] - old_max).abs() < 1e-4,
+                "row {i}: matmul score {best_score:.6} disagrees with scalar dot {old_max:.6}"
+            );
+        }
     }
 
     #[test]

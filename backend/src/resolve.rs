@@ -422,7 +422,7 @@ const CAMOFOX_URL: &str = "http://127.0.0.1:9377";
 pub fn amazon_asin(url: &str) -> String {
     let mut value = url.to_string();
     for _ in 0..2 {
-        value = crate::vault::unescape_pub(&value);
+        value = crate::vault::unescape_html(&value);
     }
     let re = regex::Regex::new(r"(?i)/(?:dp|gp/product)/([A-Z0-9]{10})(?:[/?#]|$)").unwrap();
     re.captures(&value)
@@ -545,12 +545,12 @@ fn snapshot_results(snapshot: &str, query: &str) -> Vec<Value> {
     let re_label = regex::Regex::new(r#"(?i)- (?:link|heading) "(?P<d>.*?)"|'(?P<s>.*?)'"#).unwrap();
     let mut results: Vec<Value> = Vec::new();
     for (rank, block) in blocks.iter().enumerate() {
-        let block_text = crate::vault::unescape_pub(block);
+        let block_text = crate::vault::unescape_html(block);
         let Some(asin_cap) = re_asin.captures(&block_text) else { continue };
         let mut labels: Vec<String> = Vec::new();
         for cap in re_label.captures_iter(&block_text) {
             let raw = cap.name("d").or_else(|| cap.name("s")).map(|m| m.as_str()).unwrap_or("");
-            let mut label = crate::vault::unescape_pub(raw).trim().to_string();
+            let mut label = crate::vault::unescape_html(raw).trim().to_string();
             if let Ok(re_spon) = regex::Regex::new(r"(?i)^Sponsored Ad\s*-\s*") {
                 label = re_spon.replace_all(&label, "").trim().to_string();
             }

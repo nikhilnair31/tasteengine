@@ -248,7 +248,7 @@ fn read_text_attachment(path: &std::path::Path, mime: &str, name: &str) -> Strin
                     let _ = xml.read_to_string(&mut s);
                     let re = regex::Regex::new(r"(?s)<w:t[^>]*>(.*?)</w:t>").unwrap();
                     let joined: String = re.captures_iter(&s).map(|c| c.get(1).unwrap().as_str()).collect();
-                    return crate::vault::unescape_pub(&joined).chars().take(120000).collect();
+                    return crate::vault::unescape_html(&joined).chars().take(120000).collect();
                 }
             }
         }
@@ -529,7 +529,7 @@ fn call_model(
             {"role": "user", "content": content},
         ],
         "temperature": 0.4,
-        "max_tokens": 1200,
+        "max_tokens": 1600,
     });
     let api_key = std::env::var("OPENROUTER_API_KEY").unwrap_or_default();
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(120)).build();

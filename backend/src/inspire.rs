@@ -197,7 +197,7 @@ fn class_vectors(_conn: &Connection) -> Vec<Vec<f32>> {
     let raw = crate::embed::embed_text(&prompts).unwrap_or_default();
     let out: Vec<Vec<f32>> = raw
         .iter()
-        .map(|v| crate::search::normalize_pub(v).unwrap_or_else(|| v.clone()))
+        .map(|v| crate::search::normalize(v).unwrap_or_else(|| v.clone()))
         .collect();
     *slot = Some(out.clone());
     out
@@ -405,7 +405,7 @@ pub fn style_histogram(conn: &Connection) -> Value {
             let (ex, sc) = best.get(*label).cloned().unwrap_or_default();
             out.insert(
                 label.to_string(),
-                json!({"count": count, "exemplar": ex, "score": vault::pyround_pub(sc, 3), "ui": ui}),
+                json!({"count": count, "exemplar": ex, "score": vault::pyround(sc, 3), "ui": ui}),
             );
         }
     }
@@ -435,7 +435,7 @@ fn seed_vector_one(conn: &Connection, item_id: &str) -> Option<Vec<f32>> {
                     .chunks_exact(4)
                     .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
                     .collect();
-                if let Some(n) = crate::search::normalize_pub(&v) {
+                if let Some(n) = crate::search::normalize(&v) {
                     let norm: f32 = n.iter().map(|x| x * x).sum::<f32>().sqrt();
                     if norm > 0.0 {
                         return Some(n);
@@ -456,7 +456,7 @@ fn seed_vector_one(conn: &Connection, item_id: &str) -> Option<Vec<f32>> {
             }
             let Ok(bytes) = std::fs::read(&path) else { continue };
             let Some(vec) = crate::embed::embed_image_bytes(&bytes) else { continue };
-            let Some(n) = crate::search::normalize_pub(&vec) else { continue };
+            let Some(n) = crate::search::normalize(&vec) else { continue };
             let norm: f32 = n.iter().map(|x| x * x).sum::<f32>().sqrt();
             if norm <= 0.0 {
                 continue;
@@ -489,7 +489,7 @@ fn rank_media(
         crate::embed::embed_text(&[query_text.to_string()])
             .ok()
             .and_then(|v| v.into_iter().next())
-            .and_then(|v| crate::search::normalize_pub(&v))
+            .and_then(|v| crate::search::normalize(&v))
     } else {
         None
     };
@@ -514,11 +514,11 @@ fn rank_media(
         for a in mean.iter_mut() {
             *a /= n;
         }
-        let anchor = crate::search::normalize_pub(&mean);
+        let anchor = crate::search::normalize(&mean);
         match (anchor, text_vec) {
             (Some(a), Some(t)) => {
                 let blended: Vec<f32> = a.iter().zip(t.iter()).map(|(x, y)| x * 0.70 + y * 0.30).collect();
-                crate::search::normalize_pub(&blended)
+                crate::search::normalize(&blended)
             }
             (Some(a), None) => Some(a),
             _ => None,
@@ -620,8 +620,8 @@ fn candidate_dict(conn: &Connection, rows: &[Map<String, Value>], idx: usize, la
     d.insert("kind".into(), json!(row.get("kind").and_then(|v| v.as_str()).unwrap_or("")));
     d.insert("style".into(), json!(label));
     d.insert("style_label".into(), json!(style_label_of(label)));
-    d.insert("style_score".into(), json!(vault::pyround_pub(lscore, 3)));
-    d.insert("similarity".into(), json!(vault::pyround_pub(score, 3)));
+    d.insert("style_score".into(), json!(vault::pyround(lscore, 3)));
+    d.insert("similarity".into(), json!(vault::pyround(score, 3)));
     d.insert("hue".into(), json!(hue));
     d.insert("dominant".into(), json!(dominant));
     d.insert("palette".into(), json!(palette));
@@ -1914,7 +1914,7 @@ fn run_brief_inner(conn: &Connection, job_id: &str, params: &Value) -> Result<Va
             "retried": retried,
         },
         "recency": {
-            "overlap": vault::pyround_pub(overlap, 3),
+            "overlap": vault::pyround(overlap, 3),
             "repeated": repeated,
             "retried": retried,
         },
@@ -2304,8 +2304,8 @@ pub fn palette_guidance(direction: &Value) -> Value {
         "primary_role": if primary_entries.is_empty() { Value::Null } else { json!("primary") },
         "accent_roles": accent_entries.iter().map(|(r, _)| r.clone()).collect::<Vec<_>>(),
         "accent_count": accent_entries.len(),
-        "text_contrast": text_ratio.map(|t| vault::pyround_pub(t, 2)),
-        "primary_contrast": primary_ratio.map(|t| vault::pyround_pub(t, 2)),
+        "text_contrast": text_ratio.map(|t| vault::pyround(t, 2)),
+        "primary_contrast": primary_ratio.map(|t| vault::pyround(t, 2)),
         "normal_text_target": 4.5,
         "large_text_target": 3.0,
         "control_target": 3.0,

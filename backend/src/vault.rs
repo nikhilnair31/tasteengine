@@ -145,7 +145,7 @@ pub fn to_rusqlite_value(v: &Value) -> rusqlite::types::Value {
     }
 }
 
-fn pyround(x: f64, nd: usize) -> f64 {
+pub fn pyround(x: f64, nd: usize) -> f64 {
     format!("{:.*}", nd, x).parse().unwrap_or(x)
 }
 
@@ -269,13 +269,13 @@ fn aggregate_palettes(rows: &[Map<String, Value>]) -> Vec<Value> {
 
 // ---------- dedupe keys (dedupe.canonical_source_key) ----------
 
-fn normalize_text(value: &str) -> String {
+pub fn normalize_text(value: &str) -> String {
     let v = unescape_html(value).to_lowercase();
     v.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// python html.unescape: numeric refs exactly; named refs for the common set.
-fn unescape_html(value: &str) -> String {
+pub fn unescape_html(value: &str) -> String {
     if !value.contains('&') {
         return value.to_string();
     }
@@ -846,14 +846,6 @@ fn media_dir() -> String {
     )
 }
 
-pub fn normalize_text_pub(value: &str) -> String {
-    normalize_text(value)
-}
-
-pub fn unescape_pub(value: &str) -> String {
-    unescape_html(value)
-}
-
 /// urllib.parse.quote_plus (space -> '+', safe chars kept)
 pub fn quote_plus_pub(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
@@ -877,19 +869,6 @@ pub fn host_of_pub(url: &str) -> String {
         .unwrap_or(url);
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     rest[..end].to_string()
-}
-
-pub fn pyround_pub(x: f64, nd: usize) -> f64 {
-    pyround(x, nd)
-}
-
-pub fn platform_of_pub(url: &str) -> String {
-    crate::write::platform_of(url)
-}
-
-pub fn decode_entity_pub(ent: &str) -> Option<String> {
-    // reuse the vault-module entity table
-    decode_entity(ent)
 }
 
 pub fn file_fingerprint(path: &std::path::Path) -> Option<Fingerprint> {
@@ -1069,11 +1048,7 @@ pub fn rows_to_cards(conn: &Connection, rows: &[Map<String, Value>]) -> Vec<Valu
     items_to_list(conn, rows)
 }
 
-pub fn media_to_dict_pub(row: &Map<String, Value>) -> Value {
-    media_to_dict(row)
-}
-
-fn media_to_dict(row: &Map<String, Value>) -> Value {
+pub fn media_to_dict(row: &Map<String, Value>) -> Value {
     let mut d = row.clone();
     d.remove("embed");
     let palette_raw = d.get("palette").and_then(|p| p.as_str()).unwrap_or("[]");
@@ -1639,7 +1614,7 @@ pub fn vault_search(conn: &Connection, p: &SearchParams) -> Value {
                 .map(|r| (r.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string(), 0.0))
                 .collect();
             let allowed: std::collections::HashSet<String> =
-                crate::search::filter_ranked_pub(conn, ranked, &p.kind, &p.source, &p.hue, &p.tag, fetch_cap)
+                crate::search::filter_ranked(conn, ranked, &p.kind, &p.source, &p.hue, &p.tag, fetch_cap)
                     .into_iter()
                     .map(|(id, _)| id)
                     .collect();
@@ -1660,7 +1635,7 @@ pub fn vault_search(conn: &Connection, p: &SearchParams) -> Value {
         let Some(vec) = vecs.into_iter().next() else {
             return json!({"items": [], "mode": p.mode});
         };
-        let Some(vec) = crate::search::normalize_pub(&vec) else {
+        let Some(vec) = crate::search::normalize(&vec) else {
             return json!({"items": [], "mode": p.mode});
         };
         let candidates = crate::search::query_vec(

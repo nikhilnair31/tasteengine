@@ -1307,7 +1307,7 @@ async fn trawl_score(
     let vec = match embed::embed_text(&[text.clone()]) {
         Ok(mut v) if !v.is_empty() => {
             let raw = v.remove(0);
-            match search::normalize_pub(&raw) {
+            match search::normalize(&raw) {
                 Some(n) => n,
                 None => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "bad vec"),
             }

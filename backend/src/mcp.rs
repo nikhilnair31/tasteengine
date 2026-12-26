@@ -41,7 +41,7 @@ fn tool_defs() -> Value {
             {"name": "get_item", "description": "Full detail for one item: media, colors, tags, explainer text.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}}, "required": ["item_id"]}},
             {"name": "explain_item", "description": "Queue a verbose explainer. Default returns immediately with status. Pass wait_seconds > 0 to block until done (max 300).", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}, "wait_seconds": {"type": "integer", "default": 0}}, "required": ["item_id"]}},
             {"name": "vault_meta", "description": "Counts by source, platform, hue, tag, kind. Good for 'what do I have'.", "inputSchema": {"type": "object", "properties": {}}},
-            {"name": "list_followups", "description": "List follow-up actions extracted from saved posts. Shopping rows include product links from Amazon, Alibaba, AliExpress, Temu, Seeed Studio, and other online stores.", "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "default": "open"}, "kind": {"type": "string", "default": ""}}}},
+            {"name": "list_followups", "description": "List follow-up actions extracted from saved posts. Shopping rows include product links from Amazon, Alibaba, AliExpress, Temu, Seeed Studio, and other online stores.", "inputSchema": {"type": "object", "properties": {"status": {"type": "string", "default": "open"}, "kind": {"type": "string", "default": ""}, "limit": {"type": "integer", "default": 50}}}},
             {"name": "import_bookmarks", "description": "Bulk import bookmarks from the same CSV/JSON importer the website uses. Pass the file text as content; filename only picks the format.", "inputSchema": {"type": "object", "properties": {"content": {"type": "string"}, "filename": {"type": "string", "default": "import.csv"}}, "required": ["content"]}},
             {"name": "delete_item", "description": "Delete an item and its media files.", "inputSchema": {"type": "object", "properties": {"item_id": {"type": "string"}}, "required": ["item_id"]}},
             {"name": "inspire", "description": "Start a design-DIRECTION job (palette, typography, one material system, optional renders). Use brief instead when the user wants something to BUILD. Pass seed_ids to build the direction around specific saved posts. Default returns {job_id} immediately — poll inspire_status. Pass wait_seconds > 0 to block.", "inputSchema": {"type": "object", "properties": {"project": {"type": "string", "default": "mixed"}, "platform": {"type": "string", "default": "any"}, "vibe": {"type": "string", "default": ""}, "style": {"type": "string", "default": ""}, "about": {"type": "string", "default": ""}, "seed_ids": {"type": "array", "items": {"type": "string"}}, "wait_seconds": {"type": "integer", "default": 0}}}},
@@ -285,7 +285,7 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
             let limit = arg("limit").as_i64().unwrap_or(10);
             match maintain::all_similar_ranked(&conn, &astr("item_id")) {
                 Ok(ranked) => {
-                    let page = crate::search::filter_ranked_pub(&conn, ranked, "", "", "", "", limit);
+                    let page = crate::search::filter_ranked(&conn, ranked, "", "", "", "", limit);
                     let items = crate::search::entries_from_ranked(&conn, page);
                     tool_text(&json!({"items": items}))
                 }
@@ -293,7 +293,14 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
             }
         }
         "get_item" => match vault::item_detail(&conn, &astr("item_id")) {
-            Some(v) => tool_text(&v),
+            Some(mut v) => {
+                // Drop the ~14KB similar block from the MCP payload; the web
+                // route /api/items/{id} keeps it (the UI renders it inline).
+                if let Some(obj) = v.as_object_mut() {
+                    obj.remove("similar");
+                }
+                tool_text(&v)
+            }
             None => tool_error("item not found"),
         },
         "explain_item" => {
@@ -357,7 +364,10 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
         }
         "vault_meta" => tool_text(&vault::meta(&conn)),
         "list_followups" => {
-            // MCP keeps its single-shot shape: 300 newest, no paging.
+            // MCP keeps its single-shot shape (no paging), but an explicit
+            // limit is honored: default 50, hard cap 300 so one call cannot
+            // return the old ~88KB blob by accident.
+            let limit = arg("limit").as_i64().unwrap_or(50).clamp(1, 300);
             let (items, _total) = vault::followups_query(
                 &conn,
                 &astr("status"),
@@ -365,7 +375,7 @@ fn call_tool(state: &McpState, name: &str, args: &Value) -> Value {
                 &astr("q"),
                 "",
                 "",
-                300,
+                limit,
                 0,
             );
             if items.is_empty() {
