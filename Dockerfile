@@ -26,7 +26,12 @@ RUN cargo build --release --locked
 COPY backend/src ./src
 # src/vault.rs does include_str!("../schema.sql"), so it must exist to compile.
 COPY backend/schema.sql ./
-RUN cargo build --release --locked --bins
+# The stub phase compiled a placeholder crate unit; purge its crate artifacts
+# and fingerprints so this build is FORCED to recompile from the real sources
+# (without this, cargo can hand back the stub binary and the image serves
+# nothing). Dependency artifacts stay cached.
+RUN rm -rf target/release/.fingerprint/taste-engine-rs-* target/release/.fingerprint/te-* \
+    && cargo build --release --locked --bins
 
 # -------------------------------------------------------------- runtime stage
 FROM debian:bookworm-slim
